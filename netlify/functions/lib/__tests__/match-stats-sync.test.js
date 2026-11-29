@@ -128,3 +128,52 @@ test('merging duplicates carries playerStats onto the surviving record', async (
   assert.deepEqual(keep.linkedPlayers.sort(), ['a', 'b']);
   assert.ok(db.docs.get('old').deletedAt, 'the other copy goes to the recycle bin');
 });
+
+test('a played game that gets its IFA game id updates the old record instead of adding a second one', async () => {
+  const day = iso(-3);
+  const db = matchesDb({
+    old: { ...base, date: day, sourceMatchId: `${day}|הפועל חדרה|מכבי ניסנוב`, time: '17:00', linkedPlayers: ['a'], notes: 'ראינו', playerStats: { a: stat } },
+  });
+  await syncMatchesForPlayer(db, { id: 'a' }, 'ifa', [{ ...base, sourceMatchId: '1130555', date: day, time: '17:00', stadiumName: 'X' }]);
+  assert.equal(db.docs.size, 1, 'no second record');
+  const m = db.docs.get('old');
+  assert.equal(m.sourceMatchId, '1130555', 'the old record takes the official id');
+  assert.equal(m.notes, 'ראינו', 'and nothing else of the frozen record changes');
+  assert.equal(m.stadiumName, undefined);
+  assert.deepEqual(m.playerStats, { a: stat });
+});
+
+test('the same holds when the old record belongs to a teammate', async () => {
+  const day = iso(-2);
+  const db = matchesDb({ old: { ...base, date: day, sourceMatchId: `${day}|h|a`, linkedPlayers: ['b'] } });
+  await syncMatchesForPlayer(db, { id: 'a' }, 'ifa', [{ ...base, sourceMatchId: '1130556', date: day, time: '' }]);
+  assert.equal(db.docs.size, 1);
+  assert.equal(db.docs.get('old').sourceMatchId, '1130556');
+  assert.deepEqual(db.docs.get('old').linkedPlayers, ['b'], 'a past game keeps who was linked then');
+});
+
+test('two different game ids on one date stay two records', async () => {
+  const day = iso(-1);
+  const db = matchesDb({ old: { ...base, date: day, sourceMatchId: '1130001', linkedPlayers: ['a'] } });
+  await syncMatchesForPlayer(db, { id: 'a' }, 'ifa', [{ ...base, sourceMatchId: '1130002', date: day, time: '' }]);
+  assert.equal(db.docs.get('old').sourceMatchId, '1130001');
+});
+
+test('past copies made before the fix merge onto the old record, which takes the game id', async () => {
+  const day = iso(-5);
+  const db = matchesDb({
+    old: { ...base, date: day, sourceMatchId: `${day}|h|a`, time: '', notes: 'דוח', linkedPlayers: ['a'], createdAt: '2026-09-01T00:00:00Z', playerStats: { a: stat } },
+    neu: { ...base, date: day, sourceMatchId: '1130777', time: '17:30', linkedPlayers: ['a', 'b'], createdAt: '2026-11-20T00:00:00Z' },
+    twoIds1: { ...base, date: iso(-6), sourceMatchId: '1', linkedPlayers: ['a'] },
+    twoIds2: { ...base, date: iso(-6), sourceMatchId: '2', linkedPlayers: ['a'] },
+  });
+  const r = await _internal.mergeSquadDuplicates(db, 't1');
+  assert.equal(r.merged, 1);
+  const keep = db.docs.get('old');
+  assert.equal(keep.sourceMatchId, '1130777');
+  assert.equal(keep.notes, 'דוח');
+  assert.equal(keep.time, '17:30');
+  assert.deepEqual(keep.linkedPlayers.sort(), ['a', 'b']);
+  assert.ok(db.docs.get('neu').deletedAt, 'the copy goes to the recycle bin');
+  assert.ok(!db.docs.get('twoIds1').deletedAt && !db.docs.get('twoIds2').deletedAt, 'two game ids are two games');
+});

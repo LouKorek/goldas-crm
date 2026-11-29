@@ -111,6 +111,13 @@ function summarize(col, id, d) {
   return out;
 }
 
+// A few words naming a record, kept with an armed deletion.
+function labelOf(sum = {}) {
+  const name = sum.fullName || sum.playerName || sum.name || sum.title || sum.contactName || sum.clubName;
+  const game = sum.homeTeam && sum.awayTeam ? `${sum.homeTeam} - ${sum.awayTeam}` : '';
+  return [name || game, sum.date].filter(Boolean).join(' ').trim();
+}
+
 // JSON-safe copy of a Firestore document (Timestamps → ISO strings).
 function plain(v) {
   if (v && typeof v.toDate === 'function') return v.toDate().toISOString();
@@ -325,7 +332,7 @@ Your memory: you have a long-term memory shared across all topics and conversati
 How you work:
 - Find records before changing them (search or list). Never guess an id. If several records match, list them briefly and ask which one. If nothing matches, say so and offer to create it.
 - If an instruction is missing something required, ask for it in one short question rather than inventing it. Don't ask about optional fields.
-- Deleting needs the writer's explicit yes: call delete without confirmed first (one record, or several with items; you may arm more in the same turn), show the whole list of what will be deleted and ask once; only after they answer yes in a later message call delete once with confirmed=true, which deletes everything armed. Never ask for a separate yes per record.
+- Deleting needs the writer's explicit yes: call delete without confirmed first (one record, or several with items; you may arm more in the same turn), show the whole list of what will be deleted and ask once; only after they answer yes in a later message call delete once with confirmed=true, which deletes everything armed. Never ask for a separate yes per record. If they answer no (or tap "לא"), change their mind, or only want some of them deleted, call delete with cancel=true (with items for just the ones to keep) and confirm in one line that nothing was deleted; never leave a deletion waiting after a no.
 - "בטל"/"תבטל"/undo → call undo_last (it reverses the writer's own last change).
 - A video for YouTube ("תעלי ליוטיוב", "סרטון ביצועים חדש של…", or a video sent with a player's name): find the player or prospect, then youtube_upload action=draft (it fills the title, description, privacy, playlist and cover in the style of Lou's channel; pass extra for the free part such as the opponent, and override title/description/playlist only when the writer dictated them). Show the draft in full (כותרת, תיאור, פרטיות, פלייליסט, קאבר) and say the player's current video link will be replaced. Only after the writer's yes in a later message: action=confirm. If confirm returns a page link, send it as is: big videos do not pass through WhatsApp (16 MB), so the writer opens the link on the phone and picks the file. You never upload without that yes, and never to anywhere but Lou's channel. After the upload the record's videoLink is replaced automatically and the writer gets the new and the previous link, so do not update videoLink yourself. An image sent afterwards for the cover → action=cover (add cover=style when it is a plain photo of the player, so the name and facts are drawn on it like the channel's covers; a finished designed cover goes as it is). "איך אנחנו מעלים סרטונים" / the style → youtube_style. A video sent with no player named: ask whose it is.
 - Highlights of a match, ONLY on request: when the writer asks for chosen moments and writes the times ("רגעים נבחרים של נועם: 12:30-12:50, 44:10-44:40, 71:05", "highlights …", "תחתכי לי…"), call youtube_upload action=draft with the player and moments = those times exactly as written (a range, or a single time which is cut from a few seconds before it to a few seconds after). You NEVER offer highlights, never suggest cutting a video, never propose or guess times, and never add moments to a normal upload: without times written by the writer there are no highlights (the tool refuses times the writer did not write). The times are minutes:seconds from the start of the video file, not the match clock; if the writer gives match minutes ("דקה 71") or says them in a voice note, ask them to write the times as they appear in the video's time bar. Show the draft as for any upload plus the list of moments and their total length, mention that each moment may start a second or two early (the video can only be cut at certain frames) and that the moments are joined in the order they come in the video with plain cuts. After the yes in a later message, action=confirm returns the page link: the writer picks the full match video there and keeps the page open; the phone cuts the moments and uploads only the highlights, the match file is not uploaded. Everything after that is the same as any upload.
@@ -410,11 +417,12 @@ const TOOLS = [
     input_schema: { type: 'object', properties: { collection: { type: 'string', enum: Object.keys(COLLECTIONS) }, data: { type: 'object' } }, required: ['collection', 'data'], additionalProperties: false } },
   { name: 'update', description: 'Change fields on an existing record (partial update; other fields stay). To clear a field set it to "". Returns before/after of the changed fields.',
     input_schema: { type: 'object', properties: { collection: { type: 'string', enum: Object.keys(COLLECTIONS) }, id: { type: 'string' }, data: { type: 'object' } }, required: ['collection', 'id', 'data'], additionalProperties: false } },
-  { name: 'delete', description: 'Delete one record (collection + id) or several at once (items). First call without confirmed: it returns what would be deleted and arms those deletions; you may arm more in the same turn. After the user explicitly agrees in a later message, call once with confirmed=true (no items needed) and everything armed is deleted in one go.',
+  { name: 'delete', description: 'Delete one record (collection + id) or several at once (items). First call without confirmed: it returns what would be deleted and arms those deletions; you may arm more in the same turn. After the user explicitly agrees in a later message, call once with confirmed=true (no items needed) and everything armed is deleted in one go. If the user says no or changes their mind, call with cancel=true (no items = cancel everything armed, or items = cancel only those); nothing is deleted.',
     input_schema: { type: 'object', properties: {
       collection: { type: 'string', enum: Object.keys(COLLECTIONS) }, id: { type: 'string' },
       items: { type: 'array', description: 'Several records to delete together', items: { type: 'object', properties: { collection: { type: 'string', enum: Object.keys(COLLECTIONS) }, id: { type: 'string' } }, required: ['collection', 'id'], additionalProperties: false } },
-      confirmed: { type: 'boolean' } }, additionalProperties: false } },
+      confirmed: { type: 'boolean' },
+      cancel: { type: 'boolean', description: 'Cancel armed deletions instead of deleting' } }, additionalProperties: false } },
   { name: 'attach_file', description: 'Attach the file or photo sent with THIS message to a player, as a contract, passport or representation agreement document.',
     input_schema: { type: 'object', properties: { playerId: { type: 'string' }, field: { type: 'string', enum: FILE_FIELDS }, name: { type: 'string', description: 'Display name for the document; defaults to the file name' }, mode: { type: 'string', enum: ['add', 'replace'], description: 'add (default) keeps existing documents; replace removes them from the player' } }, required: ['playerId', 'field'], additionalProperties: false } },
   { name: 'remove_file', description: 'Remove one document from a player by its display name.',
@@ -500,20 +508,38 @@ const SERVER_TOOLS = [
 // Pending deletions: Golda arms what the writer asked to delete, and deletes
 // only what was armed in an EARLIER turn, so the yes always comes in its own
 // message. Several records can be armed and then confirmed with one yes.
-function normalizePending(session) {
-  if (Array.isArray(session.pendingDeletes)) return session.pendingDeletes.filter((p) => p && p.collection && p.id);
-  const one = session.pendingDelete;
-  return one && one.collection && one.id ? [one] : [];
+// An armed deletion the writer never answered expires after a day, so a stale
+// one does not wait forever (and does not keep every message on top effort).
+// One saved before armedAt existed counts from now.
+const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
+function normalizePending(session, now = Date.now()) {
+  const raw = Array.isArray(session.pendingDeletes) ? session.pendingDeletes : (session.pendingDelete ? [session.pendingDelete] : []);
+  return raw.filter((p) => p && p.collection && p.id)
+    .map((p) => (typeof p.armedAt === 'number' ? p : { ...p, armedAt: now }))
+    .filter((p) => now - p.armedAt < PENDING_TTL_MS);
 }
 const sameTarget = (a, b) => a.collection === b.collection && a.id === b.id;
-function armDeletes(pending, items, turn) {
+function armDeletes(pending, items, turn, now = Date.now()) {
   const out = [...pending];
   for (const it of items) {
     const i = out.findIndex((p) => sameTarget(p, it));
     if (i >= 0) { if (out[i].armedInTurn === undefined) out[i] = { ...out[i], armedInTurn: turn }; continue; }
-    out.push({ collection: it.collection, id: it.id, armedInTurn: turn });
+    out.push({ collection: it.collection, id: it.id, armedInTurn: turn, armedAt: now, ...(it.label ? { label: String(it.label).slice(0, 80) } : {}) });
   }
   return out;
+}
+// The writer said no or changed their mind: drop the named armed deletions,
+// or all of them when items is empty. Nothing is deleted.
+function cancelDeletes(pending, items) {
+  if (!items.length) return { kept: [], cancelled: pending };
+  const hit = (p) => items.some((it) => sameTarget(p, it));
+  return { kept: pending.filter((p) => !hit(p)), cancelled: pending.filter(hit) };
+}
+// A short line for the model about what is armed, so it can confirm or cancel it.
+function pendingNote(pending) {
+  if (!pending.length) return '';
+  const list = pending.map((p) => `${p.label ? `${p.label} ` : ''}(${p.collection}/${p.id})`).join(', ');
+  return `\n[Armed deletions waiting for the writer's answer: ${list}. A clear yes → delete confirmed=true. A no, "לא", "עזבי", "אל תמחקי", a change of mind or a different subject → delete cancel=true and say nothing was deleted.]`;
 }
 // What a confirmed call may delete: the armed records from earlier turns —
 // those named in items, or all of them when items is empty.
@@ -735,9 +761,17 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     return { updated: true, collection, id, before: prev, after: d, ...(effects ? { effects } : {}) };
   }
 
-  async function del({ collection, id, confirmed, items }) {
-    need('delete');
+  async function del({ collection, id, confirmed, items, cancel }) {
     const wanted = Array.isArray(items) && items.length ? items : (collection && id ? [{ collection, id }] : []);
+    // Cancelling only drops armed deletions, so anyone may do it.
+    if (cancel) {
+      const { kept, cancelled } = cancelDeletes(state.pendingDeletes, wanted);
+      state.pendingDeletes = kept;
+      return { cancelled: cancelled.length, cancelledItems: cancelled.map((p) => ({ collection: p.collection, id: p.id, ...(p.label ? { label: p.label } : {}) })),
+        stillArmed: kept.length, deleted: 0,
+        instruction: cancelled.length ? 'Nothing was deleted. Tell the writer in one line that the deletion was cancelled.' : 'Nothing was armed, so there was nothing to cancel; nothing was deleted.' };
+    }
+    need('delete');
     if (!confirmed) {
       if (!wanted.length) throw new Error('nothing to delete: pass collection and id, or items');
       const wouldDelete = [];
@@ -747,9 +781,10 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
         if (!snap.exists || !belongs(it.collection, snap.data())) throw new Error(`not found: ${it.collection}/${it.id}`);
         wouldDelete.push(summarize(it.collection, it.id, snap.data()));
       }
-      state.pendingDeletes = armDeletes(state.pendingDeletes, wanted, session.turn);
+      const labelled = wanted.map((it, i) => ({ ...it, label: labelOf(wouldDelete[i]) }));
+      state.pendingDeletes = armDeletes(state.pendingDeletes, labelled, session.turn);
       return { needsConfirmation: true, wouldDelete, armed: state.pendingDeletes.length,
-        instruction: `${state.pendingDeletes.length} deletion(s) are armed. Show the writer the whole list and ask once; only after they say yes in a new message, call delete once with confirmed=true (no items needed) to delete all of them.` };
+        instruction: `${state.pendingDeletes.length} deletion(s) are armed. Show the writer the whole list and ask once; only after they say yes in a new message, call delete once with confirmed=true (no items needed) to delete all of them. If they say no, call delete with cancel=true.` };
     }
     const targets = armedFor(state.pendingDeletes, wanted, session.turn);
     if (!targets.length) {
@@ -952,7 +987,9 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
     : `\n[Attached file: ${media.filename} (${media.mimeType}, ${Math.round(media.buffer.length / 1024)} KB) — available to attach_file in this message${identity.role === 'admin' && /^image\/(jpeg|png|webp)$/.test(media.mimeType || '') ? '; website_edit (photo: "attached") in this message can make it a player\'s card photo on the website' : ''}]`;
   // The words of this turn, kept apart: the file itself is shown to the model below but never goes into the stored history.
   const currentText = userText + fileNote;
-  const current = { role: 'user', content: currentText };
+  // What is armed reaches the model with this message only; it never goes into the stored history.
+  const armedNote = pendingNote(tools.state.pendingDeletes);
+  const current = { role: 'user', content: currentText + armedNote };
   // A PDF or photo sent with the message is also shown to Claude directly.
   const seen = media ? fileBlocks(`data:${media.mimeType};base64,${media.buffer.toString('base64')}`, `The file sent with this message (${media.filename}):`, media.filename) : null;
   if (messages.length && messages[messages.length - 1].role === 'user') messages[messages.length - 1].content += `\n${current.content}`;
@@ -1022,4 +1059,4 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
     pendingOutreach: tools.state.pendingOutreach, links: tools.state.outLinks, voice: tools.state.outVoice };
 }
 
-module.exports = { runAgent, createTools, TOOLS, toolsFor, COLLECTIONS, MAIN_TOPIC, MODEL, EFFORT, chooseEffort, systemPrompt, _internal: { withLeague, freeAgentRules, validate, cleanContractTerms, norm, matches, fileBlocks, armDeletes, armedFor, normalizePending } };
+module.exports = { runAgent, createTools, TOOLS, toolsFor, COLLECTIONS, MAIN_TOPIC, MODEL, EFFORT, chooseEffort, systemPrompt, _internal: { withLeague, freeAgentRules, validate, cleanContractTerms, norm, matches, fileBlocks, armDeletes, armedFor, normalizePending, cancelDeletes, pendingNote, labelOf } };
