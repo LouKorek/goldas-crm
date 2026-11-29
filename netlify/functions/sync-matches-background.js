@@ -686,6 +686,16 @@ function sameFixture(fetched, existing) {
   return !!existing.date && !!fetched.date && dayDiff(existing.date, fetched.date) <= SAME_MATCH_DAYS;
 }
 
+// A record still keyed "date|home|away" and a fetched row that now carries the
+// IFA game id for the same game. The IFA often adds the game id only once the
+// match has been played, when the record is already in the past; frozen
+// history or not, that is the same game, so the record takes the official id
+// (and nothing else) instead of a second record being created beside it.
+const isProvisionalId = (id) => String(id || '').includes('|');
+const gainsOfficialId = (fetched, existing) =>
+  !isProvisionalId(fetched.sourceMatchId) && isProvisionalId(existing && existing.sourceMatchId)
+  && dayDiff(existing.date, fetched.date) <= 1 && sameFixture(fetched, existing);
+
 // Records the sync creates get a deterministic id from their identity, so two
 // runs (the night cron and the browser import, or two players of the same
 // squad in parallel) that both decide to create the same match converge on
@@ -735,7 +745,7 @@ async function syncMatchesForPlayer(db, player, source, fetched) {
   }
   for (const fm of fetched) {
     if (resolved.get(fm)) continue;
-    const ex = live.filter((e) => !claimed.has(e.ref.id) && (e.data.date || '') >= todayStr && sameFixture(fm, e.data))
+    const ex = live.filter((e) => !claimed.has(e.ref.id) && (((e.data.date || '') >= todayStr && sameFixture(fm, e.data)) || gainsOfficialId(fm, e.data)))
       .sort((a, b) => dayDiff(a.data.date, fm.date) - dayDiff(b.data.date, fm.date))[0] || null;
     if (ex) { claimed.add(ex.ref.id); fetchedIds.add(ex.data.sourceMatchId); }
     resolved.set(fm, ex);
@@ -779,7 +789,10 @@ async function syncMatchesForPlayer(db, player, source, fetched) {
       // player's history and we never let a later sync rewrite it. This is
       // critical when a player moves to a new club: the past matches at the
       // old club must stay untouched.
-      if (ex.data.date && ex.data.date < todayStr) continue;
+      if (ex.data.date && ex.data.date < todayStr) {
+        if (gainsOfficialId(fm, ex.data)) { await ex.ref.update({ sourceMatchId: fm.sourceMatchId, lastFetchedAt: FieldValue.serverTimestamp() }); upserts++; }
+        continue;
+      }
       // linkedPlayers is only ever added to (arrayUnion), never rewritten, so
       // two players of one squad synced in parallel cannot drop each other.
       await ex.ref.update({ ...fields, linkedPlayers: FieldValue.arrayUnion(player.id) });
@@ -795,14 +808,17 @@ async function syncMatchesForPlayer(db, player, source, fetched) {
     if (!other && fm.sourceTeamId) {
       const squad = await col.where('source', '==', source).where('sourceTeamId', '==', fm.sourceTeamId).get();
       other = squad.docs
-        .filter((d) => (d.data().date || '') >= todayStr && sameFixture(fm, d.data()))
+        .filter((d) => !d.data().deletedAt && (((d.data().date || '') >= todayStr && sameFixture(fm, d.data())) || gainsOfficialId(fm, d.data())))
         .sort((a, b) => dayDiff(a.data().date, fm.date) - dayDiff(b.data().date, fm.date))[0] || null;
     }
     if (other) {
       const otherData = other.data();
       // Same frozen rule for the link-to-existing path: a past match belongs
-      // to whoever played in it at the time.
-      if (otherData.date && otherData.date < todayStr) continue;
+      // to whoever played in it at the time; it only takes the official id.
+      if (otherData.date && otherData.date < todayStr) {
+        if (gainsOfficialId(fm, otherData)) { await other.ref.update({ sourceMatchId: fm.sourceMatchId, lastFetchedAt: FieldValue.serverTimestamp() }); upserts++; }
+        continue;
+      }
       await other.ref.update({ ...fields, linkedPlayers: FieldValue.arrayUnion(player.id) });
       upserts++;
       continue;
@@ -1110,6 +1126,6 @@ exports.handler = withAuth({ action: 'run_sync', internal: true }, async (event)
 // Shared with ifa-targets and ifa-import, so the browser sync writes matches
 // exactly the way this function does.
 exports._lib = {
-  getDb, decideSources, seasonStartMs, syncMatchesForPlayer, nameMatcher, sameFixture, syncDocId, holdsStats,
+  getDb, decideSources, seasonStartMs, syncMatchesForPlayer, nameMatcher, sameFixture, gainsOfficialId, syncDocId, holdsStats,
   IFA_TEAM_PINS, IFA_FAIL_TTL_DAYS,
 };

@@ -6,7 +6,7 @@ process.env.FIREBASE_SERVICE_ACCOUNT_KEY = '{}';
 process.env.OWNER_EMAIL = 'lou.korek@gmail.com';
 
 const { matchSender, sessionKey, whatsappRecipients } = require('../golda-identity.js');
-const { toolsFor, TOOLS, _internal: { armDeletes, armedFor, normalizePending } } = require('../wa-agent.js');
+const { toolsFor, TOOLS, _internal: { armDeletes, armedFor, normalizePending, cancelDeletes, pendingNote } } = require('../wa-agent.js');
 const { buildBriefing, urgentAlerts, phoneOnlyAlerts, buildUrgent } = require('../golda-briefing.js');
 const { pickRetries, topicCommand, nextUsage } = require('../golda-worker.js');
 const { computeAlerts, mergeSettings } = require('@goldas/domain');
@@ -181,4 +181,28 @@ test('several deletions are armed together and confirmed with one yes, never in 
   assert.deepEqual(armedFor(pending, [], 3).map((p) => p.id), ['old', 'a', 'b'], 'one confirmed call takes everything armed');
   assert.deepEqual(armedFor(pending, [{ collection: 'tasks', id: 'b' }], 3).map((p) => p.id), ['b']);
   assert.deepEqual(normalizePending({}), []);
+});
+
+test('a no cancels armed deletions, and an unanswered one expires after a day', () => {
+  const now = 1_800_000_000_000;
+  let pending = armDeletes([], [{ collection: 'players', id: 'charles', label: 'Charles' }, { collection: 'tasks', id: 't' }], 4, now);
+  assert.equal(pending[0].label, 'Charles');
+  assert.match(pendingNote(pending), /Charles \(players\/charles\).*cancel=true/);
+  assert.equal(pendingNote([]), '');
+  const some = cancelDeletes(pending, [{ collection: 'tasks', id: 't' }]);
+  assert.deepEqual(some.kept.map((p) => p.id), ['charles']);
+  assert.deepEqual(some.cancelled.map((p) => p.id), ['t']);
+  const all = cancelDeletes(pending, []);
+  assert.deepEqual(all.kept, [], 'cancel with no items drops everything armed');
+  assert.equal(all.cancelled.length, 2);
+  assert.equal(normalizePending({ pendingDeletes: pending }, now + 23 * 3600e3).length, 2);
+  assert.equal(normalizePending({ pendingDeletes: pending }, now + 25 * 3600e3).length, 0, 'a day later it has expired');
+  const legacy = normalizePending({ pendingDeletes: [{ collection: 'players', id: 'x', armedInTurn: 1 }] }, now);
+  assert.equal(legacy[0].armedAt, now, 'one saved before armedAt counts from now');
+});
+
+test('the delete tool offers cancel, and the prompt says to use it after a no', () => {
+  const del = TOOLS.find((t) => t.name === 'delete');
+  assert.equal(del.input_schema.properties.cancel.type, 'boolean');
+  assert.match(del.description, /cancel=true/);
 });

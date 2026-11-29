@@ -56,8 +56,11 @@ function awaitsAnswer(history = []) {
 }
 
 /** Is a two-step action waiting for the writer's yes? */
-function hasPending(session = {}) {
-  return (Array.isArray(session.pendingDeletes) && session.pendingDeletes.length > 0) || Boolean(session.pendingDelete);
+// An armed deletion older than a day has expired (wa-agent.js normalizePending).
+const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
+function hasPending(session = {}, now = Date.now()) {
+  const live = (p) => p && (typeof p.armedAt !== 'number' || now - p.armedAt < PENDING_TTL_MS);
+  return (Array.isArray(session.pendingDeletes) && session.pendingDeletes.some(live)) || live(session.pendingDelete);
 }
 
 /**

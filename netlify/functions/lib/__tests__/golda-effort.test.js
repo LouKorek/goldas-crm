@@ -82,6 +82,8 @@ test('an answer to Golda, or a pending two-step action, stays at the top', () =>
   const buttons = [{ role: 'assistant', text: 'הטיוטה מוכנה ולא באוויר.', buttons: ['כן, לפרסם', 'לא'] }];
   assert.equal(of('תודה', { history: buttons }), TOP, 'buttons are waiting');
   assert.equal(of('מתי המשחק?', { session: { pendingDeletes: [{ collection: 'tasks', id: 't1' }] } }), TOP, 'a delete is armed');
+  const dayAgo = Date.now() - 25 * 60 * 60 * 1000;
+  assert.notEqual(of('מתי המשחק?', { session: { pendingDeletes: [{ collection: 'tasks', id: 't1', armedAt: dayAgo }] } }), TOP, 'an expired delete no longer holds the top');
   const told = [{ role: 'user', text: 'מתי המשחק?' }, { role: 'assistant', text: 'ביום שבת ב-19:00.' }];
   assert.equal(of('מתי המשחק של אסף?', { history: told }), LOOKUP, 'nothing is open');
 });

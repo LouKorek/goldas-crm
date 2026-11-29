@@ -333,6 +333,32 @@ function duplicateGroups(rows, todayStr) {
   }
   return groups;
 }
+// Past games the sync copied before it learnt to give the old record the
+// official id: on one date, one record still keyed "date|home|away" and one
+// with the IFA game id. Only such pairs (exactly one game id, and at least
+// one provisional copy); two different game ids are two different games.
+// Here the OLDEST copy stays, since it is the agency's record of the game
+// (notes, numbers), and it takes the game id from the copy that goes.
+function pastDuplicateGroups(rows, todayStr) {
+  const past = rows.filter((m) => !m.deletedAt && m.date && m.date < todayStr && m.homeTeam && m.awayTeam);
+  const byDate = new Map();
+  for (const m of past) { if (!byDate.has(m.date)) byDate.set(m.date, []); byDate.get(m.date).push(m); }
+  const groups = [];
+  for (const rowsOfDay of byDate.values()) {
+    const clusters = [];
+    for (const m of rowsOfDay) {
+      const c = clusters.find((cl) => sameTeam(cl[0].homeTeam, m.homeTeam) && sameTeam(cl[0].awayTeam, m.awayTeam));
+      if (c) c.push(m); else clusters.push([m]);
+    }
+    for (const g of clusters) {
+      const ids = new Set(g.filter(hasGameId).map((m) => String(m.sourceMatchId)));
+      if (g.length > 1 && ids.size === 1 && g.some((m) => !hasGameId(m))) groups.push(g);
+    }
+  }
+  return groups;
+}
+const oldestFirst = (group) => group.slice().sort((a, b) => (createdMs(a) - createdMs(b)) || a.id.localeCompare(b.id))[0];
+
 // Per-match numbers (playerStats) on the copies that go to the recycle bin
 // move onto the copy that stays, so no watched game's data is lost. The copy
 // that stays keeps its own entry for a player; between two others, the one
@@ -356,13 +382,17 @@ async function mergeSquadDuplicates(db, sourceTeamId) {
   const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   const notes = [];
   let merged = 0;
-  for (const group of duplicateGroups(rows, todayStr)) {
-    const keep = pickKeeper(group);
+  const work = [
+    ...duplicateGroups(rows, todayStr).map((group) => ({ group, keep: pickKeeper(group) })),
+    ...pastDuplicateGroups(rows, todayStr).map((group) => ({ group, keep: oldestFirst(group), gameId: String(group.find(hasGameId).sourceMatchId) })),
+  ];
+  for (const { group, keep, gameId } of work) {
     const others = group.filter((m) => m.id !== keep.id);
     const players = others.flatMap((m) => m.linkedPlayers || []).filter((p) => !(keep.linkedPlayers || []).includes(p));
     const batch = db.batch();
     const keepRef = db.collection('matches').doc(keep.id);
     const upd = { updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+    if (gameId && keep.sourceMatchId !== gameId) upd.sourceMatchId = gameId;
     if (players.length) upd.linkedPlayers = admin.firestore.FieldValue.arrayUnion(...new Set(players));
     if (!hasTime(keep)) { const t = others.find(hasTime); if (t) upd.time = t.time; }
     // Field paths, so an entry typed on the kept copy meanwhile is not overwritten.
@@ -385,4 +415,4 @@ async function mergeSquadDuplicates(db, sourceTeamId) {
 exports._plan = plan;
 exports.runImport = runImport;
 exports.viaOf = viaOf;
-exports._internal = { ifaMismatch, squadInfo, duplicateGroups, pickKeeper, identity, carriedStats, mergeSquadDuplicates };
+exports._internal = { ifaMismatch, squadInfo, duplicateGroups, pastDuplicateGroups, pickKeeper, identity, carriedStats, mergeSquadDuplicates };
