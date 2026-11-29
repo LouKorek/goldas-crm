@@ -696,6 +696,27 @@ const gainsOfficialId = (fetched, existing) =>
   !isProvisionalId(fetched.sourceMatchId) && isProvisionalId(existing && existing.sourceMatchId)
   && dayDiff(existing.date, fetched.date) <= 1 && sameFixture(fetched, existing);
 
+// Two official game ids that differ are two different games, whatever else matches.
+const otherGame = (a, b) => !isProvisionalId(a) && !isProvisionalId(b) && String(a) !== String(b);
+
+// A record whose date has passed but whose game the fetch no longer lists on
+// that date, although the fetch covers it (it lists a game on or before it):
+// the game was moved to a new date and was never played on the old one. Such
+// a record is not frozen history: the fetched row of the same game, on its
+// new date, updates it (date, time, id) instead of a new record being
+// created. A record that holds numbers or notes from a watched game is never
+// treated as moved.
+function movedGame(rec, fetched, todayStr) {
+  if (!rec || rec.deletedAt || !rec.date || rec.date >= todayStr) return false;
+  if (holdsStats(rec) || String(rec.notes || '').trim()) return false;
+  const dates = fetched.map((f) => f.date).filter(Boolean).sort();
+  if (!dates.length || dates[0] > rec.date) return false;
+  return !fetched.some((f) => sameFixture(f, rec) && dayDiff(f.date, rec.date) <= 1);
+}
+// A game is moved forward (postponed): only a row dated after the old record takes it.
+const takesMoved = (fm, rec, fetched, todayStr) =>
+  !!fm.date && fm.date > rec.date && !otherGame(fm.sourceMatchId, rec.sourceMatchId) && sameFixture(fm, rec) && movedGame(rec, fetched, todayStr);
+
 // Records the sync creates get a deterministic id from their identity, so two
 // runs (the night cron and the browser import, or two players of the same
 // squad in parallel) that both decide to create the same match converge on
@@ -745,10 +766,24 @@ async function syncMatchesForPlayer(db, player, source, fetched) {
   }
   for (const fm of fetched) {
     if (resolved.get(fm)) continue;
-    const ex = live.filter((e) => !claimed.has(e.ref.id) && (((e.data.date || '') >= todayStr && sameFixture(fm, e.data)) || gainsOfficialId(fm, e.data)))
+    const ex = live.filter((e) => !claimed.has(e.ref.id) && (((e.data.date || '') >= todayStr && sameFixture(fm, e.data)) || gainsOfficialId(fm, e.data) || takesMoved(fm, e.data, fetched, todayStr)))
       .sort((a, b) => dayDiff(a.data.date, fm.date) - dayDiff(b.data.date, fm.date))[0] || null;
     if (ex) { claimed.add(ex.ref.id); fetchedIds.add(ex.data.sourceMatchId); }
     resolved.set(fm, ex);
+  }
+
+  // Copies made before the sync knew moved games: the old record of a moved
+  // game, left on its old date beside the record of its new date. It goes to
+  // the recycle bin and its players move onto the record that stays.
+  for (const e of live) {
+    if (claimed.has(e.ref.id) || !movedGame(e.data, fetched, todayStr)) continue;
+    const fm = fetched.find((f) => resolved.get(f) && f.date > e.data.date && !otherGame(f.sourceMatchId, e.data.sourceMatchId) && sameFixture(f, e.data));
+    if (!fm) continue;
+    const keep = resolved.get(fm);
+    claimed.add(e.ref.id);
+    await keep.ref.update({ linkedPlayers: FieldValue.arrayUnion(...(e.data.linkedPlayers || [player.id])), updatedAt: FieldValue.serverTimestamp() });
+    await e.ref.update({ deletedAt: FieldValue.serverTimestamp(), deletedBy: 'sync', deletedVia: 'moved-game', mergedInto: keep.ref.id, updatedAt: FieldValue.serverTimestamp() });
+    removed++;
   }
 
   // Cleanup: future auto matches of this player that the current fetch no
@@ -789,7 +824,7 @@ async function syncMatchesForPlayer(db, player, source, fetched) {
       // player's history and we never let a later sync rewrite it. This is
       // critical when a player moves to a new club: the past matches at the
       // old club must stay untouched.
-      if (ex.data.date && ex.data.date < todayStr) {
+      if (ex.data.date && ex.data.date < todayStr && !movedGame(ex.data, fetched, todayStr)) {
         if (gainsOfficialId(fm, ex.data)) { await ex.ref.update({ sourceMatchId: fm.sourceMatchId, lastFetchedAt: FieldValue.serverTimestamp() }); upserts++; }
         continue;
       }
@@ -808,14 +843,14 @@ async function syncMatchesForPlayer(db, player, source, fetched) {
     if (!other && fm.sourceTeamId) {
       const squad = await col.where('source', '==', source).where('sourceTeamId', '==', fm.sourceTeamId).get();
       other = squad.docs
-        .filter((d) => !d.data().deletedAt && (((d.data().date || '') >= todayStr && sameFixture(fm, d.data())) || gainsOfficialId(fm, d.data())))
+        .filter((d) => !d.data().deletedAt && (((d.data().date || '') >= todayStr && sameFixture(fm, d.data())) || gainsOfficialId(fm, d.data()) || takesMoved(fm, d.data(), fetched, todayStr)))
         .sort((a, b) => dayDiff(a.data().date, fm.date) - dayDiff(b.data().date, fm.date))[0] || null;
     }
     if (other) {
       const otherData = other.data();
       // Same frozen rule for the link-to-existing path: a past match belongs
       // to whoever played in it at the time; it only takes the official id.
-      if (otherData.date && otherData.date < todayStr) {
+      if (otherData.date && otherData.date < todayStr && !movedGame(otherData, fetched, todayStr)) {
         if (gainsOfficialId(fm, otherData)) { await other.ref.update({ sourceMatchId: fm.sourceMatchId, lastFetchedAt: FieldValue.serverTimestamp() }); upserts++; }
         continue;
       }
@@ -1126,6 +1161,6 @@ exports.handler = withAuth({ action: 'run_sync', internal: true }, async (event)
 // Shared with ifa-targets and ifa-import, so the browser sync writes matches
 // exactly the way this function does.
 exports._lib = {
-  getDb, decideSources, seasonStartMs, syncMatchesForPlayer, nameMatcher, sameFixture, gainsOfficialId, syncDocId, holdsStats,
+  getDb, decideSources, seasonStartMs, syncMatchesForPlayer, nameMatcher, sameFixture, gainsOfficialId, movedGame, syncDocId, holdsStats,
   IFA_TEAM_PINS, IFA_FAIL_TTL_DAYS,
 };

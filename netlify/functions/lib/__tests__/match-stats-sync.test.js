@@ -177,3 +177,46 @@ test('past copies made before the fix merge onto the old record, which takes the
   assert.ok(db.docs.get('neu').deletedAt, 'the copy goes to the recycle bin');
   assert.ok(!db.docs.get('twoIds1').deletedAt && !db.docs.get('twoIds2').deletedAt, 'two game ids are two games');
 });
+
+test('a game moved to a new date updates its old record, even once the old date has passed', async () => {
+  const oldDay = iso(-2), newDay = iso(10);
+  const db = matchesDb({
+    played: { ...base, date: iso(-9), sourceMatchId: '1130100', linkedPlayers: ['a'] },
+    moved: { ...base, date: oldDay, sourceMatchId: `${oldDay}|הפועל חדרה|מכבי ניסנוב`, time: '17:00', linkedPlayers: ['a'] },
+  });
+  await syncMatchesForPlayer(db, { id: 'a' }, 'ifa', [
+    { ...base, sourceMatchId: '1130100', date: iso(-9), time: '' },
+    { ...base, sourceMatchId: '1130200', date: newDay, time: '19:00' },
+  ]);
+  assert.equal(db.docs.size, 2, 'no new record');
+  const m = db.docs.get('moved');
+  assert.equal(m.date, newDay);
+  assert.equal(m.time, '19:00');
+  assert.equal(m.sourceMatchId, '1130200');
+  assert.equal(db.docs.get('played').date, iso(-9), 'the game played on its date is untouched');
+});
+
+test('a moved game is never taken from a record of a watched game, or when the fetch does not reach its date', async () => {
+  const oldDay = iso(-2), newDay = iso(10);
+  const watched = matchesDb({ w: { ...base, date: oldDay, sourceMatchId: `${oldDay}|h|a`, linkedPlayers: ['a'], playerStats: { a: stat } } });
+  await syncMatchesForPlayer(watched, { id: 'a' }, 'ifa', [{ ...base, sourceMatchId: '1', date: iso(-9) }, { ...base, sourceMatchId: '2', date: newDay }]);
+  assert.equal(watched.docs.get('w').date, oldDay);
+  const shortFetch = matchesDb({ s: { ...base, date: oldDay, sourceMatchId: `${oldDay}|h|a`, linkedPlayers: ['a'] } });
+  await syncMatchesForPlayer(shortFetch, { id: 'a' }, 'ifa', [{ ...base, sourceMatchId: '2', date: newDay }]);
+  assert.equal(shortFetch.docs.get('s').date, oldDay, 'a fetch with only future games proves nothing about the past');
+});
+
+test('an old copy left on the old date of a moved game goes to the recycle bin', async () => {
+  const oldDay = iso(-2), newDay = iso(10);
+  const db = matchesDb({
+    oldCopy: { ...base, date: oldDay, sourceMatchId: `${oldDay}|h|a`, linkedPlayers: ['a', 'b'] },
+    newCopy: { ...base, date: newDay, sourceMatchId: '1130300', linkedPlayers: ['a'] },
+  });
+  await syncMatchesForPlayer(db, { id: 'a' }, 'ifa', [
+    { ...base, sourceMatchId: '9', date: iso(-9) },
+    { ...base, sourceMatchId: '1130300', date: newDay, time: '19:00' },
+  ]);
+  assert.ok(db.docs.get('oldCopy').deletedAt);
+  assert.equal(db.docs.get('oldCopy').mergedInto, 'newCopy');
+  assert.deepEqual(db.docs.get('newCopy').linkedPlayers.sort(), ['a', 'b']);
+});
