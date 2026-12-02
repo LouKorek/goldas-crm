@@ -66,7 +66,9 @@ export default function TransferWindows() {
   const opened = openCode && associations.find((a) => a.code === openCode);
 
   return (
-    <div>
+    // .table-page: on the computer only the table scrolls, with frozen headers,
+    // like every other one-table screen (theme.css).
+    <div className="table-page">
       <PageHeader
         title={t('Transfer windows')}
         action={canManage ? <button type="button" className="btn btn-ghost" onClick={() => setImporting(true)}>{t('Import FIFA CSV')}</button> : null}
