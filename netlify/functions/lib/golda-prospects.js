@@ -73,13 +73,21 @@ const ACTIONS = {};
 /** Everything the ranking reads, in one round of reads. */
 async function loadData(db, today) {
   const seasonStart = `${String(seasonOf(today)).slice(0, YEAR_DIGITS)}${SEASON_START}`;
-  const since = `${addDays(today, -RANK_TOUCH_DAYS)}T00:00:00`;
+  const sinceDay = addDays(today, -RANK_TOUCH_DAYS);
+  const since = `${sinceDay}T00:00:00`;
+  // interactions.at is an ISO string from every writer today, but Firestore orders types apart (a string
+  // range never returns a Timestamp), so a row stored with a Timestamp is read by a second, Date range;
+  // the two are merged by id. The engine reads either (toDateStr).
+  const touchRows = () => Promise.all([
+    db.collection('interactions').where('at', '>=', since).get().then(rowsOf).catch(() => []),
+    db.collection('interactions').where('at', '>=', new Date(`${sinceDay}T00:00:00Z`)).get().then(rowsOf).catch(() => []),
+  ]).then(([a, b]) => [...new Map([...a, ...b].map((r) => [r.id, r])).values()]);
   const [players, requirements, matches, contacts, interactions, saved] = await Promise.all([
     db.collection('players').get().then(rowsOf).then(live),
     db.collection('club_requirements').get().then(rowsOf).then(live),
     db.collection('matches').where('date', '>=', seasonStart).get().then(rowsOf).then(live).catch(() => []),
     db.collection('contacts').get().then(rowsOf).then(live).catch(() => []),
-    db.collection('interactions').where('at', '>=', since).get().then(rowsOf).catch(() => []),
+    touchRows(),
     db.collection(SETTINGS[0]).doc(SETTINGS[1]).get().then((s) => (s.exists ? s.data() || {} : null)).catch(() => null),
   ]);
   const touches = [

@@ -193,6 +193,16 @@ describe('injuryAlerts', () => {
     expect(r.proof.en).toBe('Repeat injury: Hamstring, 2 times in the last year');
     expect(injuryAlerts([two(-MONTH - 1)], [], TODAY)).toEqual([]);
   });
+  it('the record is the player\'s id and name and the injury id only, never his whole record (wave 5)', () => {
+    const p = PLAYER([INJ({ id: 'late', expectedReturn: d(LATE_A_LITTLE), note: 'Scan on Monday' }), INJ({ id: 'a', date: d(EIGHT_MONTHS), status: 'returned' })], { phone: '+972 50 000 0000', notes: 'private' });
+    const all = injuryAlerts([p], [], TODAY);
+    expect(all.length).toBeGreaterThan(0);
+    for (const a of all) {
+      expect(Object.keys(a.record).sort()).toEqual(['id', 'injuryId', 'name']);
+      expect(a.record).toMatchObject({ id: 'p1', name: 'Amir Fiktivi' });
+      expect(JSON.stringify(a.record)).not.toMatch(/Scan on Monday|private|972/);
+    }
+  });
   it('reaches the one alerts engine', () => {
     const r = computeAlerts({ players: [PLAYER([INJ({ expectedReturn: d(LATE_A_LITTLE) })])], now: new Date(`${TODAY}T10:00:00Z`) });
     expect(r.byType.injury_return).toHaveLength(1);

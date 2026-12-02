@@ -63,7 +63,7 @@ const DEALS = () => ({
     ] },
   // Likely: 10% of a salary of 60,000 a year, closing in February.
   d2: { playerId: 'p2', playerName: 'Dana Invented', category: 'women', clubName: 'Apollon Invented', stage: 'Negotiation', salary: '60000 per year',
-    commissionTerms: { kind: 'percent', percent: 10, base: 'salary', currency: 'EUR', years: 1, note: '', expectedClose: '2027-02-10', by: 'lou@x.com', at: '2026-11-20' }, commission: '10% of salary' },
+    commissionTerms: { kind: 'percent', percent: 10, base: 'salary', currency: 'EUR', years: 1, note: '', expectedClose: '2027-02-10', by: 'lou@x.com', at: '2026-11-20' }, commission: '10%' },
   // Possible: a fixed sum in shekels, no date (75 days from today → February, assumed).
   d3: { playerId: 'p3', playerName: 'Tom Tracking', category: 'men', clubName: 'Hapoel Example', stage: 'Offered to Club',
     commissionTerms: { kind: 'fixed', amount: 30000, currency: 'ILS', years: 1, note: '', by: 'lou@x.com', at: '2026-11-20' }, commission: 'about 30K shekels' },
@@ -225,7 +225,7 @@ test('commission_review arms the draft and writes nothing; a bad draft arms noth
 
   const r = await t.commission_review({ draft: { dealId: 'd4', terms: { ...TERMS, expectedClose: '2027-03-01' } } });
   assert.equal(r.armed, true);
-  assert.equal(r.display, '10% of salary');
+  assert.equal(r.display, '10%', 'a percent of the salary is mirrored as the deal room reads it');
   assert.deepEqual(r.noFigure, ['no_salary'], 'no salary on the deal yet: it says so');
   assert.deepEqual(state.pending.commission.draft, { dealId: 'd4', terms: { kind: 'percent', percent: 10, base: 'salary', currency: 'EUR', years: 1, note: '', expectedClose: '2027-03-01' } });
   assert.equal(state.pending.commission.armedInTurn, 1);
@@ -256,7 +256,7 @@ test('commission_save: refused in the arming message; one write with the legacy 
   assert.equal(deal.commissionTerms.percent, 10);
   assert.equal(deal.commissionTerms.base, 'salary');
   assert.equal(deal.commissionTerms.by, 'lou@x.com');
-  assert.equal(deal.commission, '10% of salary');
+  assert.equal(deal.commission, '10%');
   assert.deepEqual(deal.payments, undefined, 'payments are never written');
   assert.ok(domain.dealSchema.safeParse(deal).success);
   const rows = db.raw.all('audit');
@@ -294,11 +294,43 @@ test('commission_save: an expired draft is dropped; cancel writes nothing; chang
   const st2 = { pending: { commission: { ...old, at: NOW } }, outFiles: [] };
   const ok = await forecast.tools(ctxOf(db, LOU, { state: st2, turnId: 2 })).commission_save({});
   assert.equal(ok.saved, true);
-  assert.equal(db.raw.read('deals', 'd2').commission, '8% of salary');
+  assert.equal(db.raw.read('deals', 'd2').commission, '8%');
   const row = db.raw.all('audit')[0];
-  assert.equal(row.before.commission, '10% of salary');
+  assert.equal(row.before.commission, '10%');
   assert.equal(row.before.commissionTerms.percent, 10);
   assert.deepEqual(ok.forecastRows.map((x) => x.amount), [4800], '8% of 60,000');
+});
+
+test('the mirrored commission text is read by the deal room (readCommission) as the terms say: percent and fixed, en and he', async () => {
+  const { readCommission } = require('../golda-deal.js');
+  for (const years of [1, 3]) {
+    const terms = { kind: 'percent', percent: 7.5, base: 'salary', currency: 'EUR', years, note: '' };
+    for (const text of [domain.commissionDisplay(terms), domain.commissionDisplayHe(terms)]) {
+      assert.deepEqual([readCommission(text).percent, readCommission(text).unclear], [7.5, undefined], text);
+    }
+  }
+  for (const currency of ['EUR', 'USD', 'ILS', 'GBP']) {
+    const terms = { kind: 'fixed', amount: 15000, currency, years: 1, note: '' };
+    for (const text of [domain.commissionDisplay(terms), domain.commissionDisplayHe(terms)]) {
+      const f = readCommission(text);
+      assert.deepEqual([f.amount, f.currency, f.assumed], [15000, currency, []], text);
+    }
+  }
+  // A percent of the fee is not a percent of the salary: the deal room says it is unclear rather than misread it.
+  for (const base of ['fee', 'salary_and_fee']) {
+    assert.equal(readCommission(domain.commissionDisplay({ kind: 'percent', percent: 10, base, currency: 'EUR', years: 2 })).unclear, true, base);
+  }
+  for (const text of ['8%-10%', '10% + bonus', '10% of salary, 9 years']) assert.equal(readCommission(text).unclear, true, text);
+
+  // End to end: saved through Golda, the deal room then reads a clear 10% (it showed "unclear" before).
+  on();
+  const db = world();
+  const t1 = toolsAt(db, 1);
+  await t1.run('commission_review', { draft: { dealId: 'd4', terms: { ...TERMS, years: 3 } } });
+  await toolsAt(db, 2, { pending: t1.state.pending }).run('commission_save', {});
+  const saved = db.raw.read('deals', 'd4');
+  assert.equal(saved.commissionTerms.years, 3, 'the years stay in the terms');
+  assert.deepEqual(readCommission(saved.commission), { percent: 10, text: '10%' });
 });
 
 // ── the app ──

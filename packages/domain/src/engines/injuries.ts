@@ -338,8 +338,8 @@ const isTracked = (p: Rec): boolean => {
 
 /**
  * The 'injury_return' and 'injury_repeat' alerts of these players on a day
- * (represented and in-process players). The record is the player plus
- * `injuryId`; dueDate is the expected return (null for a repeat). `matches`
+ * (represented and in-process players). The record is the player's id and
+ * name plus `injuryId` (recordOf); dueDate is the expected return (null for a repeat). `matches`
  * (the match documents) only add the matches missed to the late-return line.
  */
 export function injuryAlerts(players: Array<Record<string, unknown>>, matches: Array<Record<string, unknown>>, today: string): Alert[] {
@@ -347,6 +347,12 @@ export function injuryAlerts(players: Array<Record<string, unknown>>, matches: A
 }
 
 const subjectOf = (p: Rec) => ({ kind: 'player' as const, id: String(p.id ?? ''), name: playerName(p as { name?: unknown; fullName?: unknown; playerName?: unknown }) });
+/**
+ * The alert's record: the player's id and name and the injury it is about, never the whole player (his
+ * injuries and notes are health data, and the alert is kept and sent on: alert-keys, send-alerts, the
+ * nightly snapshot). Everything that reads an injury alert needs only these.
+ */
+const recordOf = (p: Rec, injuryId: unknown) => ({ id: String(p.id ?? ''), name: subjectOf(p).name, injuryId });
 
 /** One 'injury_return' alert per open injury whose expected return has passed. */
 function lateAlerts(p: Rec, matches: Array<Record<string, unknown>>, today: string): Alert[] {
@@ -356,7 +362,7 @@ function lateAlerts(p: Rec, matches: Array<Record<string, unknown>>, today: stri
     const missed = matches && matches.length ? missedMatchesOf(p, i, matches, today) : 0;
     return {
       type: 'injury_return', severity: late >= INJURY_CRITICAL_DAYS ? 'critical' : 'warning', days: -late, dueDate: back, overdue: true,
-      subject: subjectOf(p), record: { ...p, injuryId: i.id },
+      subject: subjectOf(p), record: recordOf(p, i.id),
       proof: {
         he: `${PART_HE[i.bodyPart]}: היה צפוי לחזור ב-${shown(back)}, ועדיין מסומן ${STATUS_HE[i.status]}${missed ? ` · ${missed} משחקים בחוץ` : ''}`,
         en: `${PART_EN[i.bodyPart]}: expected back on ${shown(back)}, still marked ${STATUS_EN[i.status]}${missed ? ` · ${missed} matches missed` : ''}`,
@@ -376,7 +382,7 @@ function repeatAlerts(p: Rec, today: string): Alert[] {
   const proof = part
     ? { he: `פציעה חוזרת: ${PART_HE[part]}, ${rep.count} פעמים בשנה האחרונה`, en: `Repeat injury: ${PART_EN[part]}, ${rep.count} times in the last year` }
     : { he: `פציעה חוזרת: ${rep.count} פציעות בשנה האחרונה`, en: `Repeat injury: ${rep.count} injuries in the last year` };
-  return [{ type: 'injury_repeat', severity: 'warning', days: -ago, dueDate: null, overdue: false, subject: subjectOf(p), record: { ...p, injuryId: newest.id }, proof }];
+  return [{ type: 'injury_repeat', severity: 'warning', days: -ago, dueDate: null, overdue: false, subject: subjectOf(p), record: recordOf(p, newest.id), proof }];
 }
 
 // ── hints ──────────────────────────────────────────────────────────────────────

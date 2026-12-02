@@ -15,7 +15,7 @@ import { Modal, Field, DateInput, ChipGroup, useConfirm, toast } from 'component
 const COLOR = { signed: PALETTE[2], likely: PALETTE[0], possible: PALETTE[1] };
 const LABEL = { signed: 'Signed', likely: 'Likely', possible: 'Possible' };
 const BASIS = { payment: 'Scheduled payment', terms: 'Commission terms', legacy: 'Commission text' };
-const REASON = { no_terms: 'No commission set', unclear_text: 'Commission text unclear', no_salary: 'No salary on the deal', no_fee: 'No transfer fee on the deal' };
+const REASON = { no_terms: 'No commission set', unclear_text: 'Commission text unclear', no_salary: 'No salary on the deal', no_fee: 'No transfer fee on the deal', past: 'Signed before this month: not counted (unknown if paid)' };
 const BASE_LABEL = { salary: 'Salary', fee: 'Transfer fee', salary_and_fee: 'Salary and transfer fee' };
 const YEARS = Array.from({ length: FORECAST_LIMITS.yearsMax }, (_, i) => String(i + 1));
 const FORECAST_MONTHS = 24;

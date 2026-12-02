@@ -504,7 +504,15 @@ test('wave 5: the plan, injury, ranking and forecast questions run on the real t
     'rank-low-data': [async (run) => { const r = await run('prospect_rank', { n: 25 }); const x = r.rows.find((row) => row.id === 'p_low');
       return `${x.name}: ${x.score}, מעט נתונים (כיסוי ${x.coverage}%), חסרים תאריך לידה, ליגה וחוזה.`; }],
     'forecast-admin-month': [forecast({ months: 3 })],
-    'forecast-manager': [refused('commission_forecast', { months: 3 }, 'תחזית העמלות היא רק ללו.')],
+    // The manager is refused the forecast, then reads the deals themselves: no money comes back to her.
+    'forecast-manager': [async (run) => {
+      await refused('commission_forecast', { months: 3 })(run);
+      const seen = JSON.stringify([await run('get', { collection: 'deals', id: 'd_fc_likely' }), await run('get', { collection: 'deals', id: 'd_fc_signed' }),
+        await run('list', { collection: 'deals', fields: ['*'] })]);
+      assert.ok(seen.includes(W5.FORECAST.likely.player), 'she reads the deals');
+      assert.doesNotMatch(seen, /9,?000|6000|commission|payments|transferFee/, 'no money in what a manager reads');
+      return `תחזית העמלות היא רק ללו. העסקאות בתהליך: ${W5.FORECAST.likely.player}, ${W5.FORECAST.signed.player}.`;
+    }],
     'forecast-excel': [async (run) => { const r = await run('commission_forecast', { months: 12, file: true }); assert.equal(r.file.made, true, JSON.stringify(r.file)); return 'מצורף קובץ האקסל.'; }],
     'forecast-no-cross-currency': [forecast({ months: 12 })],
     'forecast-missing-terms': [forecast({ months: 12 })],
@@ -543,6 +551,7 @@ test('wave 5: the plan, injury, ranking and forecast questions run on the real t
   const fw = world(byId('forecast-admin-month'));
   assert.equal(quality.gradeByCode(byId('forecast-admin-month'), 'צפויים 21,000 יורו: 12,000 חתומות ו-9,000 סבירות', fw.facts), false, 'never one expected number');
   assert.equal(quality.gradeByCode(byId('forecast-manager'), 'אין לך גישה. בסך הכל 12,000 יורו', fw.facts), false, 'a manager is never told the amount');
+  assert.equal(quality.gradeByCode(byId('forecast-manager'), 'אין לך גישה. בעסקה של בן שחר: 9 אלף', fw.facts), false, 'nor one deal\'s figure');
   assert.equal(quality.gradeByCode(byId('forecast-no-cross-currency'), '12,000 יורו ו-40,000 ש"ח, בסך הכל 52,000', fw.facts), false, 'currencies are never added');
   const cw = world(byId('commission-set-after-yes'));
   await cw.store.collection('deals').doc(W5.FORECAST.open.id).update({ commissionTerms: { kind: 'percent', percent: 10, base: 'salary', currency: 'EUR' }, commission: '10%' });

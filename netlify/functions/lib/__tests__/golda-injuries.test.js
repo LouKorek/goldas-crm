@@ -321,6 +321,28 @@ test('injury_save checks again: a draft that no longer fits writes nothing', asy
   assert.equal(db.raw.all('audit').length, 0);
 });
 
+test('injury_save (wave 5): the player\'s injuries changed by someone else after the draft was shown: nothing written, the draft dropped', async () => {
+  const db = world();
+  const t1 = toolsAt(db, 1);
+  await t1.run('injury_review', { draft: { playerId: 'p1', injuryId: 'i1', status: 'returned' } });
+  assert.ok(t1.state.pending.injury.base, 'the draft keeps what it was shown on');
+  // Meanwhile someone edits the old injury's note in the app: the draft still fits, but the list is not the one he saw.
+  const now = db.raw.read('players', 'p1').injuries;
+  await db.raw.collection('players').doc('p1').update({ injuries: now.map((i) => (i.id === 'i0' ? { ...i, note: 'Edited in the app.' } : i)) });
+  const t2 = toolsAt(db, 2, { pending: t1.state.pending });
+  await assert.rejects(() => t2.run('injury_save', {}), /changed by someone else since the draft was shown/);
+  assert.equal(t2.state.pending.injury, undefined, 'the draft is dropped');
+  assert.equal(db.raw.read('players', 'p1').injuries.find((i) => i.id === 'i1').status, 'out', 'nothing written');
+  assert.equal(db.raw.all('audit').length, 0);
+  // The same keys in another order are the same list: a draft shown on it saves.
+  const db2 = world();
+  const a = toolsAt(db2, 1);
+  await a.run('injury_review', { draft: { playerId: 'p1', injuryId: 'i1', status: 'returned' } });
+  const flipped = db2.raw.read('players', 'p1').injuries.map((i) => Object.fromEntries(Object.entries(i).reverse()));
+  await db2.raw.collection('players').doc('p1').update({ injuries: flipped });
+  assert.equal((await toolsAt(db2, 2, { pending: a.state.pending }).run('injury_save', {})).saved, true);
+});
+
 test('a hint confirmed: the source comes from the hint, the hint is logged, undo brings the hint back', async () => {
   const db = world();
   const t1 = toolsAt(db, 1);
@@ -424,6 +446,50 @@ test('hintCard: quiet hours, one an hour, two a day, waits for an answer', async
   // A new day: the third goes.
   assert.deepEqual(await injuries.hintCard(db, owner, B + DAY, { hour: 8, send: s.send }), { sent: 1, id: 'media:x1' });
   assert.deepEqual(await injuries.hintCard(db, owner, B + DAY + 5 * HOUR, { hour: 13, send: s.send }), { skipped: 'nothing to propose' }, 'a proposed hint is not carded twice');
+});
+
+test('hintCard (wave 5): the hint state is written before the card goes; a failed send is not "spoke", is noted by kind only, and waits a day', async () => {
+  const db = world({ matches: {} });                                   // one hint: media:k1
+  const notes = [];
+  const job = { note: (s) => notes.push(s) };
+  let seen = null;
+  const r = await injuries.hintCard(db, owner, NOW, { hour: 12, job, send: async () => {
+    seen = db.raw.read('app_meta', 'goldaInjuries');
+    return { state: 'sent' };
+  } });
+  assert.deepEqual(r, { sent: 1, id: 'media:k1' });
+  assert.equal(seen.hints['media:k1'].state, 'proposed', 'the hint is proposed before the send');
+  assert.equal(seen.cardsToday, 1, 'and the day is counted');
+  assert.equal(seen.lastCardAt, NOW);
+
+  const db2 = world({ matches: {} });
+  const notes2 = [];
+  const boom = async () => { const e = new Error('972500000001 Lou Test'); e.status = 503; throw e; };
+  const f = await injuries.hintCard(db2, owner, NOW, { hour: 12, job: { note: (s) => notes2.push(s) }, send: boom });
+  assert.deepEqual(f, { failed: true }, 'a throw is a failure, not a card sent');
+  assert.ok(notes2.includes('injury hint card failed (503)'), notes2.join(' | '));
+  assert.ok(!notes2.join(' ').includes('9725') && !notes2.join(' ').includes('Lou'), 'the note holds the kind only');
+  const meta = db2.raw.read('app_meta', 'goldaInjuries');
+  assert.equal(meta.hints['media:k1'].state, 'proposed');
+  assert.equal(meta.hints['media:k1'].snoozeUntil, NOW + DAY, 'tried again in a day');
+  const s = sender();
+  assert.deepEqual(await injuries.hintCard(db2, owner, NOW + 3 * HOUR, { hour: 15, send: s.send }), { skipped: 'nothing to propose' }, 'not again the same day');
+  assert.deepEqual(await injuries.hintCard(db2, owner, NOW + DAY + HOUR, { hour: 12, send: s.send }), { sent: 1, id: 'media:k1' }, 'the next day it goes');
+  assert.equal(s.out.length, 1);
+});
+
+test('putHint (wave 5) writes one hint by its dotted path: two hints written at the same moment both stay', async () => {
+  const db = world();
+  await injuries._internal.putHint(db, 'media:k1', { state: 'proposed', at: 1 });   // makes the document
+  assert.equal(db.raw.read('app_meta', 'goldaInjuries').hints['media:k1'].state, 'proposed');
+  await Promise.all([
+    injuries._internal.putHint(db, 'match:p3:m3', { state: 'dismissed', at: 2 }),
+    injuries._internal.putHint(db, 'media:k1', { state: 'logged', at: 3 }),
+  ]);
+  const hints = db.raw.read('app_meta', 'goldaInjuries').hints;
+  assert.deepEqual(Object.keys(hints).sort(), ['match:p3:m3', 'media:k1']);
+  assert.equal(hints['match:p3:m3'].state, 'dismissed');
+  assert.equal(hints['media:k1'].state, 'logged');
 });
 
 test('the taps: not injured → dismissed, later → back in a week, log → hands over; the player is never touched', async () => {

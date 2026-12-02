@@ -29,7 +29,7 @@
 // player stays with the update tool, after the writer says yes.
 const langs = require('./golda-langs.js');
 const { LANGS } = langs;
-const { israelDate, daysBetween, ageOn, can } = require('@goldas/domain');
+const { israelDate, daysBetween, ageOn, can, isDealMoneyField } = require('@goldas/domain');
 
 const CLAUSE_KINDS = ['term', 'salary', 'bonus', 'release', 'option', 'commission', 'termination', 'other'];
 const PARTY_ROLES = ['player', 'club', 'agent', 'parent', 'other'];
@@ -885,14 +885,15 @@ const ANSWER = 'Answer from this result, in the writer\'s language: the main cla
 
 /**
  * The deal as the review reads it: for its league only. Its payments never come
- * in (money stays with its own tools), and its commission terms (wave 5) only
- * for a role with 'money', like the generic tools' noMoney.
+ * in (money stays with its own tools), and its other money (commission terms and
+ * text, transfer fee, salary: isDealMoneyField) only for a role with 'money', like
+ * the generic tools' noMoney.
  */
 function reviewDeal(deal, role) {
   if (!deal) return null;
   const out = { ...deal };
   delete out.payments;
-  if (!can(role, 'money')) delete out.commissionTerms;
+  if (!can(role, 'money')) for (const k of Object.keys(out)) if (isDealMoneyField('deals', k)) delete out[k];
   return out;
 }
 

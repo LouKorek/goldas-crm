@@ -2,12 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from 'lib/firebase';
-import { useRole } from 'lib/roleContext';
+import { useRole, useCan } from 'lib/roleContext';
 import { t, tl, fmtDateTime } from 'lib/i18n';
 import { PageHeader, Skeleton, Empty, ChipGroup, Field, toast, useConfirm } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import DocViewer, { FileGlyph, fmtFileSize } from 'components/DocViewer';
-import { DEAL_STAGE_LABELS } from '@goldas/domain';
+import { DEAL_STAGE_LABELS, isDealMoneyField } from '@goldas/domain';
 import {
   PHYSICAL, listenGoldaAudit, undoGoldaAction, sendToGolda, listenInboxMessage, listenGoldaThread, sessionKeyFor,
   listenMyUser, saveMyPrefs, listenMyDelivery, listenWhatsappMeta, sendGoldaFeedback, enableVoiceNotes, checkVoiceNotes,
@@ -41,6 +41,10 @@ const FIELD_LABEL = {
   rule: 'Repeats', exceptions: 'Exceptions', validUntil: 'Valid until', enteredStageAt: 'Entered the stage', history: 'History',
 };
 const HIDDEN_FIELDS = /^(updatedAt|lastEdited|createdAt|enteredStageAt|history|closedAt|name)$|^lastEdited/;
+// Money on a deal is for admins only (can(role, 'money')): for anyone else its change shows none of these fields,
+// and its undo is not offered (it would write them back).
+const isDealMoney = (a, k) => isDealMoneyField(PHYSICAL[a.collection] || a.collection, k);
+const touchesMoney = (a) => [...Object.keys(a.after || {}), ...Object.keys(a.before || {}), ...(a.fields || [])].some((k) => isDealMoney(a, k));
 
 const nameOf = (d) => d?.fullName || d?.playerName || d?.name || d?.title || d?.clubName || d?.contactName
   || (d?.homeTeam && d?.awayTeam ? `${d.homeTeam} – ${d.awayTeam}` : '') || '';
@@ -354,6 +358,7 @@ function Rich({ text }) {
 
 // ── Actions ───────────────────────────────────────────────────────
 function Actions({ email, canEdit }) {
+  const money = useCan('money');
   const [rows, setRows] = useState(null);
   const [names, setNames] = useState({});
   const [scope, setScope] = useState('all');
@@ -425,7 +430,7 @@ function Actions({ email, canEdit }) {
                   </div>
                   {a.action === 'update' && a.after && (
                     <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3, overflowWrap: 'anywhere' }}>
-                      {Object.entries(a.after).filter(([k]) => !HIDDEN_FIELDS.test(k)).slice(0, 4)
+                      {Object.entries(a.after).filter(([k]) => !HIDDEN_FIELDS.test(k) && (money || !isDealMoney(a, k))).slice(0, 4)
                         .map(([k, v]) => `${fieldLabel(k)}: ${fieldValue(k, v)}`).join(' · ')}
                     </div>
                   )}
@@ -433,7 +438,7 @@ function Actions({ email, canEdit }) {
                 <div style={{ fontSize: 11.5, color: 'var(--text-3)', textAlign: 'end', flexShrink: 0 }}>
                   <div>{fmtDateTime(a.at?.toDate?.())}</div>
                   <div>{a.sender || a.byName || ''}{a.channel === 'app' ? (t(' · in app')) : ''}</div>
-                  {canEdit && !a.undone && (a.before !== undefined) && (
+                  {canEdit && !a.undone && (a.before !== undefined) && (money || !touchesMoney(a)) && (
                     <button type="button" className="btn btn-ghost" onClick={() => undo(a)} style={{ padding: '3px 8px', fontSize: 10, marginTop: 4 }}>{t('Undo')}</button>
                   )}
                 </div>

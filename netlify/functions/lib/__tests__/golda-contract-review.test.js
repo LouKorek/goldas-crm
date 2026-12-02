@@ -282,10 +282,11 @@ test('a viewer may review a contract she sends: salary is the document\'s conten
 
 test('the deal is read for its league only: no payments ever, and its commission terms (wave 5) only for a role with money', async () => {
   const TERMS = { kind: 'percent', percent: 10, base: 'salary', currency: 'EUR', years: 1, note: '', by: 'lou@x.com', at: '2026-11-20' };
-  const deal = { id: 'd1', leagueCountry: 'Israel', commission: '10% of salary', commissionTerms: TERMS, payments: [{ amount: 77777, status: 'due' }] };
+  const deal = { id: 'd1', leagueCountry: 'Israel', commission: '10% of salary', commissionTerms: TERMS, transferFee: 250000, salary: 8000, payments: [{ amount: 77777, status: 'due' }] };
   for (const role of ['manager', 'viewer']) {
     const d = cr.reviewDeal(deal, role);
     assert.equal(d.commissionTerms, undefined, role);
+    assert.deepEqual([d.commission, d.transferFee, d.salary], [undefined, undefined, undefined], `${role}: no commission text, fee or salary`);
     assert.equal(d.payments, undefined, role);
     assert.equal(d.leagueCountry, 'Israel', role);
   }

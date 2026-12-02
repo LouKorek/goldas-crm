@@ -126,6 +126,26 @@ test('changes filters by period, collection and person', () => {
   assert.throws(() => parseWhen('yesterday', NOW), /since\/until/);
 });
 
+test('changes hides a deal\'s money (fields and diff) from a manager or no role; an admin sees it (wave 5)', () => {
+  const rows = [{ action: 'update', collection: 'deals', docId: 'd9', byName: 'גולדה', via: 'golda', at: ts('2026-11-07T20:00:00Z'),
+    fields: ['stage', 'commission', 'commissionTerms', 'transferFee', 'salary', 'payments', 'commissionTerms.percent'],
+    before: { playerName: 'Test Player', stage: 'talks', commission: '8%', transferFee: 100000, salary: 5000, commissionTerms: { percent: 8 } },
+    after: { playerName: 'Test Player', stage: 'signed', commission: '10%', transferFee: 200000, salary: 6000, commissionTerms: { percent: 10 } } }];
+  for (const role of ['manager', null, undefined]) {
+    const c = changesFrom(rows, {}, {}, NOW, { role }).changes[0];
+    assert.deepEqual(c.fields, ['stage'], `${role}: only the stage field is named`);
+    assert.deepEqual(Object.keys(c.diff), ['playerName', 'stage'], `${role}: no money in the diff`);
+    assert.doesNotMatch(JSON.stringify(c), /200000|6000|10%|commission/);
+  }
+  const c = changesFrom(rows, {}, {}, NOW, { role: 'admin' }).changes[0];
+  assert.ok(c.fields.includes('commission') && c.fields.includes('transferFee'));
+  assert.deepEqual(c.diff.transferFee, { from: 100000, to: 200000 });
+  assert.deepEqual(c.diff.commission, { from: '8%', to: '10%' });
+  // a player's salary-like field is not deal money and stays for a manager
+  const p = changesFrom([{ ...rows[0], collection: 'players', fields: ['salary'] }], {}, {}, NOW, { role: 'manager' }).changes[0];
+  assert.deepEqual(p.fields, ['salary']);
+});
+
 test('overview sums up the agency', () => {
   const o = overviewOf({
     players: [

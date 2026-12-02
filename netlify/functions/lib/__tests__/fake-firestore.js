@@ -1,5 +1,5 @@
 // A small in-memory Firestore for the tests of Golda's own-initiative messages:
-// documents, sub-collections, merge, auto ids, equality and range queries.
+// documents, sub-collections, merge, dotted update paths, auto ids, equality and range queries.
 // fakeDb({ players: { p1: {...} }, 'wa_sessions/9725/threads': { main: {...} } })
 function fakeDb(seed = {}) {
   const data = new Map();
@@ -11,7 +11,18 @@ function fakeDb(seed = {}) {
     id,
     get: async () => { const v = col(path).get(id); return { id, exists: v !== undefined, data: () => (v === undefined ? undefined : structuredClone(v)) }; },
     set: async (v, o) => { col(path).set(id, structuredClone(o && o.merge ? { ...(col(path).get(id) || {}), ...v } : v)); },
-    update: async (v) => { col(path).set(id, structuredClone({ ...(col(path).get(id) || {}), ...v })); },
+    // As Firestore: a dotted key ("hints.h1") changes that one entry of a map, and the rest of the map stays.
+    update: async (v) => {
+      const next = structuredClone(col(path).get(id) || {});
+      for (const [k, x] of Object.entries(v)) {
+        const parts = k.split('.');
+        const leaf = parts.pop();
+        let o = next;
+        for (const part of parts) o = o[part] = o[part] && typeof o[part] === 'object' && !Array.isArray(o[part]) ? o[part] : {};
+        o[leaf] = structuredClone(x);
+      }
+      col(path).set(id, next);
+    },
     delete: async () => { col(path).delete(id); },
     collection: (sub) => collection(`${path}/${id}/${sub}`),
   });

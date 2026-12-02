@@ -206,9 +206,9 @@ describe('dates', () => {
     expect(by.n.why.en).toContain('45 days from today');
   });
 
-  it('signed: the day it entered the stage, from the deal or its history; a past day counts this month', () => {
+  it('signed: the day it entered the stage, from the deal or its history; a past day of this month counts this month', () => {
     const r = run([
-      deal('a', 'Contract Signed', { commission: '€15,000', enteredStageAt: '2026-11-20' }),
+      deal('a', 'Contract Signed', { commission: '€15,000', enteredStageAt: '2026-12-01' }),
       deal('b', 'Contract Signed', { commission: '€15,000', history: [{ stage: 'Negotiation', at: '2026-01-01' }, { stage: 'Contract Signed', at: '2027-01-05' }] }),
       deal('c', 'Contract Signed', { commission: '€15,000' }),
     ]);
@@ -217,6 +217,30 @@ describe('dates', () => {
     expect(by.a.why.en).toContain('counted this month');
     expect(by.b).toMatchObject({ month: '2027-01', dateAssumed: false });
     expect(by.c).toMatchObject({ month: '2026-12', dateAssumed: true });
+    expect(r.noFigure).toEqual([]);
+  });
+
+  it('signed before this month, with no payments: not counted, listed as past (an old signing never lands in this month)', () => {
+    const r = run([
+      deal('old', 'Contract Signed', { commission: '€15,000', enteredStageAt: '2024-03-10' }),
+      deal('nov', 'Contract Signed', { commissionTerms: { kind: 'fixed', amount: FIXED, currency: 'EUR', years: 1, note: '' }, enteredStageAt: '2026-11-20' }),
+      deal('neg', 'Negotiation', { commissionTerms: { kind: 'fixed', amount: FIXED, currency: 'EUR', years: 1, note: '', expectedClose: '2026-10-01' } }),
+    ]);
+    expect(r.rows.map((x) => x.dealId)).toEqual(['neg']);
+    expect(r.rows[0]).toMatchObject({ month: '2026-12', scenario: 'likely' });
+    expect(r.totals).toEqual([{ currency: 'EUR', signed: 0, likely: FIXED, possible: 0 }]);
+    expect(r.noFigure).toEqual([
+      { dealId: 'nov', player: 'Player nov', club: 'Club nov', stage: 'Contract Signed', reason: 'past' },
+      { dealId: 'old', player: 'Player old', club: 'Club old', stage: 'Contract Signed', reason: 'past' },
+    ]);
+  });
+
+  it('signed with contract years: past years are not counted (past), the years still to come are', () => {
+    const r = run([deal('y', 'Contract Signed', { commissionTerms: pct('salary', { years: THREE_YEARS, expectedClose: undefined }), salary: 'S5000', enteredStageAt: '2025-06-15' })]);
+    expect(r.rows.map((x) => [x.month, x.amount])).toEqual([['2027-06', ON_SALARY]]);
+    expect(r.rows[0].why.en).toContain('contract year 3 of 3');
+    expect(r.noFigure.map((n) => [n.dealId, n.reason])).toEqual([['y', 'past']]);
+    expect(sumOf(r.totals, 'EUR').signed).toBe(ON_SALARY);
   });
 
   it('expectedClose wins over the stage default', () => {
@@ -224,7 +248,11 @@ describe('dates', () => {
     expect(row).toMatchObject({ month: '2027-06', quarter: '2027-Q2', dateAssumed: false, scenario: 'possible' });
   });
 
-  it('a late payment counts this month; one with no due date is undated', () => {
+  it('a late payment counts this month, however old (payments are the record of what is owed); one with no due date is undated', () => {
+    const old = run([deal('o', 'Contract Signed', { enteredStageAt: '2024-01-01', payments: [{ amount: PAY_A, currency: 'EUR', dueDate: '2024-06-01' }] })]);
+    expect(old.rows.map((x) => [x.month, x.amount, x.basis])).toEqual([['2026-12', PAY_A, 'payment']]);
+    expect(old.noFigure).toEqual([]);
+
     const r = run([deal('l', 'Contract Signed', { payments: [{ amount: PAY_A, currency: 'EUR', dueDate: '2026-10-01' }, { amount: PAY_B, currency: 'ILS' }] })]);
     expect(r.rows.map((x) => [x.month, x.amount])).toEqual([['2026-12', PAY_A]]);
     expect(r.rows[0].why.en).toContain('late since 1.10.2026');
@@ -319,8 +347,10 @@ describe('commission terms', () => {
   });
 
   it('has a display form for the old text field, in English and Hebrew', () => {
-    expect(commissionDisplay({ kind: 'percent', percent: TEN, base: 'salary', currency: 'EUR', years: 1 })).toBe('10% of salary');
-    expect(commissionDisplay({ kind: 'percent', percent: TEN, base: 'salary', currency: 'EUR', years: THREE_YEARS })).toBe('10% of salary, 3 years');
+    // A percent of the salary is written as the deal room reads it: the bare percent (its years stay in the terms).
+    expect(commissionDisplay({ kind: 'percent', percent: TEN, base: 'salary', currency: 'EUR', years: 1 })).toBe('10%');
+    expect(commissionDisplay({ kind: 'percent', percent: TEN, base: 'salary', currency: 'EUR', years: THREE_YEARS })).toBe('10%');
+    expect(commissionDisplay({ kind: 'percent', percent: TEN, base: 'salary_and_fee', currency: 'EUR', years: THREE_YEARS })).toBe('10% of salary and transfer fee, 3 years');
     expect(commissionDisplay({ kind: 'percent', percent: TEN, base: 'fee', currency: 'EUR', years: THREE_YEARS })).toBe('10% of the transfer fee');
     expect(commissionDisplay({ kind: 'fixed', amount: FIXED, currency: 'EUR', years: 1 })).toBe('€15,000');
     expect(commissionDisplay(null)).toBe('');
@@ -331,6 +361,9 @@ describe('commission terms', () => {
     const text = commissionDisplay({ kind: 'fixed', amount: FIXED, currency: 'EUR', years: 1 });
     const [row] = run([deal('r', 'Negotiation', { commission: text })]).rows;
     expect(row.amount).toBe(FIXED);
+    const pctText = commissionDisplay({ kind: 'percent', percent: TEN, base: 'salary', currency: 'EUR', years: THREE_YEARS });
+    const [onSalary] = run([deal('p', 'Negotiation', { commission: pctText, salary: 'S5000' })]).rows;
+    expect(onSalary).toMatchObject({ amount: ON_SALARY, basis: 'legacy' });
   });
 });
 
@@ -339,7 +372,7 @@ const WORDS: ForecastWords = {
   signed: 'Signed', likely: 'Likely', possible: 'Possible', player: 'Player', club: 'Club', stage: 'Stage', scenario: 'Scenario',
   amount: 'Amount', basis: 'Basis', assumed: 'Assumed date', note: 'Note', payment: 'Scheduled payment', terms: 'Commission terms',
   legacy: 'Commission text', no_terms: 'No commission set', unclear_text: 'Commission text unclear', no_salary: 'No salary on the deal',
-  no_fee: 'No transfer fee on the deal', later: 'After the period', undated: 'No due date', totalOf: 'Total {c}',
+  no_fee: 'No transfer fee on the deal', past: 'Signed before this month: not counted (unknown if paid)', later: 'After the period', undated: 'No due date', totalOf: 'Total {c}',
 };
 
 describe('the workbook sheets', () => {
@@ -370,6 +403,7 @@ describe('the workbook sheets', () => {
       deal('y', 'Negotiation', { commissionTerms: pct('salary', { years: TWO_YEARS }), salary: 'S5000' }),
       deal('u', 'Contract Signed', { payments: [{ amount: PAY_B, currency: 'ILS' }] }),
       deal('n', 'Initial Talks'),
+      deal('p', 'Contract Signed', { commission: '€15,000', enteredStageAt: '2025-01-10' }),
     ]);
     const deals = sheetsOf(r)[2];
     const notes = deals.rows.map((x) => [x.player, x.note, x.assumed]);
@@ -379,6 +413,7 @@ describe('the workbook sheets', () => {
       ['Player y', 'After the period', ''],
       ['Player u', 'No due date', ''],
       ['Player n', 'No commission set', ''],
+      ['Player p', 'Signed before this month: not counted (unknown if paid)', ''],
     ]);
     expect(deals.rows[0]).toMatchObject({ scenario: 'Likely', basis: 'Commission text', amount: { amount: FIXED, currency: 'EUR' } });
   });

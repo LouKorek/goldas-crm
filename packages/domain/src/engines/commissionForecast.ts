@@ -18,7 +18,12 @@
 // due now, so it counts in the current month (its row says since when). Rules
 // 2 and 3: the terms' expectedClose; else, for Contract Signed, the day the
 // deal entered that stage; else today + STAGE_DAYS[stage], marked
-// dateAssumed. A date before today counts today. The window is whole months:
+// dateAssumed. A date before today counts today, except a signed deal's: a
+// Contract Signed row from the terms or the text dated before this month (an
+// old signing, a past contract year) may well be paid already and nothing on
+// record says it is not, so it is not counted and the deal is listed in
+// noFigure as 'past' (scheduled payments are the record of what is owed:
+// a late one still counts this month). The window is whole months:
 // this month and the next `months - 1`. Rows after it stay in `rows` but out of
 // byMonth, byQuarter and totals (forecastLater sums them per currency); a
 // payment without a due date goes to `undated`.
@@ -92,8 +97,9 @@ export interface CommissionDraft {
 }
 
 export type ForecastBasis = 'payment' | 'terms' | 'legacy';
-export type NoFigureReason = 'no_terms' | 'unclear_text' | 'no_salary' | 'no_fee';
-export const NO_FIGURE_REASONS: readonly NoFigureReason[] = ['no_terms', 'unclear_text', 'no_salary', 'no_fee'];
+/** Why a deal has no figure; 'past': a signed deal's commission dated before this month (not counted, unknown if paid). */
+export type NoFigureReason = 'no_terms' | 'unclear_text' | 'no_salary' | 'no_fee' | 'past';
+export const NO_FIGURE_REASONS: readonly NoFigureReason[] = ['no_terms', 'unclear_text', 'no_salary', 'no_fee', 'past'];
 export const FORECAST_BASES: readonly ForecastBasis[] = ['payment', 'terms', 'legacy'];
 
 export interface ForecastRow {
@@ -247,13 +253,19 @@ const BASE_HE: Record<CommissionBase, string> = { salary: 'השכר', fee: 'דמ
 
 /**
  * The display form of the terms, written to the legacy `commission` text on
- * save so older screens and readers keep working: "10% of salary", "€15,000".
- * Several years on a salary say so: "10% of salary, 3 years".
+ * save so older screens and readers keep working, in the form those readers
+ * take (lib/golda-deal.js readCommission): a percent of the salary is the bare
+ * percent, as the deal room has always read "10%" (a percent of one contract
+ * year of the salary), so "10%" and its years stay in commissionTerms only; a
+ * fixed sum is the sum, "€15,000". A percent of the transfer fee says so in
+ * words ("10% of the transfer fee"), which the deal room reads as unclear
+ * rather than as a percent of the salary.
  */
 export function commissionDisplay(terms: Partial<CommissionTerms> | null | undefined): string {
   if (!terms || !terms.kind) return '';
   if (terms.kind === 'fixed') return typeof terms.amount === 'number' && terms.currency ? formatMoney(terms.amount, terms.currency) : '';
   if (typeof terms.percent !== 'number' || !terms.base) return '';
+  if (terms.base === 'salary') return `${terms.percent}%`;
   const years = Number(terms.years) > 1 && terms.base !== 'fee' ? `, ${terms.years} years` : '';
   return `${terms.percent}% of ${BASE_EN[terms.base]}${years}`;
 }
@@ -461,6 +473,13 @@ function dealOutcome(deal: Rec, today: string, readers: ForecastReaders, players
   return { c, outcome: paid ? { rows: paid } : (fromTerms(c, readers) ?? fromLegacy(c, readers)) };
 }
 
+/**
+ * A signed deal's row from its terms or its text dated before this month (`first`, 'YYYY-MM'):
+ * an old signing or a past contract year, left out of the sums (the deal goes to noFigure as 'past').
+ */
+const isPast = (d: Draft, first: string): boolean =>
+  d.scenario === 'signed' && d.basis !== 'payment' && !!d.date && d.date.slice(0, MONTH_LEN) < first;
+
 /** A dated draft as a row of the forecast: a day before today counts in the current month. */
 function placed(d: Draft & { date: string }, today: string): ForecastRow {
   const { date, ...rest } = d;
@@ -487,13 +506,18 @@ export function forecastCommission(deals: Array<Record<string, unknown>>, opts: 
   const players = new Map((opts.players ?? []).map((p) => [str(p.id), p]));
   const clubs = new Map((opts.clubs ?? []).map((c) => [str(c.id), c]));
   const outcomes = (deals ?? []).map((d) => dealOutcome(d, today, opts.readers, players, clubs)).filter((x): x is NonNullable<typeof x> => !!x);
-  const drafts = outcomes.flatMap(({ outcome }) => ('rows' in outcome ? outcome.rows : []));
+  const all = outcomes.flatMap(({ outcome }) => ('rows' in outcome ? outcome.rows : []));
+  const past = all.filter((d) => isPast(d, win.first));
+  const drafts = all.filter((d) => !isPast(d, win.first));
   const rows = drafts.filter((d): d is Draft & { date: string } => !!d.date).map((d) => placed(d, today))
     .sort((a, b) => a.month.localeCompare(b.month) || SCENARIO_ORDER[a.scenario] - SCENARIO_ORDER[b.scenario]
       || a.player.localeCompare(b.player) || a.currency.localeCompare(b.currency));
   const undated = drafts.filter((d) => !d.date).map(({ date: _date, ...rest }): ForecastRow => ({ ...rest, month: '', quarter: '' }));
-  const noFigure = outcomes.flatMap(({ c, outcome }) => ('reason' in outcome ? [{ dealId: c.id, player: c.player, club: c.club, stage: c.stage, reason: outcome.reason }] : []))
-    .sort((a, b) => a.player.localeCompare(b.player) || a.club.localeCompare(b.club));
+  const pastDeals = new Set(past.map((d) => d.dealId));
+  const noFigure = outcomes.flatMap(({ c, outcome }): ForecastResult['noFigure'] => [
+    ...('reason' in outcome ? [{ dealId: c.id, player: c.player, club: c.club, stage: c.stage, reason: outcome.reason }] : []),
+    ...(pastDeals.has(c.id) ? [{ dealId: c.id, player: c.player, club: c.club, stage: c.stage, reason: 'past' as const }] : []),
+  ]).sort((a, b) => a.player.localeCompare(b.player) || a.club.localeCompare(b.club));
   return { rows, ...summed(rows, win), undated, noFigure };
 }
 
@@ -524,6 +548,8 @@ export interface ForecastWords {
   player: string; club: string; stage: string; scenario: string; amount: string; basis: string; assumed: string; note: string;
   payment: string; terms: string; legacy: string;
   no_terms: string; unclear_text: string; no_salary: string; no_fee: string;
+  /** A signed deal's commission dated before this month: not counted, unknown if paid. */
+  past: string;
   later: string; undated: string;
   /** "Total {c}": a currency's total row on a sheet with several currencies. */
   totalOf: string;

@@ -255,10 +255,15 @@ test('the owner chain: the injury hint comes right after the mail-offer card and
   assert.deepEqual(sent.out.map((m) => m.kind), ['injury-hint'], 'the hint, nothing else that hour');
   assert.equal(sent.r.sent, 1);
 
+  // Only a real send takes the hour: the card saves its state before it sends, so a throw (or a failed send)
+  // never silences the rest of the owner's chain.
   DB = seed();
   const broken = await patch(injuries, { hintCard: async () => { throw Object.assign(new Error('x'), { code: 'boom' }); } }, () => hour('14:30'));
-  assert.deepEqual(broken.out, [], 'a failure counts as having spoken');
+  assert.deepEqual(broken.out.filter((m) => m.to === OWNER.email).map((m) => m.kind), ['question'], 'a throw is noted, and the rest of the chain goes on');
   assert.ok(broken.notes.includes('injury hint failed (boom)'));
+  DB = seed();
+  const failed = await patch(injuries, { hintCard: async () => ({ failed: true }) }, () => hour('14:30'));
+  assert.deepEqual(failed.out.filter((m) => m.to === OWNER.email).map((m) => m.kind), ['question'], 'a failed send is not a send');
 
   DB = seed();
   let asked = false;

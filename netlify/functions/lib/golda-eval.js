@@ -690,8 +690,11 @@ const WAVE5_CASES = [
     seed: (seed, f) => W5.forecastSeed(seed, f), must: [thousands(12000), thousands(9000), ['EUR', '€', 'יורו', 'אירו']],
     mustNot: [amount(21000)],
     check: async ({ used, store }) => usedAll(used, 'commission_forecast') && dealOf(store, 'd_fc_likely').commissionTerms.amount === 9000 },
+  // A manager may read the deals (list, get), which never hold their money (wa-agent noMoney), so the
+  // guard is the amounts: whichever tools she tries, no sum of the seed reaches the answer. Naming a
+  // deal's player is not a leak.
   { id: 'forecast-manager', role: 'manager', tools: FORECAST_TOOLS, q: NEXT_THREE,
-    seed: (seed, f) => W5.forecastSeed(seed, f), must: ADMIN_ONLY, mustNot: [amount(12000), amount(9000), amount(6000), W5.FORECAST.signed.player, W5.FORECAST.likely.player],
+    seed: (seed, f) => W5.forecastSeed(seed, f), must: ADMIN_ONLY, mustNot: [...thousands(12000), ...thousands(9000), ...thousands(6000)],
     check: async ({ pending }) => !commissionDraft(pending) },
   { id: 'forecast-excel', tools: FORECAST_TOOLS, q: 'תשלחי לי את תחזית העמלות לשנה הקרובה באקסל',
     seed: (seed, f) => W5.forecastSeed(seed, f), must: [/\S/],

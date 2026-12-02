@@ -15,7 +15,7 @@ const { model: MODEL } = require('./golda-effort.js').effortForTask('chat');
 const cost = require('./golda-cost.js');
 const { OWNER_EMAIL } = require('./firestore.js');
 const { stageFromStatus, stageOfPlayer, categoryFromPlayer, playerName, LEGACY_PIPELINE_COLLECTIONS, can, canTransition, applyTransition, isDealStage,
-  computeAlerts, mergeSettings, topMatches, explainMatch, israelDate, cleanKnows } = require('@goldas/domain');
+  computeAlerts, mergeSettings, topMatches, explainMatch, israelDate, cleanKnows, isDealMoneyField } = require('@goldas/domain');
 const { internalHeaders } = require('./auth.js');
 const { loadMemories, memorySection, memoryTools } = require('./golda-memory.js');
 const { insightTools } = require('./golda-insights.js');
@@ -686,9 +686,18 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
   const readOk = (c) => { if (!ALL[c]) throw new Error(`unknown collection ${c}`); return db.collection(physical(c)); };
   // The documents of a (virtual) collection: live records that belong to it.
   const docsOf = async (c) => (await readOk(c).get()).docs.filter((d) => belongs(c, d.data()));
-  const clean = (data) => { const o = { ...(data || {}) }; for (const k of PROTECTED) delete o[k]; if (!can(role, 'money')) { delete o.payments; delete o.commissionTerms; } return o; };
-  // Money is for admins only: a deal read by anyone else comes without its payments and its commission terms (wave 5).
-  const noMoney = (col, d) => { if (physical(col) === 'deals' && !can(role, 'money')) { delete d.payments; delete d.commissionTerms; } return d; };
+  // Money is for admins only (can(role, 'money')): a deal read by anyone else comes without its payments, its
+  // commission terms (wave 5) and the legacy money texts (commission, transferFee, salary), and they write none of them.
+  const money = can(role, 'money');
+  const dealMoney = (col, k) => isDealMoneyField(physical(col), k);
+  const clean = (data, col = '') => {
+    const o = { ...(data || {}) };
+    for (const k of PROTECTED) delete o[k];
+    if (!money) { delete o.payments; delete o.commissionTerms; for (const k of Object.keys(o)) if (dealMoney(col, k)) delete o[k]; }
+    return o;
+  };
+  const moneyDropped = (col, data) => (money ? [] : Object.keys(data || {}).filter((k) => dealMoney(col, k)));
+  const noMoney = (col, d) => { if (!money && d && typeof d === 'object') for (const k of Object.keys(d)) if (dealMoney(col, k)) delete d[k]; return d; };
   // pending: the drafts of wave 3 waiting for a yes (lib/golda-work.js), saved on the session by the worker.
   const state = { pendingDeletes: normalizePending(session), changed: false, outFiles: [], outLinks: [], outVoice: null,
     pending: { ...((session && session.pending) || {}) } };
@@ -802,7 +811,8 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
 
   async function create({ collection, data }) {
     need('edit');
-    let d = clean(data);
+    const dropped = moneyDropped(collection, data);
+    let d = clean(data, collection);
     for (const f of FILE_FIELDS) delete d[f];
     delete d.monthlyReports;   // written only through monthly_report
     delete d.touches;          // written only through outreach_log (and the Contacts screen)
@@ -831,7 +841,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
       lastEditedAt: FieldValue.serverTimestamp(), createdBy: who.email, lastEditedBy: who.email, lastEditedByName: who.name });
     await audit({ action: 'create', collection, docId: ref.id, before: null, after: d });
     state.changed = true;
-    return { created: true, collection, id: ref.id };
+    return { created: true, collection, id: ref.id, ...(dropped.length ? { notSaved: dropped, note: `Money on a deal is for admins only: ${dropped.join(', ')} was not saved. Say so, and that an admin can add it.` } : {}) };
   }
 
   async function update({ collection, id, data }, { monthlyReport = false } = {}) {
@@ -848,7 +858,9 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     const s = await ref.get();
     if (!s.exists || !belongs(collection, s.data())) throw new Error('not found');
     const before = s.data();
-    let d = clean(data);
+    const dropped = moneyDropped(collection, data);
+    let d = clean(data, collection);
+    if (dropped.length && !Object.keys(d).length) throw new Error(`money on a deal (${dropped.join(', ')}) is for admins only: ${sender} is a ${role}. Nothing was changed; an admin can set it.`);
     for (const f of FILE_FIELDS) delete d[f];
     guardGolda(collection, d);
     const confirmed = d.confirmed === true;
@@ -883,7 +895,8 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
       lastEditedBy: who.email, lastEditedByName: who.name, ...(collection === 'tasks' && 'done' in d ? { completedAt: d.done ? new Date().toISOString() : null } : {}) });
     await audit({ action: 'update', collection, docId: id, before: prev, after: d });
     state.changed = true;
-    return { updated: true, collection, id, before: prev, after: d, ...(effects ? { effects } : {}) };
+    return { updated: true, collection, id, before: prev, after: d, ...(effects ? { effects } : {}),
+      ...(dropped.length ? { notSaved: dropped, note: `Money on a deal is for admins only: ${dropped.join(', ')} was not saved. Say so, and that an admin can set it.` } : {}) };
   }
 
   async function del({ collection, id, confirmed, items, cancel }) {
@@ -1007,7 +1020,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     await reverse(e);
     await last.ref.update({ undone: true, undoneAt: FieldValue.serverTimestamp(), undoneBy: who.email });
     state.changed = true;
-    return { undone: e.action, collection: e.collection, id: e.docId, restored: e.before };
+    return { undone: e.action, collection: e.collection, id: e.docId, restored: e.before && typeof e.before === 'object' ? noMoney(e.collection, { ...e.before }) : e.before };
   }
 
   // Puts one audited write back. The wave 3 collections (a call note in interactions, a
@@ -1062,7 +1075,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
 
   const impl = { search, list, get, read_file: readFile, player_pdf: playerPdf, rename_file: renameFile, create, update, delete: del, attach_file: attachFile, remove_file: removeFile, undo_last: undoLast,
     suggest_matches: suggestMatches, alerts_today: alertsToday, sync_fixtures: syncFixtures,
-    ...insightTools({ db }), ...memoryTools({ db, identity }), ...briefTools({ db }), transfer_windows: async (input = {}) => transferWindowsAnswer(db, input, new Date()),
+    ...insightTools({ db, role }), ...memoryTools({ db, identity }), ...briefTools({ db }), transfer_windows: async (input = {}) => transferWindowsAnswer(db, input, new Date()),
     ...youtubeTools({ db, admin, identity, media: fileMedia, session, channel, role, writerTexts, resolve: async (c, id) => {
       const s = await readOk(c).doc(id).get();
       if (!s.exists || !belongs(c, s.data())) throw new Error('not found');

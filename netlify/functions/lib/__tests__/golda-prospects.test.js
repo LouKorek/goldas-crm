@@ -164,6 +164,22 @@ test('reads touches from contacts and the timeline; matches from this season onl
   assert.equal(f('lb3', 'minutes').value, null, 'last season\'s match does not count');
 });
 
+test('a timeline touch stored with a Timestamp counts as one stored as a string (wave 5); each row once; an old one never', async () => {
+  const { loadData } = prospects._internal;
+  const db = seed({ interactions: {
+    i1: { kind: 'call', playerId: 'lb3', text: 'Spoke with the father', at: '2026-11-28T09:00:00Z' },
+    i3: { kind: 'call', playerId: 'st3', text: 'Called the agent', at: new Date('2026-11-27T09:00:00Z') },
+    i4: { kind: 'call', playerId: 'lb2', text: 'Long ago', at: new Date('2025-01-01T09:00:00Z') },
+  } });
+  const data = await loadData(db, '2026-12-02');
+  const timeline = data.touches.filter((t) => ['lb3', 'st3', 'lb2'].includes(t.playerId) && !(typeof t.at === 'string' && t.at.startsWith('2026-11-25')));
+  assert.deepEqual(timeline.map((t) => t.playerId).sort(), ['lb3', 'st3'], 'both types read, each once, the old one left out');
+  const r = await run(db, { n: 25 });
+  const f = (id) => r.rows.find((x) => x.id === id).factors.find((x) => x.factor === 'progress').value;
+  assert.equal(f('st3'), f('lb3'), 'the Timestamp touch scores as the string one');
+  assert.equal(f('st3'), 0.6);
+});
+
 test('a low-data row says so and names its missing fields; reasons follow the writer\'s language', async () => {
   const en = await run(seed(), { position: 'LB' });
   const thin = en.rows.find((x) => x.id === 'thin');

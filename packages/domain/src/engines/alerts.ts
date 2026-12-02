@@ -51,8 +51,9 @@ export interface Alert {
   proof: { he: string; en: string };
   /**
    * The record itself, for screens that render details. Wave 5 (plan 3.3): for
-   * injury_return / injury_repeat it is the player plus `injuryId` (the injury
-   * the alert is about; for a repeat, the newest one); for plan_review the player
+   * injury_return / injury_repeat it is only the player's `id` and `name` plus
+   * `injuryId` (the injury the alert is about; for a repeat, the newest one),
+   * never the whole player and his health record; for plan_review the player
    * plus `reason` ('review' | 'goal') and, for a goal, `goalId`. dueDate is the
    * expected return, the review date or the goal's target date. The dedupe key
    * (netlify/functions/lib/alert-keys.js) is built from these.

@@ -126,15 +126,24 @@ function readFigure(text, { salary = false } = {}) {
 /** A figure that can carry a number: not missing and not unclear. */
 const clear = (f) => (f && !f.unclear ? f : null);
 
-/** The commission written on a deal: a percent ("10%") or a fixed sum. */
+// One percent of the salary, as the deal room reads it: "10%", and the display forms of the commission terms
+// (lib/golda-forecast.js commissionDisplay / commissionDisplayHe) for a percent of the salary, with its contract years.
+// Matches "10%", "7.5 %", "10% of salary", "10% of the salary, 3 years", "10% מהשכר", "10% מהשכר, 3 שנים";
+// rejects "8%-10%", "10% + bonus", "10% of the transfer fee", "10% of salary and transfer fee".
+// https://regex101.com/?regex=%5E%28%5Cd%2B%28%3F%3A%5C.%5Cd%2B%29%3F%29%5Cs%2A%25%28%3F%3A%5Cs%2A%28%3F%3Aof%5Cs%2B%28%3F%3Athe%5Cs%2B%29%3Fsalary%7C%D7%9E%D7%94%D7%A9%D7%9B%D7%A8%29%28%3F%3A%5Cs%2A%2C%5Cs%2A%5B1-5%5D%5Cs%2A%28%3F%3Ayears%3F%7C%D7%A9%D7%A0%D7%99%D7%9D%7C%D7%A9%D7%A0%D7%94%29%29%3F%29%3F%24&flags=i&testString=10%25%20of%20salary%2C%203%20years
+const PERCENT_OF_SALARY = /^(\d+(?:\.\d+)?)\s*%(?:\s*(?:of\s+(?:the\s+)?salary|מהשכר)(?:\s*,\s*[1-5]\s*(?:years?|שנים|שנה))?)?$/i;
+// The Hebrew display form of a fixed sum ("סכום קבוע: €15,000"): the words in front, before the sum is read.
+const FIXED_HE = /^סכום קבוע\s*:\s*/;
+
+/** The commission written on a deal: a percent ("10%", a percent of one contract year of the salary) or a fixed sum. */
 function readCommission(text) {
   const s = String(text ?? '').trim();
   if (s.includes('%')) {
-    // One percent and nothing else ("10%"); "8%-10%" or "10% + bonus" is unclear.
-    const pct = /^(\d+(?:\.\d+)?)\s*%$/.exec(s);
+    // One percent of the salary and nothing else; "8%-10%", "10% + bonus" or a percent of the fee is unclear.
+    const pct = PERCENT_OF_SALARY.exec(s);
     return pct && Number(pct[1]) > 0 && Number(pct[1]) <= 100 ? { percent: Number(pct[1]), text: s.slice(0, TEXT_MAX) } : unclear(s);
   }
-  const f = readFigure(s);
+  const f = readFigure(s.replace(FIXED_HE, ''));
   if (!f || f.unclear) return f;
   return { amount: f.amount, currency: f.currency, assumed: f.assumed, text: f.text };
 }

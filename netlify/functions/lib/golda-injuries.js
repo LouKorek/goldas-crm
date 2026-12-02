@@ -117,10 +117,34 @@ async function readMeta(db) {
   return { ...m, hints: m.hints && typeof m.hints === 'object' ? m.hints : {} };
 }
 
-/** Writes one hint's state (merge keeps the others). */
+/**
+ * Writes these fields of the hint state, each by its own dotted path ("hints.<id>", "cardDay"), so a hint
+ * written at the same moment by a tap, the app or the nightly run is never lost to a rewrite of the whole map.
+ * The first write makes the document (an update needs one), nested the same way.
+ */
+async function writeMeta(db, fields) {
+  const ref = db.collection(META[0]).doc(META[1]);
+  if ((await ref.get()).exists) { await ref.update(fields); return; }
+  const nested = {};
+  for (const [path, v] of Object.entries(fields)) {
+    const parts = path.split('.');
+    const leaf = parts.pop();
+    let o = nested;
+    for (const part of parts) o = o[part] = o[part] && typeof o[part] === 'object' ? o[part] : {};
+    o[leaf] = v;
+  }
+  await ref.set(nested, { merge: true });
+}
+
+/** JSON with its keys sorted, so the same data always reads the same. */
+const stable = (v) => (Array.isArray(v) ? `[${v.map(stable).join(',')}]`
+  : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}` : JSON.stringify(v ?? null));
+/** The player's injury list as it was when a draft was shown (a hash, not the list): injury_save compares it. */
+const injuriesBase = (player) => crypto.createHash('sha1').update(stable((player && player.injuries) ?? null)).digest('hex');
+
+/** Writes one hint's state; the other hints are not touched. */
 async function putHint(db, id, value) {
-  const meta = await readMeta(db);
-  await db.collection(META[0]).doc(META[1]).set({ hints: { ...meta.hints, [id]: value } }, { merge: true });
+  await writeMeta(db, { [`hints.${id}`]: value });
 }
 
 /** The players, media rows and matches the hints are read from. */
@@ -185,7 +209,7 @@ function buildHintCard(h) {
 }
 
 /**
- * hintCard(db, owner, now, { hour, send, job }) → { sent: 1, id } | { skipped: why } | {} (hidden)
+ * hintCard(db, owner, now, { hour, send, job }) → { sent: 1, id } | { skipped: why } | { failed: true } (the send failed) | {} (hidden)
  * One card in the owner's hourly chain (golda-briefing.js, right after the mail-offer card).
  */
 async function hintCard(db, owner, now = new Date(), { hour, send = null, job = noJob } = {}) {
@@ -211,13 +235,27 @@ async function hintCard(db, owner, now = new Date(), { hour, send = null, job = 
   const last = history[history.length - 1];
   if (last && t - (Number(last.at) || 0) < WAIT_FOR_ANSWER_MS && awaitsAnswer(history)) return { skipped: 'waiting for an answer' };
 
-  const x = due[0];
-  const card = buildHintCard(x);
-  await nudge(db, owner, { body: card.text, buttons: card.buttons, kind: 'injury-hint', remember: true, expiresAt: t + CARD_EXPIRES_MS, ref: { type: 'injury_hint', id: x.id }, preview: card.preview }, { now: t, send, job });
-  await db.collection(META[0]).doc(META[1]).set({
-    hints: { ...meta.hints, [x.id]: { state: 'proposed', at: t, by: 'golda', playerId: x.playerId, snoozeUntil: null } },
+  // A record that cannot be made into a card is skipped (noted by its kind only), never the end of the chain.
+  let x = null;
+  let card = null;
+  for (const h of due) {
+    try { card = buildHintCard(h); x = h; break; } catch (e) { job.note(`injury hint skipped (${(e && e.name) || 'error'})`); }
+  }
+  if (!x) return { skipped: 'nothing to propose' };
+  // The state first, then the card: a send that went out is never sent again because a write after it failed,
+  // and the day's count holds even then. A send that fails leaves the hint for a later day (snoozeUntil).
+  await writeMeta(db, {
+    [`hints.${x.id}`]: { state: 'proposed', at: t, by: 'golda', playerId: x.playerId, snoozeUntil: null },
     cardDay: today, cardsToday: cardsToday + 1, lastCardAt: t,
-  }, { merge: true });
+  });
+  try {
+    await nudge(db, owner, { body: card.text, buttons: card.buttons, kind: 'injury-hint', remember: true, expiresAt: t + CARD_EXPIRES_MS, ref: { type: 'injury_hint', id: x.id }, preview: card.preview }, { now: t, send, job });
+  } catch (e) {
+    // Job notes hold kinds only: never the error's text, which could carry the number or a name.
+    job.note(`injury hint card failed (${(e && (e.status || e.code || e.name)) || 'error'})`);
+    await writeMeta(db, { [`hints.${x.id}.snoozeUntil`]: t + DAY }).catch(() => {});
+    return { failed: true };
+  }
   // Job notes hold counts only: no name, no title, no address.
   job.note(`injury hint card → the owner (${cardsToday + 1} of ${INJURY_LIMITS.cardsPerDay} today)`);
   return { sent: 1, id: x.id };
@@ -506,7 +544,7 @@ function tools(ctx) {
     if (r.problems.length) {
       return { ok: false, problems: r.problems, instruction: 'Nothing is armed. Fix these (ask the writer what is missing) and call injury_review again with the whole draft.' };
     }
-    state.pending.injury = { draft: { input: inputOf(draft, r.player.id), mode: r.mode, playerId: r.player.id }, armedInTurn: turnId, at: nowMs() };
+    state.pending.injury = { draft: { input: inputOf(draft, r.player.id), mode: r.mode, playerId: r.player.id }, armedInTurn: turnId, at: nowMs(), base: injuriesBase(r.player) };
     return {
       ok: true, armed: true, writes: writesOf(r), assumed: r.assumed,
       instruction: [
@@ -528,6 +566,12 @@ function tools(ctx) {
     // The player may have changed since the draft was shown: check it again.
     const r = await check(p.draft.input);
     if (r.problems.length) throw new Error(`the draft no longer fits: ${r.problems.join('; ')}. Nothing was written; show it again with injury_review.`);
+    // As devplan_save: the player's injuries changed by someone else since the draft was shown (an edit in
+    // the app that still lets the draft fit) drop the draft, so his yes never covers a list he did not see.
+    if (p.base && p.base !== injuriesBase(r.player)) {
+      delete state.pending.injury;
+      throw new Error('the player\'s injuries were changed by someone else since the draft was shown. Nothing was written; read them again with injury_list and show a new draft with injury_review.');
+    }
     const t = nowMs();
     const iso = new Date(t).toISOString();
     const batch = `injury_${turnId}`;
@@ -607,4 +651,4 @@ async function http(event = {}, ctx = {}) {
 }
 
 module.exports = { TOOL_DEFS, READ, ACTIONS, tools, section, INJURIES_READY, hintsFor, hintCard, http,
-  _internal: { flags, DEFS, READ_ON, ACTIONS_ON, buildHintCard, onHintTap, waiting, BUTTONS, META, TTL_MS, HINT_ID, hasMoney } };
+  _internal: { flags, DEFS, READ_ON, ACTIONS_ON, buildHintCard, onHintTap, waiting, putHint, BUTTONS, META, TTL_MS, HINT_ID, hasMoney } };

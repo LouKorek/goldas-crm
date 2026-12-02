@@ -4,7 +4,7 @@
 //   overview  the agency at a glance: players, prospects, deals, requirements,
 //             tasks, this week's games and Golda's own recent work.
 // The pure parts (changesFrom, overviewOf) take plain rows so they are tested.
-const { israelDate, addDays, expandTrainings, isClosedStage, categoryFromPlayer } = require('@goldas/domain');
+const { israelDate, addDays, expandTrainings, isClosedStage, categoryFromPlayer, can, isDealMoneyField } = require('@goldas/domain');
 
 const DAY = 86400000;
 const ms = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : typeof v === 'number' ? v : v ? Date.parse(v) || 0 : 0);
@@ -23,11 +23,17 @@ function parseWhen(v, now, fallback) {
 }
 
 /**
- * changesFrom(rows, { since, until, collection, docId, by, limit }, names)
+ * changesFrom(rows, { since, until, collection, docId, by, limit }, names, now, { role })
  *   rows   audit documents ({ id, action, collection, docId, by, byName, via, at, fields, before, after })
  *   names  { "collection/docId": "record name" } for rows that carry no snapshot
+ *   role   the reader's role (never from the tool's input): without 'money' a deal's
+ *          money fields are left out of fields and diff. No role is read as no money.
  */
-function changesFrom(rows, opts = {}, names = {}, now = Date.now()) {
+function changesFrom(rows, opts = {}, names = {}, now = Date.now(), { role = null } = {}) {
+  const money = !!role && can(role, 'money');
+  // Money on a deal is for admins only, as in the generic tools (lib/wa-agent.js noMoney): for anyone
+  // else a deal's change never shows its money fields (isDealMoneyField), by name or by value.
+  const shown = (collection, k) => money || !isDealMoneyField(collection, k);
   const since = parseWhen(opts.since, now, now - 7 * DAY);
   const until = parseWhen(opts.until, now, now + 60000);
   const by = opts.by ? String(opts.by).toLowerCase() : '';
@@ -44,13 +50,14 @@ function changesFrom(rows, opts = {}, names = {}, now = Date.now()) {
     const row = {
       at: new Date(ms(r.at)).toISOString(), action: r.action, collection: r.collection, docId: r.docId,
       name: nameOf(r.after || r.before || {}) || names[`${r.collection}/${r.docId}`] || '',
-      byName: r.byName || r.by || '', via: r.via || '', fields: r.fields || Object.keys(r.after || r.before || {}).slice(0, 30),
+      byName: r.byName || r.by || '', via: r.via || '',
+      fields: (r.fields || Object.keys(r.after || r.before || {}).slice(0, 30)).filter((k) => shown(r.collection, k)),
     };
     if (r.undone) row.undone = true;
     if (r.via === 'golda' && r.action === 'update' && r.before && r.after) {
       const diff = {};
       for (const k of Object.keys(r.after).slice(0, 12)) {
-        if (/Files$/.test(k)) continue;
+        if (/Files$/.test(k) || !shown(r.collection, k)) continue;
         diff[k] = { from: r.before[k] ?? null, to: r.after[k] ?? null };
       }
       row.diff = diff;
@@ -101,7 +108,7 @@ function overviewOf({ players = [], deals = [], requirements = [], tasks = [], m
   };
 }
 
-function insightTools({ db }) {
+function insightTools({ db, role = null }) {
   const live = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.deletedAt);
   async function changes(opts = {}) {
     const now = Date.now();
@@ -109,7 +116,7 @@ function insightTools({ db }) {
     // Single-field range on `at`, so no composite index is needed.
     const snap = await db.collection('audit').where('at', '>=', new Date(since)).get();
     const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    const result = changesFrom(rows, opts, {}, now);
+    const result = changesFrom(rows, opts, {}, now, { role });
     // Name the records the app's audit lines don't carry a snapshot of (at most 40 reads).
     const missing = [...new Set(result.changes.filter((c) => !c.name && c.docId).map((c) => `${c.collection}/${c.docId}`))].slice(0, 40);
     const names = {};

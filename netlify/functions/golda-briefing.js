@@ -294,7 +294,7 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
           : [];
         const media = await Promise.resolve().then(() => mediaLib.forBriefing({ db, user: u, now })).then(rowsOf).catch(skip('media'));
         const fallbackText = buildBriefing({ name: first, alerts: r.alerts, games, goldaActions, projects, offers, media, now });
-        const changes24h = changesFrom(data.recent || [], { since: '24h', limit: 150 }, {}, now.getTime()).changes;
+        const changes24h = changesFrom(data.recent || [], { since: '24h', limit: 150 }, {}, now.getTime(), { role: u.role }).changes;
         const b = await (write || writeBriefing)({
           name: first, today, games, alerts: r.alerts, changes24h, deals: data.deals, requirements: data.requirements,
           opportunities: safeOpportunities(data, now),
@@ -373,7 +373,9 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
     // A hint is only a question to the owner: the card writes nothing to the player.
     const injuryHint = capped.sent || mailSpoke ? {} : await Promise.resolve().then(() => injuriesLib.hintCard(db, owner, now, { hour, send, job })).then((x) => x || {}).catch(failed('injury hint'));
     // The cards that go first in the hour (mail offer, injury hint): when one spoke, the rest of the chain waits.
-    const firstSpoke = mailSpoke || !!(injuryHint.sent || injuryHint.failed);
+    // The injury hint card saves its state before it sends and catches its own send, so only a real send counts:
+    // a failure (or a throw before the send) never silences the rest of the hour.
+    const firstSpoke = mailSpoke || !!injuryHint.sent;
     const site = capped.sent || firstSpoke ? {} : await followSite(db, owner, data.players, now, { admin, send, job, site: siteClient }).catch((e) => { job.note(`site follow failed: ${e.message}`); return {}; });
     const games = site.sent || firstSpoke ? {} : await askMatches(db, owner, { matches: data.matches, players: data.players, users: data.users }, now, { hour, send, job }).catch((e) => { job.note(`match question failed: ${e.message}`); return {}; });
     const matchDay = !!games.sent || await askedMatchesOn(db, today).catch(() => false);

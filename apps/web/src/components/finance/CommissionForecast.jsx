@@ -23,7 +23,7 @@ const TABS = ['periods', 'deals', 'none'];
 const COLOR = { signed: PALETTE[2], likely: PALETTE[0], possible: PALETTE[1] };
 const LABEL = { signed: 'Signed', likely: 'Likely', possible: 'Possible' };
 const BASIS = { payment: 'Scheduled payment', terms: 'Commission terms', legacy: 'Commission text' };
-const REASON = { no_terms: 'No commission set', unclear_text: 'Commission text unclear', no_salary: 'No salary on the deal', no_fee: 'No transfer fee on the deal' };
+const REASON = { no_terms: 'No commission set', unclear_text: 'Commission text unclear', no_salary: 'No salary on the deal', no_fee: 'No transfer fee on the deal', past: 'Signed before this month: not counted (unknown if paid)' };
 const PHONE = '(max-width: 768px)';
 const THOUSAND = 1000;
 const MILLION = 1000000;
@@ -149,7 +149,7 @@ async function exportWorkbook(data, months) {
     signed: t('Signed'), likely: t('Likely'), possible: t('Possible'), player: t('Player'), club: t('Club'), stage: t('Stage'),
     scenario: t('Scenario'), amount: t('Amount'), basis: t('Basis'), assumed: t('Assumed date'), note: t('Note'),
     payment: t(BASIS.payment), terms: t(BASIS.terms), legacy: t(BASIS.legacy),
-    no_terms: t(REASON.no_terms), unclear_text: t(REASON.unclear_text), no_salary: t(REASON.no_salary), no_fee: t(REASON.no_fee),
+    no_terms: t(REASON.no_terms), unclear_text: t(REASON.unclear_text), no_salary: t(REASON.no_salary), no_fee: t(REASON.no_fee), past: t(REASON.past),
     later: t('After the period'), undated: t('No due date'), totalOf: t('Total {c}'),
   };
   const sheets = forecastSheets(data, {

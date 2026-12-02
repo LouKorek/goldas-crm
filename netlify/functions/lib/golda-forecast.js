@@ -142,8 +142,37 @@ const TABLE = {
     '시나리오', '금액', '근거', '추정 날짜', '메모', '예정된 지급', '수수료 조건', '수수료 문구', '수수료 미설정', '수수료 문구 불명확', '거래에 연봉 없음', '거래에 이적료 없음', '기간 이후',
     '지급 기한 없음', '{c} 합계', '{y}년 {q}분기', '계약 서명', '가계약 서명', '협상 중', '구단에 제안', '위임 계약 수령', '초기 협의'],
 };
+// A signed deal's commission dated before this month (no payments on record): not counted, as it may be paid.
+const PAST = {
+  he: 'נחתם לפני החודש: לא נספר (לא ידוע אם שולם)',
+  en: 'Signed before this month: not counted (unknown if paid)',
+  ar: 'وُقّعت قبل هذا الشهر: لم تُحتسب (لا يُعرف إن دُفعت)',
+  ru: 'Подписано до этого месяца: не учтено (неизвестно, оплачено ли)',
+  uk: 'Підписано до цього місяця: не враховано (невідомо, чи сплачено)',
+  fr: 'Signé avant ce mois : non compté (paiement inconnu)',
+  es: 'Firmado antes de este mes: no contado (no se sabe si se pagó)',
+  pt: 'Assinado antes deste mês: não contado (não se sabe se foi pago)',
+  de: 'Vor diesem Monat unterschrieben: nicht gezählt (unbekannt, ob bezahlt)',
+  it: 'Firmato prima di questo mese: non conteggiato (non si sa se pagato)',
+  nl: 'Getekend vóór deze maand: niet meegeteld (onbekend of betaald)',
+  ro: 'Semnat înainte de luna aceasta: nu este numărat (nu se știe dacă s-a plătit)',
+  tr: 'Bu aydan önce imzalandı: sayılmadı (ödenip ödenmediği bilinmiyor)',
+  el: 'Υπογράφηκε πριν από αυτόν τον μήνα: δεν μετράει (άγνωστο αν πληρώθηκε)',
+  am: 'ከዚህ ወር በፊት ተፈርሟል፦ አልተቆጠረም (መከፈሉ አይታወቅም)',
+  pl: 'Podpisane przed tym miesiącem: nie liczone (nie wiadomo, czy zapłacono)',
+  cs: 'Podepsáno před tímto měsícem: nezapočteno (není známo, zda bylo zaplaceno)',
+  sr: 'Potpisano pre ovog meseca: nije uračunato (ne zna se da li je plaćeno)',
+  hr: 'Potpisano prije ovog mjeseca: nije uračunato (ne zna se je li plaćeno)',
+  hu: 'E hónap előtt aláírva: nincs beszámítva (nem tudni, kifizették-e)',
+  fa: 'پیش از این ماه امضا شده: حساب نشد (معلوم نیست پرداخت شده یا نه)',
+  hi: 'इस महीने से पहले हस्ताक्षरित: गिना नहीं गया (पता नहीं कि भुगतान हुआ या नहीं)',
+  zh: '本月之前已签：未计入（不知是否已付）',
+  ja: '今月より前に締結：計上せず（支払済みか不明）',
+  ko: '이번 달 이전에 서명: 집계하지 않음 (지급 여부 알 수 없음)',
+};
 const WORDS = Object.fromEntries(Object.entries(TABLE).map(([lang, list]) => [lang, {
   ...Object.fromEntries(KEYS.map((k, i) => [k, list[i]])),
+  past: PAST[lang] || PAST.en,
   stages: Object.fromEntries(STAGE_KEYS.map((k, i) => [k, list[KEYS.length + i]])),
 }]));
 const wordsOf = (lang) => WORDS[lang] || WORDS.en;
@@ -199,7 +228,7 @@ async function forecastWorkbook(result, { lang, today, months }) {
 // ── the tools ───────────────────────────────────────────────────────────────────
 
 const DEFS = [
-  { name: 'commission_forecast', description: 'The commission the agency can expect from its deals (admins only): arithmetic over stored deals, not a prediction. Per currency, three scenarios side by side as full sums: signed (Contract Signed), likely (Draft Signed, Negotiation), possible (Offered to Club, Mandate Received, Initial Talks). Source order per deal: unpaid scheduled payments, else the deal\'s commission terms, else its old commission text; deals with none are listed under noFigure with the reason. by: month or quarter (default quarter). scenario / dealId narrow it. file=true also makes one print-ready Excel (by month, by quarter, by deal) in the writer\'s language.',
+  { name: 'commission_forecast', description: 'The commission the agency can expect from its deals (admins only): arithmetic over stored deals, not a prediction. Per currency, three scenarios side by side as full sums: signed (Contract Signed), likely (Draft Signed, Negotiation), possible (Offered to Club, Mandate Received, Initial Talks). Source order per deal: unpaid scheduled payments, else the deal\'s commission terms, else its old commission text; deals with none are listed under noFigure with the reason; a signed deal whose commission (from its terms or text, no payments on record) falls before this month is not counted and is listed there as past (unknown whether it was paid). by: month or quarter (default quarter). scenario / dealId narrow it. file=true also makes one print-ready Excel (by month, by quarter, by deal) in the writer\'s language.',
     input_schema: { type: 'object', additionalProperties: false, properties: {
       months: { type: 'integer', minimum: 1, maximum: 24, description: 'Whole months from this month (default 12, at most 24). "Next quarter" from now → 3 or 6 as fits; say which months you used.' },
       by: { type: 'string', enum: ['month', 'quarter'] },
