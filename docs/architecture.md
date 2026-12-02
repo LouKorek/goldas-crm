@@ -452,7 +452,7 @@ flowchart LR
 
 ### הכלים של גולדה
 
-<!-- count:tools -->94<!-- /count --> כלים.
+<!-- count:tools -->100<!-- /count --> כלים.
 
 <!-- inventory:tools -->
 | נושא | כלים |
@@ -484,6 +484,7 @@ flowchart LR
 | פגישות ותקשורת (גל 4) | `meeting_brief`, `player_media` |
 | תוכנית פיתוח (גל 5, מאחורי PLAN_READY) | `devplan_get`, `devplan_review`, `devplan_save` |
 | דירוג מועמדים (גל 5, מאחורי RANK_READY) | `prospect_rank` |
+| תחזית עמלות (גל 5, מנהל מערכת בלבד) | `commission_forecast`, `commission_review`, `commission_save` |
 <!-- /inventory:tools -->
 
 בנוסף לכלים האלה גולדה משתמשת בחיפוש הרשת של Anthropic (בשיחה, ברדאר, בתחקיר ובסקאוטינג). הכלי `save_style` הוא פנימי: רק לימוד סגנון הערוץ משתמש בו, לא השיחה. `player_messages` ו-`daily_question` הם למנהל מערכת בלבד.
