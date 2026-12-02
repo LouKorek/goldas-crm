@@ -4,6 +4,11 @@
 // digits. The user is addressed with "u"; Golda is female. Stored values
 // (statuses, roles, positions) are translated here for display only; the
 // stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const NL = {
   // ── Brand & shell ──────────────────────────────────────────────
   'Gold A&S': 'Gold A&S',
@@ -2618,6 +2623,20 @@ const NL = {
   'Hide "{title}"? Golda will not add this page to this player again.': '"{title}" verbergen? Golda voegt deze pagina niet meer toe aan deze speler.',
   'Hidden. Golda will not show this page again.': 'Verborgen. Golda toont deze pagina niet meer.',
   'Golda\'s last check: {date}': 'Laatste controle van Golda: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'Commissieprognose',
+  'Prospect ranking': 'Ranglijst talenten',
+  'Injured': 'Geblesseerd',
+  'Repeat injury': 'Terugkerende blessure',
+  'Plan review': 'Planbeoordeling',
+  'Injuries past the expected return': 'Blessures voorbij de verwachte terugkeer',
+  'Repeated injuries': 'Terugkerende blessures',
+  'Development plans to review': 'Ontwikkelingsplannen te beoordelen',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.nl,
+  ...W5_INJURIES.nl,
+  ...W5_RANK.nl,
+  ...W5_FORECAST.nl,
 };
 
 export default NL;

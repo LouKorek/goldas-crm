@@ -1,4 +1,5 @@
 import { addNetworkFixtures } from './fixtures-network.js';
+import { addWave5Fixtures } from './fixtures-wave5.js';
 import { clubKey } from '@goldas/domain';
 const CLUBS = ['מכבי חיפה', 'הפועל באר שבע', 'בית"ר ירושלים', 'מכבי תל אביב', 'Real Betis', 'FC Porto'];
 const CLUB_KEYS = CLUBS.map(clubKey);
@@ -108,3 +109,5 @@ export const FIXTURES = {
 };
 // The relationship map's story and a realistic-size book (dev/fixtures-network.js).
 addNetworkFixtures(FIXTURES);
+// Wave 5: a plan and injuries on p1 and p2, commission terms on deals (dev/fixtures-wave5.js).
+addWave5Fixtures(FIXTURES);

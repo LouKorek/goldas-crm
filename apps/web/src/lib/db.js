@@ -20,6 +20,17 @@ export const currentUserMeta = () => {
   return { email, name, role };
 };
 
+/** A team member's name for an email: a known user, or the person signed in; else the part before the @. */
+export const personName = (email) => {
+  const e = String(email || '').trim().toLowerCase();
+  if (!e) return '';
+  const known = Object.entries(USERS).find(([k]) => k.toLowerCase() === e);
+  if (known && known[1].name) return known[1].name;
+  const me = String(auth.currentUser?.email || SESSION.email || '').toLowerCase();
+  if (e === me && SESSION.name && SESSION.name.toLowerCase() !== e) return SESSION.name;
+  return e.includes('@') ? e.split('@')[0] : e;
+};
+
 // Centralised in-app write guard. Throws for viewers so a read-only user can
 // never create, edit, or delete records through the app's own code paths.
 const assertCanEdit = () => {

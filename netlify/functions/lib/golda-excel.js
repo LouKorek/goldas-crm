@@ -104,7 +104,7 @@ const FIELDS = {
 };
 
 // Money on a deal, and in the payments, is for admins only.
-const MONEY_FIELDS = { deals: ['transferFee', 'salary', 'commission', 'payments'] };
+const MONEY_FIELDS = { deals: ['transferFee', 'salary', 'commission', 'commissionTerms', 'payments'] };
 
 const SOURCE = {
   players: {
@@ -334,9 +334,15 @@ function tools({ db, identity = {}, role, can, state, lang: writerLang = 'he' } 
       if (barred.length) throw noMoney(barred.join(', '));
     }
     const wanted = asked || cfg.columns.filter((k) => money || !moneyKeys.has(k)).map((key) => ({ key }));
+    const where = Array.isArray(input.where) ? input.where : [];
+    // A filter or a sort on a money field would tell the figures by which rows come back (or their order).
+    if (!money) {
+      const byMoney = [...where.map((w) => w && w.field), input.sort && input.sort.field]
+        .filter((f) => f !== undefined && f !== null && moneyKeys.has(String(f).split('.')[0]));
+      if (byMoney.length) throw noMoney([...new Set(byMoney)].join(', '));
+    }
 
     let rows = await readSource(db, source, ctx);
-    const where = Array.isArray(input.where) ? input.where : [];
     const { _internal: { matches } } = require('./wa-agent.js');
     for (const w of where) rows = rows.filter((r) => matches(r[w.field], w.op, w.value));
     if (rows.length > MAX_ROWS) {

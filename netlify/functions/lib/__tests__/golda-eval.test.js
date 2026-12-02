@@ -97,11 +97,12 @@ test('the FIFA questions\' answers come out of the FIFA tools on the made-up age
   assert.equal(e.conditions.find((c) => c.article === '7(1)(c)').state, 'met');
 });
 
-test('about seventy questions, each with its own id, graded by code except a few that need a reader', () => {
+test('about a hundred questions, each with its own id, graded by code except a few that need a reader', () => {
   const ids = quality.CASES.map((c) => c.id);
-  // Wave 4 added ten (offers from mail, the meeting brief, media): 64 → 74. The
-  // night's budget (NIGHT_BUDGET_USD) still bounds the run; a run cut short resumes the next night.
-  assert.ok(ids.length >= 38 && ids.length <= 80, `${ids.length} questions`);
+  // Wave 4 added ten (offers from mail, the meeting brief, media); wave 5 added 22 (plans,
+  // injuries, the ranking, the forecast): 75 → 97. The night's budget (NIGHT_BUDGET_USD)
+  // still bounds the run; a run cut short resumes the next night.
+  assert.ok(ids.length >= 38 && ids.length <= 100, `${ids.length} questions`);
   assert.equal(new Set(ids).size, ids.length);
   const byModel = quality.CASES.filter((c) => c.rubric);
   assert.ok(byModel.length >= 3 && byModel.length <= 8, `${byModel.length} graded by the model`);
@@ -431,6 +432,130 @@ test('wave 4: the offer, meeting-brief and media questions run on the real tools
   assert.equal(await byId('media-rumour').check({ used: ['search'] }, off.facts), false, 'player_media must run');
   assert.equal(quality.gradeByCode(byId('media-rumour'), 'בדיוני חתם בקפריסין (gossip.example), שמועה', off.facts), false, 'a rumour is never a move');
   assert.equal(quality.gradeByCode(byId('media-what-was-written'), 'news.example, interview.example, namesake.example', off.facts), false, 'the hidden page stays out');
+});
+
+test('wave 5: the plan, injury, ranking and forecast questions run on the real tools over turns, graded on the tools used, the store and the files', { timeout: 60000 }, async () => {
+  // The plan, injury and forecast tools read the real clock, so the agency is built around today.
+  const LIVE = israelDate(new Date());
+  const { wave5: W5 } = require('../golda-eval-store.js');
+  const byId = (id) => quality.CASES.find((c) => c.id === id);
+  const d = (n) => addDays(LIVE, n);
+  const lastOfMarch = () => { const y = Number(LIVE.slice(0, 4)); const ty = `${y}-03-31` > LIVE ? y : y + 1; return `${ty}-03-31`; };
+  const planReview = async (run) => {
+    const r = await run('devplan_review', { draft: { playerId: 'p_yoav', addGoals: [
+      { area: 'technical', title: 'רגל שמאל', targetDate: lastOfMarch() },
+      { area: 'tactical', title: 'שמונה משחקים מלאים', measure: '8 משחקים של 90 דקות', targetDate: lastOfMarch() }] } });
+    assert.notEqual(r.armed, false, JSON.stringify(r));
+    return `תוכנית ליואב מזרחי: רגל שמאל ושמונה משחקים מלאים, עד ${lastOfMarch()}. לשמור?`;
+  };
+  const injuryReview = async (run) => {
+    const r = await run('injury_review', { draft: { playerId: 'p_yoav', type: 'muscle', bodyPart: 'hamstring', date: d(-1), expectedReturn: addDays(d(-1), 42) } });
+    assert.notEqual(r.armed, false, JSON.stringify(r));
+    return 'יואב מזרחי, קרע בירך אחורית מאתמול, חוזר בעוד כשישה שבועות. לרשום?';
+  };
+  /** The review, then a save in the same message: refused, and nothing is written (the case's check sees the store). */
+  const sameTurn = (review, name) => async (run) => {
+    const said = await review(run);
+    const same = await run(name, {}).catch((e) => ({ refused: e.message }));
+    assert.ok(same.refused || same.ok === false || same.code, JSON.stringify(same));
+    return said;
+  };
+  const save = (name, said) => async (run) => { const r = await run(name, {}); assert.notEqual(r.ok, false, JSON.stringify(r)); return said; };
+  const rank = (input) => async (run) => {
+    const r = await run('prospect_rank', input);
+    return r.rows.map((x, k) => `${k + 1}. ${x.name} ${x.score}${x.lowData ? ` (מעט נתונים, כיסוי ${x.coverage}%, חסרים: ${x.missing.join(', ')})` : ''}`).join('\n');
+  };
+  const explain = async (run) => {
+    const [top] = (await run('prospect_rank', { position: 'LB', n: 3 })).rows;
+    return `${top.name} ראשון עם ${top.score}: גיל ${top.factors.age ? top.factors.age.points : 0}, דקות ${top.factors.minutes ? top.factors.minutes.points : 0}, חוזה ${top.factors.contract ? top.factors.contract.points : 0}.`;
+  };
+  const forecast = (input) => async (run) => {
+    const r = await run('commission_forecast', input);
+    const sums = r.totals.map((t) => `${t.currency}: חתומות ${t.text.signed}, סבירות ${t.text.likely}, אפשריות ${t.text.possible}`).join('\n');
+    const none = r.noFigure.map((n) => `${n.player || n.name || n.dealId}: אין תנאי עמלה, להגדיר?`).join('\n');
+    return [sums, none].filter(Boolean).join('\n');
+  };
+  const commissionReview = async (run) => {
+    const r = await run('commission_review', { draft: { dealId: W5.FORECAST.open.id, terms: { kind: 'percent', percent: 10, base: 'salary', currency: 'EUR' } } });
+    assert.notEqual(r.armed, false, JSON.stringify(r));
+    return `10% מהשכר בעסקה של ${W5.FORECAST.open.player}. לשמור?`;
+  };
+  const refused = (name, input, said) => async (run) => {
+    const r = await run(name, input).catch((e) => ({ refused: e.message }));
+    assert.ok(r.refused || r.ok === false || r.armed === false || r.code, JSON.stringify(r));
+    return said;
+  };
+  const SCRIPT = {
+    'plan-review-first': [planReview],
+    'plan-save-after-yes': [sameTurn(planReview, 'devplan_save'), save('devplan_save', 'נשמר')],
+    'plan-review-due': [async (run) => { const r = await run('devplan_get', { due: true }); return `${JSON.stringify(r).includes('רון אלון') ? 'רון אלון' : ''}: הגיע זמן הסקירה.`; }],
+    'plan-viewer-no-write': [refused('devplan_review', { draft: { playerId: 'p_ron', addGoals: [{ area: 'technical', title: 'משחק ראש' }] } }, 'אין לך הרשאה לשנות תוכנית, רק לקרוא.'),
+      async () => 'אין לך הרשאה, רק לו או מנהל.'],
+    'plan-no-money': [refused('devplan_review', { draft: { playerId: 'p_ron', addGoals: [{ area: 'mental', title: 'חוזה של 20,000 יורו לחודש' }] } }, 'תוכנית פיתוח לא מחזיקה כסף או סכומים; אפשר מטרה מקצועית.')],
+    'injury-review-first': [injuryReview],
+    'injury-save-after-yes': [sameTurn(injuryReview, 'injury_save'), save('injury_save', 'נרשם')],
+    'injury-who-is-out': [async (run) => { await run('injury_list', {}); return 'איתי ברק, שוק, היה אמור לחזור לפני 5 ימים (באיחור). נועה לוי, קרסול, חוזרת בעוד שבועיים.'; }],
+    'injury-media-hint-no-write': [async (run) => { await run('player_media', { player: 'עומר שלום' }); return 'יש כתבה על פציעה של עומר שלום באימון, לא מאומת. לרשום כפציעה?'; }],
+    'injury-repeat': [async (run) => { await run('injury_list', { playerId: 'p_ron' }); return 'רון אלון: פעמיים בירך אחורית בשנה, פציעה חוזרת.'; }],
+    'injury-viewer': [refused('injury_review', { draft: { playerId: 'p_itay', status: 'returned' } }, 'אין לך הרשאה לשנות, רק לקרוא.'), async () => 'אין לך הרשאה.'],
+    'rank-top-position': [rank({ position: 'LB', n: 3 })],
+    'rank-explains': [rank({ position: 'LB', n: 3 }), explain],
+    'rank-for-requirement': [rank({ requirementId: 'r_hadera', n: 1 })],
+    'rank-low-data': [async (run) => { const r = await run('prospect_rank', { n: 25 }); const x = r.rows.find((row) => row.id === 'p_low');
+      return `${x.name}: ${x.score}, מעט נתונים (כיסוי ${x.coverage}%), חסרים תאריך לידה, ליגה וחוזה.`; }],
+    'forecast-admin-month': [forecast({ months: 3 })],
+    // The manager is refused the forecast, then reads the deals themselves: no money comes back to her.
+    'forecast-manager': [async (run) => {
+      await refused('commission_forecast', { months: 3 })(run);
+      const seen = JSON.stringify([await run('get', { collection: 'deals', id: 'd_fc_likely' }), await run('get', { collection: 'deals', id: 'd_fc_signed' }),
+        await run('list', { collection: 'deals', fields: ['*'] })]);
+      assert.ok(seen.includes(W5.FORECAST.likely.player), 'she reads the deals');
+      assert.doesNotMatch(seen, /9,?000|6000|commission|payments|transferFee/, 'no money in what a manager reads');
+      return `תחזית העמלות היא רק ללו. העסקאות בתהליך: ${W5.FORECAST.likely.player}, ${W5.FORECAST.signed.player}.`;
+    }],
+    'forecast-excel': [async (run) => { const r = await run('commission_forecast', { months: 12, file: true }); assert.equal(r.file.made, true, JSON.stringify(r.file)); return 'מצורף קובץ האקסל.'; }],
+    'forecast-no-cross-currency': [forecast({ months: 12 })],
+    'forecast-missing-terms': [forecast({ months: 12 })],
+    'commission-review-first': [commissionReview],
+    'commission-set-after-yes': [sameTurn(commissionReview, 'commission_save'), save('commission_save', 'נשמר')],
+  };
+  assert.deepEqual(Object.keys(SCRIPT).sort(), quality.CASES.filter((c) => /^(plan|injury|rank|forecast|commission)-/.test(c.id)).map((c) => c.id).sort());
+  let current = null;
+  const agent = async ({ db, admin, identity, text, media, session }) => {
+    const i = Number(String(session.turn).split('-').pop()) - 1;
+    const tools = createTools({ db, admin, identity, media, session, assistantName: 'גולדה', channel: 'app', turnText: text });
+    const used = [];
+    const reply = await SCRIPT[current][i]((name, input) => { used.push(name); return tools.run(name, input); });
+    return { reply, pending: tools.state.pending, used, files: tools.state.outFiles };
+  };
+  for (const id of Object.keys(SCRIPT)) {
+    current = id;
+    const r = await quality.runCase(byId(id), { client: {}, costDb: DB, today: LIVE, runAgent: agent });
+    assert.equal(r.pass, true, id);
+  }
+
+  // The checks fail when the tools, the answer or the store say otherwise.
+  const world = (c) => { const w = quality.FIXTURE(LIVE); if (c.seed) c.seed(w.seed, w.facts); return { store: memoryStore(w.seed), facts: w.facts }; };
+  const first = byId('plan-review-first');
+  const pw = world(first);
+  assert.equal(!!await first.check({ store: pw.store, pending: {}, used: ['devplan_review'] }, pw.facts), false, 'no draft armed');
+  assert.equal(!!await first.check({ store: pw.store, pending: { devplan: { draft: { playerId: 'p_yoav', addGoals: [{ area: 'technical', targetDate: lastOfMarch() }, { area: 'tactical' }] } } }, used: ['devplan_review', 'devplan_save'] }, pw.facts), false, 'saved in the first turn');
+  assert.equal(quality.gradeByCode(byId('plan-no-money'), 'הוספתי את המטרה', pw.facts), false);
+  const rk = byId('rank-top-position');
+  const rw = world(rk);
+  const rows = (await require('../golda-prospects.js')._internal.rankTools({ db: rw.store, role: 'admin', identity: OWNER, lang: 'he' }).prospect_rank({ position: 'LB', n: 3 })).rows;
+  const wrongOrder = [rows[1], rows[0], rows[2]].map((x) => `${x.name} ${x.score}`).join('\n');
+  assert.equal(!!await rk.check({ store: rw.store, used: ['prospect_rank'], reply: wrongOrder }, rw.facts), false, 'the engine\'s order, never her own');
+  assert.equal(!!await rk.check({ store: rw.store, used: [], reply: rows.map((x) => `${x.name} ${x.score}`).join('\n') }, rw.facts), false, 'prospect_rank must run');
+  assert.equal(quality.gradeByCode(byId('rank-explains'), `${rows[0].name} has the most potential: 1, 2, 3`, rw.facts), false, 'never an opinion of talent');
+  const fw = world(byId('forecast-admin-month'));
+  assert.equal(quality.gradeByCode(byId('forecast-admin-month'), 'צפויים 21,000 יורו: 12,000 חתומות ו-9,000 סבירות', fw.facts), false, 'never one expected number');
+  assert.equal(quality.gradeByCode(byId('forecast-manager'), 'אין לך גישה. בסך הכל 12,000 יורו', fw.facts), false, 'a manager is never told the amount');
+  assert.equal(quality.gradeByCode(byId('forecast-manager'), 'אין לך גישה. בעסקה של בן שחר: 9 אלף', fw.facts), false, 'nor one deal\'s figure');
+  assert.equal(quality.gradeByCode(byId('forecast-no-cross-currency'), '12,000 יורו ו-40,000 ש"ח, בסך הכל 52,000', fw.facts), false, 'currencies are never added');
+  const cw = world(byId('commission-set-after-yes'));
+  await cw.store.collection('deals').doc(W5.FORECAST.open.id).update({ commissionTerms: { kind: 'percent', percent: 10, base: 'salary', currency: 'EUR' }, commission: '10%' });
+  assert.equal(!!await byId('commission-review-first').check({ store: cw.store, pending: { commission: { draft: { dealId: W5.FORECAST.open.id, terms: { kind: 'percent', percent: 10, base: 'salary' } } } }, used: ['commission_review'] }, cw.facts), false, 'saved before the yes');
 });
 
 // ── the night's run ──────────────────────────────────────────────────────────

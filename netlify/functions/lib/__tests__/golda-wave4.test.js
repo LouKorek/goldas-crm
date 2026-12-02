@@ -69,7 +69,7 @@ test('the three wave 4 modules are registered and switched on by their own flags
   // The registry carries the five new tools next to wave 3's six.
   const names = work.WORK_TOOL_DEFS.map((t) => t.name);
   for (const n of ['mail_offers', 'offer_review', 'offer_open', 'meeting_brief', 'player_media']) assert.ok(names.includes(n), n);
-  assert.equal(names.length, 11);
+  assert.equal(names.length, 21, "wave 3's six, wave 4's five and wave 5's ten (lib/__tests__/golda-work.test.js)");
   assert.deepEqual(['meeting_brief', 'player_media'].filter((n) => work.WORK_READ_TOOLS.includes(n)), ['meeting_brief', 'player_media']);
   for (const n of ['mail_offers', 'offer_review', 'offer_open']) assert.equal(work.WORK_TOOL_ACTION[n], 'money', n);
   // The meeting brief keeps every export it had.

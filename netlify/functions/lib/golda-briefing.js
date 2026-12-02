@@ -18,9 +18,12 @@ const SECTION = {
   birthday: 'ימי הולדת',
   payment_late: 'תשלומים באיחור',
   payment_due: 'תשלומים שצפויים השבוע',
+  injury_return: 'פציעות: מועד החזרה עבר',
+  injury_repeat: 'פציעות חוזרות',
+  plan_review: 'תוכניות פיתוח לסקירה',
 };
 // Payment alerts reach this list only for a reader who may see money (computeAlerts money: can(role, 'money')).
-const ORDER = ['job_failed', 'payment_late', 'sync_mismatch', 'deal_stale', 'contract', 'repr', 'passport', 'requirement_expired', 'task_overdue', 'payment_due', 'birthday'];
+const ORDER = ['job_failed', 'payment_late', 'sync_mismatch', 'deal_stale', 'contract', 'repr', 'passport', 'injury_return', 'injury_repeat', 'requirement_expired', 'task_overdue', 'plan_review', 'payment_due', 'birthday'];
 
 const line = (a) => `• ${a.subject.name}: ${a.proof.he}${a.dueDate && a.type !== 'birthday' ? ` (${fmtDate(a.dueDate)})` : ''}`;
 

@@ -43,6 +43,8 @@ const GLYPHS = {
   logout:    <><path d="M6.5 2.5h-3v11h3" {...P} /><path d="M9.5 5l3 3-3 3M12.5 8H6" {...P} /></>,
   check:     <><path d="M3 8.4l3.2 3.2L13 4.8" {...P} /></>,
   filter:    <><path d="M2.5 3.5h11L9.2 8.6v3.6L6.8 13.4V8.6z" {...P} /></>,
+  // Three sliders: weights or settings that are moved, not a filter.
+  sliders:   <><path d="M2.5 4h2M7.5 4h6M2.5 8h7M12.5 8h1M2.5 12h3M8.5 12h5" {...P} /><circle cx="6" cy="4" r="1.5" {...P} /><circle cx="11" cy="8" r="1.5" {...P} /><circle cx="7" cy="12" r="1.5" {...P} /></>,
   download:  <><path d="M8 2.5v8M4.8 7.4L8 10.5l3.2-3.1M3 13.5h10" {...P} /></>,
   dots:      <><circle cx="3.2" cy="8" r="1.1" fill="currentColor" /><circle cx="8" cy="8" r="1.1" fill="currentColor" /><circle cx="12.8" cy="8" r="1.1" fill="currentColor" /></>,
   phone:     <><path d="M3.3 2.8h2.6l1.3 3.2-1.9 1.3a7.6 7.6 0 0 0 3.4 3.4l1.3-1.9 3.2 1.3v2.6a1.3 1.3 0 0 1-1.3 1.3A10.7 10.7 0 0 1 2 4.1a1.3 1.3 0 0 1 1.3-1.3z" {...P} /></>,

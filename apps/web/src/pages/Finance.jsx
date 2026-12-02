@@ -107,7 +107,8 @@ export default function Finance() {
   if (!deals) return <Skeleton rows={6} />;
 
   const header = (
-    <PageHeader title={t('Finance')} subtitle={rows.length ? t('{n} payments on {d} deals', { n: rows.length, d: new Set(rows.map((r) => r.dealId)).size }) : ''}>
+    <PageHeader title={t('Finance')} subtitle={rows.length ? t('{n} payments on {d} deals', { n: rows.length, d: new Set(rows.map((r) => r.dealId)).size }) : ''}
+      action={<Link className="btn btn-ghost" to="/finance/forecast">{t('Commission forecast')}</Link>}>
       {currencies.length > 1 && (
         <div style={{ marginTop: 12 }}>
           <ChipGroup options={currencies} labels={currencies} value={cur} onChange={setCurrency} required />

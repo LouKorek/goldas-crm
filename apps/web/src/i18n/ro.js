@@ -4,6 +4,11 @@
 // digits. The user is addressed in the polite plural ("dvs."); Golda is
 // female. Stored values (statuses, roles, positions) are translated here
 // for display only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const RO = {
   // ── Brand & shell ──────────────────────────────────────────────
   'Gold A&S': 'Gold A&S',
@@ -2618,6 +2623,20 @@ const RO = {
   'Hide "{title}"? Golda will not add this page to this player again.': 'Ascundeți „{title}”? Golda nu va mai adăuga această pagină la acest jucător.',
   'Hidden. Golda will not show this page again.': 'Ascuns. Golda nu va mai afișa această pagină.',
   'Golda\'s last check: {date}': 'Ultima verificare a Goldei: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'Prognoza comisioanelor',
+  'Prospect ranking': 'Clasamentul talentelor',
+  'Injured': 'Accidentați',
+  'Repeat injury': 'Accidentare repetată',
+  'Plan review': 'Revizuirea planului',
+  'Injuries past the expected return': 'Accidentări cu revenirea estimată depășită',
+  'Repeated injuries': 'Accidentări repetate',
+  'Development plans to review': 'Planuri de dezvoltare de revizuit',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.ro,
+  ...W5_INJURIES.ro,
+  ...W5_RANK.ro,
+  ...W5_FORECAST.ro,
 };
 
 export default RO;

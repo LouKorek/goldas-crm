@@ -18,3 +18,7 @@ export * from './dealSimulator.js';
 export * from './projects.js';
 export * from './projectProgress.js';
 export * from './offerSignal.js';
+export * from './devPlan.js';
+export * from './injuries.js';
+export * from './prospectRank.js';
+export * from './commissionForecast.js';

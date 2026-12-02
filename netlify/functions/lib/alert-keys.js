@@ -18,6 +18,12 @@ function dedupeKey(a, settings, today) {
   // one a week before and on the day. The key follows the payment, not the deal.
   if (a.type === 'payment_late') return `payment_late|${a.subject.id}|${a.payment?.id || ''}|${today}`;
   if (a.type === 'payment_due') return `payment_due|${a.subject.id}|${a.payment?.id || ''}|${a.dueDate}|${a.days === 0 ? 0 : 7}`;
+  // Wave 5: once per event. An injury past its expected return: per injury and that date
+  // (a new expected date starts over); a repeat: per the newest injury that made it; a plan:
+  // per review date, or per goal and its target date (engines/alerts.ts documents record).
+  if (a.type === 'injury_return') return `injury_return|${a.subject.id}|${a.record?.injuryId || ''}|${a.dueDate || ''}`;
+  if (a.type === 'injury_repeat') return `injury_repeat|${a.subject.id}|${a.record?.injuryId || ''}`;
+  if (a.type === 'plan_review') return `plan_review|${a.subject.id}|${a.record?.reason || 'review'}|${a.record?.goalId || ''}|${a.dueDate || ''}`;
   return `${a.type}|${a.subject.id}|${a.dueDate || ''}`;
 }
 

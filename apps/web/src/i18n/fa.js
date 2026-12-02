@@ -3,6 +3,11 @@
 // step). {name} placeholders are filled by t(); numbers stay in Western digits.
 // Stored values (statuses, roles, positions) are translated here for display
 // only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const FA = {
   // ── Brand & shell ──────────────────────────────────────────────
   'Gold A&S': 'Gold A&S',
@@ -2617,6 +2622,20 @@ const FA = {
   'Hide "{title}"? Golda will not add this page to this player again.': '"{title}" پنهان شود؟ گلدا دیگر این صفحه را به این بازیکن اضافه نمی‌کند.',
   'Hidden. Golda will not show this page again.': 'پنهان شد. گلدا دیگر این صفحه را نشان نمی‌دهد.',
   'Golda\'s last check: {date}': 'آخرین بررسی گلدا: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'پیش‌بینی کمیسیون',
+  'Prospect ranking': 'رتبه‌بندی استعدادها',
+  'Injured': 'مصدومان',
+  'Repeat injury': 'مصدومیت تکراری',
+  'Plan review': 'بازبینی برنامه',
+  'Injuries past the expected return': 'مصدومیت‌هایی که زمان بازگشت آن‌ها گذشته است',
+  'Repeated injuries': 'مصدومیت‌های تکراری',
+  'Development plans to review': 'برنامه‌های پیشرفت برای بازبینی',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.fa,
+  ...W5_INJURIES.fa,
+  ...W5_RANK.fa,
+  ...W5_FORECAST.fa,
 };
 
 export default FA;

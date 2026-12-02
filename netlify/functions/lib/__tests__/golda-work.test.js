@@ -26,40 +26,55 @@ const TRANSCRIPT = 'Noam Barzilai (fictional) spoke with the sports director of 
 
 // ── the registry and the stubs ──
 
-test('the registry is checked on load and switched on: the eleven tools, their permissions, implementations and prompt lines', () => {
+test('the registry is checked on load and switched on: the twenty-one tools, their permissions, implementations and prompt lines', () => {
   assert.equal(work.WORK_READY, true);
-  // Wave 4's three modules are registered and switched on by their own flags (lib/__tests__/golda-wave4.test.js).
-  assert.deepEqual(work.MODULES, [projects, calls, require('../golda-offers.js'), require('../golda-meeting-brief.js'), require('../golda-media.js')]);
+  // Wave 4's three modules are registered and switched on by their own flags (lib/__tests__/golda-wave4.test.js);
+  // wave 5's four likewise (lib/__tests__/golda-wave5.test.js), all switched on by the wave 5 merge.
+  assert.deepEqual(work.MODULES, [projects, calls, require('../golda-offers.js'), require('../golda-meeting-brief.js'), require('../golda-media.js'),
+    require('../golda-devplan.js'), require('../golda-injuries.js'), require('../golda-prospects.js'), require('../golda-forecast.js')]);
   for (const m of work.MODULES) {
     assert.ok(Array.isArray(m.TOOL_DEFS) && Array.isArray(m.READ) && m.ACTIONS && typeof m.tools === 'function' && typeof m.section === 'function');
   }
   const SIX = ['project_plan', 'project_open', 'project_status', 'project_update', 'call_review', 'call_save'];
   const OFFERS = ['mail_offers', 'offer_review', 'offer_open'];
   const WAVE4_READ = ['meeting_brief', 'player_media'];
-  const ALL = [...SIX, ...OFFERS, ...WAVE4_READ];
+  const PLAN = ['devplan_get', 'devplan_review', 'devplan_save'];
+  const INJURY = ['injury_list', 'injury_review', 'injury_save'];
+  const RANK = ['prospect_rank'];
+  const FORECAST = ['commission_forecast', 'commission_review', 'commission_save'];
+  const ALL = [...SIX, ...OFFERS, ...WAVE4_READ, ...PLAN, ...INJURY, ...RANK, ...FORECAST];
+  assert.equal(ALL.length, 21);
   assert.deepEqual(work.WORK_TOOL_DEFS.map((t) => t.name).sort(), [...ALL].sort());
-  assert.deepEqual(work.WORK_READ_TOOLS, ['project_status', 'meeting_brief', 'player_media'], 'reading a project, a meeting brief and the media is open to every role');
+  assert.deepEqual(work.WORK_READ_TOOLS, ['project_status', 'meeting_brief', 'player_media', 'devplan_get', 'injury_list', 'prospect_rank'],
+    'reading a project, a meeting brief, the media, a plan, the injuries and the ranking is open to every role');
   assert.deepEqual(work.WORK_TOOL_ACTION, { project_plan: 'edit', project_open: 'edit', project_update: 'edit', call_review: 'edit', call_save: 'edit',
-    mail_offers: 'money', offer_review: 'money', offer_open: 'money' });
+    mail_offers: 'money', offer_review: 'money', offer_open: 'money',
+    devplan_review: 'edit', devplan_save: 'edit', injury_review: 'edit', injury_save: 'edit',
+    commission_forecast: 'money', commission_review: 'money', commission_save: 'money' });
   assert.deepEqual(Object.keys(work.workTools({ db: fakeDb(), role: 'admin', state: { pending: {} }, identity: LOU, turnId: 1 })).sort(), [...ALL].sort());
-  // What each role is offered: a viewer reads only; a manager edits but gets no mail offers; an admin gets all eleven.
+  // What each role is offered: a viewer reads only; a manager edits but gets no money tools; an admin gets all twenty-one.
+  const MONEY = [...OFFERS, ...FORECAST];
   const mine = (role) => toolsFor(role).map((t) => t.name).filter((n) => ALL.includes(n)).sort();
-  assert.deepEqual(mine('viewer'), ['meeting_brief', 'player_media', 'project_status']);
-  assert.deepEqual(mine('manager'), [...SIX, ...WAVE4_READ].sort());
+  assert.deepEqual(mine('viewer'), ['devplan_get', 'injury_list', 'meeting_brief', 'player_media', 'project_status', 'prospect_rank']);
+  assert.deepEqual(mine('manager'), ALL.filter((n) => !MONEY.includes(n)).sort());
   assert.deepEqual(mine('admin'), [...ALL].sort());
   for (const n of ALL) assert.ok(TOOLS.some((t) => t.name === n), n);
-  // The prompt: the writers' rules for an editor, reading only for a viewer, the mail offers for an admin only.
+  // The prompt: the writers' rules for an editor, reading only for a viewer, the money tools for an admin only.
   for (const channel of ['whatsapp', 'app']) {
     assert.match(work.workSection('manager', channel), /project_plan[\s\S]*call_review/);
     assert.doesNotMatch(work.workSection('viewer', channel), /project_plan|call_review|call_save/);
     assert.match(work.workSection('viewer', channel), /project_status/);
     for (const role of ['viewer', 'manager', 'admin']) assert.match(work.workSection(role, channel), /meeting_brief[\s\S]*player_media/);
+    for (const role of ['viewer', 'manager', 'admin']) assert.match(work.workSection(role, channel), /devplan_get[\s\S]*injury_list[\s\S]*prospect_rank/);
+    assert.match(work.workSection('manager', channel), /devplan_review[\s\S]*injury_review/);
     assert.match(work.workSection('admin', channel), /mail_offers[\s\S]*offer_review[\s\S]*offer_open/);
-    for (const role of ['viewer', 'manager']) assert.doesNotMatch(work.workSection(role, channel), /mail_offers|offer_review|offer_open/);
+    assert.match(work.workSection('admin', channel), /commission_forecast[\s\S]*commission_review[\s\S]*commission_save/);
+    for (const role of ['viewer', 'manager']) assert.doesNotMatch(work.workSection(role, channel), /mail_offers|offer_review|offer_open|commission_review|commission_save/);
   }
   assert.match(systemPrompt('גולדה', LOU, null, [], 'whatsapp'), /project_plan/);
   assert.match(systemPrompt('גולדה', LOU, null, [], 'whatsapp'), /call_review/);
   assert.match(systemPrompt('גולדה', LOU, null, [], 'whatsapp'), /mail_offers/);
+  assert.match(systemPrompt('גולדה', LOU, null, [], 'whatsapp'), /commission_forecast/);
 });
 
 test('the packages are live: audio types taken, a recording recognised, nothing due on an empty db', async () => {

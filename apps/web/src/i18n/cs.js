@@ -3,6 +3,11 @@
 // {name} placeholders are filled by t(); numbers stay in Western digits.
 // Stored values (statuses, roles, positions) are translated here for display
 // only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const CS = {
   'Gold A&S': 'Gold A&S',
   'Football Agency': 'Fotbalová agentura',
@@ -2547,6 +2552,20 @@ const CS = {
   'Hide "{title}"? Golda will not add this page to this player again.': 'Skrýt „{title}“? Golda tuto stránku k tomuto hráči už znovu nepřidá.',
   'Hidden. Golda will not show this page again.': 'Skryto. Golda tuto stránku už nezobrazí.',
   'Golda\'s last check: {date}': 'Poslední kontrola Goldy: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'Prognóza provizí',
+  'Prospect ranking': 'Žebříček talentů',
+  'Injured': 'Zranění hráči',
+  'Repeat injury': 'Opakované zranění',
+  'Plan review': 'Revize plánu',
+  'Injuries past the expected return': 'Zranění po očekávaném návratu',
+  'Repeated injuries': 'Opakovaná zranění',
+  'Development plans to review': 'Plány rozvoje k revizi',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.cs,
+  ...W5_INJURIES.cs,
+  ...W5_RANK.cs,
+  ...W5_FORECAST.cs,
 };
 
 export default CS;

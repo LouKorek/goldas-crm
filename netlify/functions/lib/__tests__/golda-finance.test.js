@@ -50,7 +50,7 @@ test('money is for admins only: the tools, the prompt and the deal records', asy
   assert.equal(g.playerName, 'Avi Cohen');
   const l = await tools(db, DANI).run('list', { collection: 'deals', fields: ['*'] });
   assert.ok(l.rows.every((r) => r.payments === undefined));
-  await assert.rejects(tools(db, DANI).run('update', { collection: 'deals', id: 'd2', data: { payments: [P1] } }), /nothing to change/);
+  await assert.rejects(tools(db, DANI).run('update', { collection: 'deals', id: 'd2', data: { payments: [P1] } }), /money on a deal \(payments\) is for admins only/);
   assert.equal(db.read('deals', 'd2').payments, undefined);
   // The admin sees them.
   assert.equal((await tools(db).run('get', { collection: 'deals', id: 'd1' })).payments.length, 2);
@@ -201,4 +201,48 @@ test('the briefing lists late payments for an admin only', () => {
   assert.match(forLou, /_תשלומים באיחור_\n• Avi ↔ Maccabi: €5,000 ממכבי חיפה \(עמלה\) באיחור של 3 ימים/);
   const forDani = buildBriefing({ name: 'דני', alerts: computeAlerts({ deals, money: false }).alerts });
   assert.ok(!/תשלומים/.test(forDani));
+});
+
+test('a deal\'s commission, transfer fee and salary are for admins only: get, list, create, update and undo (wave 5)', async () => {
+  const MONEY = { commission: '10%', commissionTerms: { basis: 'salary', percent: 10 }, transferFee: 300000, salary: 9000 };
+  const db = fakeDb({
+    deals: { d5: { playerId: 'e', playerName: 'Eli Test', clubName: 'Test FC', stage: 'Negotiation', notes: 'a', ...MONEY } },
+    players: { e: { fullName: 'Eli Test', gender: 'Men', salary: 1 } },
+    // an older row of the manager's own, written before money was hidden
+    audit: { a1: { action: 'update', collection: 'deals', docId: 'd5', actor: 'golda', onBehalfOf: DANI.email, via: 'golda',
+      at: '2026-11-01T00:00:00Z', before: { notes: 'old', commission: '10%', transferFee: 300000, salary: 9000 }, after: { notes: 'a' } } },
+  });
+  const moneyKeys = (o) => Object.keys(o).filter((k) => k in MONEY);
+  // get and list: no money for a manager
+  const g = await tools(db, DANI).run('get', { collection: 'deals', id: 'd5' });
+  assert.equal(g.playerName, 'Eli Test');
+  assert.deepEqual(moneyKeys(g), []);
+  const l = await tools(db, DANI).run('list', { collection: 'deals', fields: ['*'] });
+  assert.ok(l.rows.length && l.rows.every((r) => moneyKeys(r).length === 0));
+  // a player's own field named salary is not deal money
+  assert.equal((await tools(db, DANI).run('get', { collection: 'players', id: 'e' })).salary, 1);
+  // undo: the restored values a manager is shown have no money
+  const u = await tools(db, DANI).run('undo_last', {});
+  assert.equal(u.restored.notes, 'old');
+  assert.deepEqual(moneyKeys(u.restored), []);
+  // update: money is not saved, and the reply says so; money only: refused
+  const up = await tools(db, DANI).run('update', { collection: 'deals', id: 'd5', data: { notes: 'b', commission: '12%', transferFee: 5 } });
+  assert.deepEqual(up.notSaved, ['commission', 'transferFee']);
+  assert.match(up.note, /admins only/);
+  assert.equal(db.read('deals', 'd5').notes, 'b');
+  assert.equal(db.read('deals', 'd5').transferFee, 300000);
+  await assert.rejects(tools(db, DANI).run('update', { collection: 'deals', id: 'd5', data: { salary: 1 } }), /money on a deal \(salary\) is for admins only/);
+  // create: the deal is made without its money
+  const c = await tools(db, DANI).run('create', { collection: 'deals', data: { playerId: 'e', playerName: 'Eli Test', clubName: 'Other FC', transferFee: 7, salary: 8, commission: '5%' } });
+  assert.equal(c.created, true);
+  assert.deepEqual(c.notSaved.sort(), ['commission', 'salary', 'transferFee']);
+  assert.deepEqual(moneyKeys(db.read('deals', c.id)), []);
+  // the admin still sees and sets them
+  const ga = await tools(db).run('get', { collection: 'deals', id: 'd5' });
+  assert.equal(ga.transferFee, 300000);
+  assert.equal(ga.commission, '10%');
+  assert.equal(ga.salary, 9000);
+  const ua = await tools(db).run('update', { collection: 'deals', id: 'd5', data: { transferFee: 400000 } });
+  assert.equal(ua.notSaved, undefined);
+  assert.equal(db.read('deals', 'd5').transferFee, 400000);
 });

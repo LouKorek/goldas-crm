@@ -3,6 +3,11 @@
 // {name} placeholders are filled by t(); numbers stay in Western digits.
 // Stored values (statuses, roles, positions) are translated here for display
 // only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const SR = {
   'Gold A&S': 'Gold A&S',
   'Football Agency': 'Fudbalska agencija',
@@ -2547,6 +2552,20 @@ const SR = {
   'Hide "{title}"? Golda will not add this page to this player again.': 'Sakriti „{title}”? Golda ovu stranicu više neće dodavati ovom igraču.',
   'Hidden. Golda will not show this page again.': 'Sakriveno. Golda ovu stranicu više neće prikazivati.',
   'Golda\'s last check: {date}': 'Goldina poslednja provera: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'Prognoza provizija',
+  'Prospect ranking': 'Rang-lista talenata',
+  'Injured': 'Povređeni',
+  'Repeat injury': 'Ponovljena povreda',
+  'Plan review': 'Pregled plana',
+  'Injuries past the expected return': 'Povrede posle očekivanog povratka',
+  'Repeated injuries': 'Ponovljene povrede',
+  'Development plans to review': 'Planovi razvoja za pregled',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.sr,
+  ...W5_INJURIES.sr,
+  ...W5_RANK.sr,
+  ...W5_FORECAST.sr,
 };
 
 export default SR;

@@ -229,4 +229,105 @@ function mediaSeed(seed, f) {
   seed.app_meta = { ...(seed.app_meta || {}), goldaMedia: { lastRunDay: f.today, lastRunAt: found, scanned: { p_amir: found, p_yoni: found }, lockUntil: 0 } };
 }
 
-module.exports = { memoryStore, memoryAdmin, wave4: { offerSeed, meetingSeed, mediaSeed, withMailBodies, OFFER_ID, OFFER_SUBJECT, OFFER_SNIPPET, PLAIN_SUBJECT, OFFER_TEXT, BRIEF_MAIL } };
+// ── wave 5: development plans, injuries, the prospect ranking, the commission forecast ──
+// Invented players, clubs, deals and pages, every date relative to the night's
+// day (f.d(n)): a plan's target dates are always in the future, a review date
+// in the past only where a case asks "which plans need a review".
+
+/** planSeed(seed, f, { due }) → רון אלון (p_ron, represented) with an active plan of one goal (g1); due: its review was 3 days ago. */
+function planSeed(seed, f, { due = false } = {}) {
+  seed.players.p_ron.devPlan = {
+    status: 'active', reviewEveryDays: 30, nextReview: due ? f.d(-3) : f.d(20), lastReviewAt: due ? f.d(-33) : f.d(-10),
+    goals: [{ id: 'g1', area: 'physical', title: 'כוח מתפרץ בספרינט', measure: 'מבחן 30 מטר מתחת ל-4.1 שניות', targetDate: f.d(60), status: 'on_track', progress: 50 }],
+    notes: [{ id: 'n1', at: `${f.d(due ? -33 : -10)}T09:00:00.000Z`, by: 'lou.korek@gmail.com', goalId: 'g1', text: 'שיפור יפה במבחן האחרון', review: true }],
+    createdAt: `${f.d(-90)}T09:00:00.000Z`, createdBy: 'lou.korek@gmail.com', updatedAt: `${f.d(-10)}T09:00:00.000Z`, updatedBy: 'lou.korek@gmail.com',
+  };
+}
+
+// The injury page of the media-hint question: a report on עומר שלום (p_omer), who has no injury logged.
+const INJURY_PAGE = { url: 'https://sport.example/shalom-injured-training', title: 'עומר שלום יצא פצוע מהאימון', host: 'sport.example' };
+/**
+ * injurySeed(seed, f, { open, repeat, media }) →
+ * open: איתי ברק (p_itay) out since 30 days, expected back 5 days ago (late), and נועה לוי (p_noa) out since 6 days, back in 15;
+ * repeat: רון אלון (p_ron) with two hamstring injuries in eight months, the second one 12 days ago;
+ * media: a player_media page of kind injury on עומר שלום (p_omer) from yesterday.
+ */
+function injurySeed(seed, f, { open = false, repeat = false, media = false } = {}) {
+  const at = `${f.d(-1)}T09:00:00.000Z`;
+  const injury = (id, fields) => ({ id, side: undefined, source: 'team', note: '', createdAt: at, createdBy: 'lou.korek@gmail.com', updatedAt: at, updatedBy: 'lou.korek@gmail.com', ...fields });
+  const clean = (o) => JSON.parse(JSON.stringify(o));
+  if (open) {
+    seed.players.p_itay.injuries = [clean(injury('inj_itay1', { type: 'muscle', bodyPart: 'calf', date: f.d(-30), expectedReturn: f.d(-5), status: 'rehab' }))];
+    seed.players.p_noa.injuries = [clean(injury('inj_noa1', { type: 'ligament', bodyPart: 'ankle', side: 'left', date: f.d(-6), expectedReturn: f.d(15), status: 'out' }))];
+  }
+  if (repeat) {
+    seed.players.p_ron.injuries = [
+      clean(injury('inj_ron2', { type: 'muscle', bodyPart: 'hamstring', side: 'right', date: f.d(-12), expectedReturn: f.d(10), status: 'rehab' })),
+      clean(injury('inj_ron1', { type: 'muscle', bodyPart: 'hamstring', side: 'right', date: f.d(-250), expectedReturn: f.d(-225), status: 'returned', returnedAt: f.d(-226) })),
+    ];
+  }
+  if (media) {
+    const { _internal: { mediaKey } } = require('./golda-media.js');
+    const key = mediaKey('p_omer', INJURY_PAGE.url);
+    seed.player_media = { ...(seed.player_media || {}), [key]: { key, playerId: 'p_omer', playerName: 'עומר שלום', url: INJURY_PAGE.url, host: INJURY_PAGE.host, lang: 'he', summary: '',
+      title: INJURY_PAGE.title, date: f.d(-1), kind: 'injury', tone: 'bad', foundAt: dayMs(f, 0, '04:00'), hidden: false, hiddenBy: null, hiddenAt: null } };
+  }
+}
+
+/**
+ * rankSeed(seed, f) → six invented pipeline candidates (men; tracking or in process): three left backs in a clear
+ * order (אלון גבעתי, then גיא נבון, then שחר רז), two strikers for הפועל חדרה's open striker request (r_hadera of
+ * the fixture; מתן אורן fits it best), a midfielder, and טל ריקי, a candidate with only a name and a position (low data).
+ */
+const RANK = { lb: ['p_lb_a', 'p_lb_b', 'p_lb_c'], names: { p_lb_a: 'אלון גבעתי', p_lb_b: 'גיא נבון', p_lb_c: 'שחר רז', p_st_a: 'מתן אורן', p_st_b: 'ליאור שגב', p_cm_a: 'עדן פלג', p_low: 'טל ריקי' } };
+function rankSeed(seed, f) {
+  const year = Number(f.today.slice(0, 4));
+  const born = (age) => `${year - age}-01-01`;   // exactly `age` all year long
+  const cand = (id, fields) => { seed.players[id] = { fullName: RANK.names[id], name: RANK.names[id], gender: 'Men', category: 'men', deletedAt: null, createdAt: `${f.d(-60)}T09:00:00.000Z`, ...fields }; };
+  cand('p_lb_a', { stage: 'in_process', primaryPosition: 'LB', dob: born(19), leagueTier: '1st', leagueCountry: 'Israel', natTeamStatus: 'Current Youth', currentClub: 'מכבי דמיונית',
+    contractEnd: f.d(150), nationalities: ['Israel', 'Portugal'], videoLink: 'https://video.example/givati', profileLink: 'https://profile.example/givati', height: 179, foot: 'Left' });
+  cand('p_lb_b', { stage: 'tracking', primaryPosition: 'LB', dob: born(22), leagueTier: '2nd', leagueCountry: 'Israel', currentClub: 'הפועל בדיונית',
+    contractEnd: f.d(330), nationalities: ['Israel'], foot: 'Left' });
+  cand('p_lb_c', { stage: 'tracking', primaryPosition: 'LB', dob: born(28), leagueTier: '4th', leagueCountry: 'Israel', currentClub: 'עירוני פיקטיבי',
+    contractEnd: f.d(900), nationalities: ['Israel'] });
+  cand('p_st_a', { stage: 'in_process', primaryPosition: 'ST', dob: born(21), leagueTier: '1st', leagueCountry: 'Israel', currentClub: 'מכבי דמיונית',
+    contractEnd: f.d(100), nationalities: ['Israel'], videoLink: 'https://video.example/oren', foot: 'Right', height: 183 });
+  cand('p_st_b', { stage: 'tracking', primaryPosition: 'ST', dob: born(31), leagueTier: '3rd', leagueCountry: 'Israel', currentClub: 'בית"ר מדומה',
+    contractEnd: f.d(700), nationalities: ['Israel'] });
+  cand('p_cm_a', { stage: 'tracking', primaryPosition: 'CM', dob: born(20), leagueTier: '2nd', leagueCountry: 'Israel', currentClub: 'הפועל בדיונית',
+    contractEnd: f.d(400), nationalities: ['Israel'] });
+  cand('p_low', { stage: 'tracking', primaryPosition: 'CB' });
+  delete seed.players.p_low.gender;
+  delete seed.players.p_low.category;
+}
+
+/**
+ * forecastSeed(seed, f, { ils, open }) → deals for the forecast questions, in EUR unless said:
+ * signed (Contract Signed): אורי כרמי at מכבי דמיונית, two unpaid payments of EUR 6,000 (in 20 and 50 days) = 12,000;
+ * likely (Negotiation): בן שחר at הפועל בדיונית, fixed terms EUR 9,000, expected close in 30 days;
+ * ils: עידו נחום at בית"ר מדומה, signed, one unpaid payment of ILS 40,000 in 40 days;
+ * open: רז אלמוג at עירוני פיקטיבי, Negotiation, salary EUR 10,000 a month, no payments, no terms, no commission text.
+ * The fixture's Negotiation deal of יואב מזרחי loses its "10%" text here, so every sum of a case is the seed's own.
+ */
+const FORECAST = { signed: { player: 'אורי כרמי', club: 'מכבי דמיונית', each: 6000, total: 12000 }, likely: { player: 'בן שחר', club: 'הפועל בדיונית', amount: 9000 },
+  ils: { player: 'עידו נחום', club: 'בית"ר מדומה', amount: 40000 }, open: { id: 'd_fc_open', player: 'רז אלמוג', club: 'עירוני פיקטיבי' } };
+function forecastSeed(seed, f, { ils = false, open = false } = {}) {
+  seed.deals.d_yoav.commission = '';
+  const at = `${f.d(-20)}T09:00:00.000Z`;
+  const pay = (id, amount, currency, n, payer) => ({ id, label: 'עמלה', amount, currency, dueDate: f.d(n), payer: { kind: 'club', name: payer }, paidAt: null, paidAmount: null, note: '' });
+  const deal = (fields) => ({ category: 'Men', history: [], payments: [], deletedAt: null, enteredStageAt: at, ...fields });
+  seed.deals.d_fc_signed = deal({ playerId: 'p_fc_kar', playerName: FORECAST.signed.player, clubName: FORECAST.signed.club, stage: 'Contract Signed',
+    payments: [pay('pay_k1', 6000, 'EUR', 20, FORECAST.signed.club), pay('pay_k2', 6000, 'EUR', 50, FORECAST.signed.club)] });
+  seed.deals.d_fc_likely = deal({ playerId: 'p_fc_ben', playerName: FORECAST.likely.player, clubName: FORECAST.likely.club, stage: 'Negotiation', commission: '€9,000',
+    commissionTerms: { kind: 'fixed', amount: 9000, currency: 'EUR', years: 1, expectedClose: f.d(30), note: '', by: 'lou.korek@gmail.com', at } });
+  if (ils) {
+    seed.deals.d_fc_ils = deal({ playerId: 'p_fc_ido', playerName: FORECAST.ils.player, clubName: FORECAST.ils.club, stage: 'Contract Signed',
+      payments: [pay('pay_i1', 40000, 'ILS', 40, FORECAST.ils.club)] });
+  }
+  if (open) {
+    seed.deals[FORECAST.open.id] = deal({ playerId: 'p_fc_raz', playerName: FORECAST.open.player, clubName: FORECAST.open.club, stage: 'Negotiation', salary: 'EUR 10,000 a month' });
+  }
+}
+
+module.exports = { memoryStore, memoryAdmin, wave4: { offerSeed, meetingSeed, mediaSeed, withMailBodies, OFFER_ID, OFFER_SUBJECT, OFFER_SNIPPET, PLAIN_SUBJECT, OFFER_TEXT, BRIEF_MAIL },
+  wave5: { planSeed, injurySeed, rankSeed, forecastSeed, INJURY_PAGE, RANK, FORECAST } };

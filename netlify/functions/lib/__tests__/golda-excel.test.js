@@ -146,6 +146,21 @@ test('money: an admin gets the deal fees as numbers in their currency; a manager
   assert.equal(manager.state.outFiles.length, 1, 'nothing made for a refusal');
 });
 
+test('money (wave 5): a manager can neither show the commission terms nor filter or sort by a money field; an admin can', async () => {
+  const manager = make({ role: 'manager' });
+  await assert.rejects(manager.run({ source: 'deals', columns: [{ key: 'playerName' }, { key: 'commissionTerms', header: 'Terms', type: 'text' }], lang: 'en' }), /money is for admins only; say only Lou can see it \(commissionTerms\)/);
+  await assert.rejects(manager.run({ source: 'deals', columns: [{ key: 'playerName' }], where: [{ field: 'commission', op: 'contains', value: '25' }], lang: 'en' }), /money is for admins only; say only Lou can see it \(commission\)/);
+  await assert.rejects(manager.run({ source: 'deals', columns: [{ key: 'playerName' }], where: [{ field: 'commissionTerms.percent', op: 'gte', value: 10 }], lang: 'en' }), /money is for admins only/);
+  await assert.rejects(manager.run({ source: 'deals', columns: [{ key: 'playerName' }], sort: { field: 'transferFee', desc: true }, lang: 'en' }), /money is for admins only; say only Lou can see it \(transferFee\)/);
+  assert.equal(manager.state.outFiles.length, 0, 'nothing made for a refusal');
+  // a manager's filter on a field that is not money still works
+  await manager.run({ source: 'deals', columns: [{ key: 'playerName' }], where: [{ field: 'stage', op: 'eq', value: 'Negotiation' }], lang: 'en' });
+  assert.equal(manager.state.outFiles.length, 1);
+  const admin = make();
+  await admin.run({ source: 'deals', columns: [{ key: 'playerName' }, { key: 'commission' }], where: [{ field: 'commission', op: 'contains', value: '25' }], sort: { field: 'transferFee' }, lang: 'en' });
+  assert.equal(admin.state.outFiles.length, 1, 'an admin filters and sorts by money');
+});
+
 test('payments (admin): each amount in its own currency, no total across currencies, the status in the file\'s words', async () => {
   const { state, run } = make();
   const res = await run({ source: 'payments', title: 'תשלומים', lang: 'he' });

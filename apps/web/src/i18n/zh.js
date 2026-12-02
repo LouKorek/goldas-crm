@@ -3,6 +3,11 @@
 // (a test keeps them in step). {name} placeholders are filled by t(); numbers
 // stay in Western digits. Stored values (statuses, roles, positions) are
 // translated here for display only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const ZH = {
   "Gold A&S": "Gold A&S",
   "Football Agency": "足球经纪公司",
@@ -2547,6 +2552,20 @@ const ZH = {
   "Hide \"{title}\"? Golda will not add this page to this player again.": "要隐藏“{title}”吗？戈尔达不会再把此页面添加到该球员。",
   "Hidden. Golda will not show this page again.": "已隐藏。戈尔达不会再显示此页面。",
   "Golda's last check: {date}": "戈尔达的最近检查：{date}",
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': '佣金预测',
+  'Prospect ranking': '潜力球员排名',
+  'Injured': '伤员',
+  'Repeat injury': '重复受伤',
+  'Plan review': '计划复查',
+  'Injuries past the expected return': '已过预计复出日期的伤病',
+  'Repeated injuries': '反复伤病',
+  'Development plans to review': '待复查的发展计划',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.zh,
+  ...W5_INJURIES.zh,
+  ...W5_RANK.zh,
+  ...W5_FORECAST.zh,
 };
 
 export default ZH;

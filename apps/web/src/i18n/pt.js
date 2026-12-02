@@ -4,6 +4,11 @@
 // {name} placeholders are filled by t(); numbers stay in Western digits. The
 // user is addressed as "você". Stored values are translated here for display
 // only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const PT = {
   // ── Brand & shell ──────────────────────────────────────────────
   'Gold A&S': 'Gold A&S',
@@ -2618,6 +2623,20 @@ const PT = {
   'Hide "{title}"? Golda will not add this page to this player again.': 'Ocultar "{title}"? A Golda não vai voltar a adicionar esta página a este jogador.',
   'Hidden. Golda will not show this page again.': 'Oculto. A Golda não vai mostrar esta página de novo.',
   'Golda\'s last check: {date}': 'Última verificação da Golda: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'Previsão de comissões',
+  'Prospect ranking': 'Ranking de promessas',
+  'Injured': 'Lesionados',
+  'Repeat injury': 'Lesão recorrente',
+  'Plan review': 'Revisão do plano',
+  'Injuries past the expected return': 'Lesões com o regresso previsto ultrapassado',
+  'Repeated injuries': 'Lesões recorrentes',
+  'Development plans to review': 'Planos de desenvolvimento a rever',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.pt,
+  ...W5_INJURIES.pt,
+  ...W5_RANK.pt,
+  ...W5_FORECAST.pt,
 };
 
 export default PT;

@@ -38,6 +38,9 @@ const KEEP_DAYS = 400;
 const MAX_SINGLE = 3;
 const TTL_SECONDS = 12 * 3600;
 
+// Wave 5's injury_return, injury_repeat and plan_review are not pushed: a lock screen is
+// public and injuries are health data; they reach Home, Notifications, the daily email
+// and the morning briefing (plan D4, D5, D7).
 const PUSH_TYPES = new Set(['contract', 'repr', 'deal_stale', 'task_overdue', 'payment_late']);
 const isUrgent = (a) => a.severity === 'critical' && PUSH_TYPES.has(a.type);
 

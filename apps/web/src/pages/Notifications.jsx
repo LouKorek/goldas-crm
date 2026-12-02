@@ -13,7 +13,9 @@ import PushSettings from 'components/push/PushSettings';
 // (packages/domain/src/engines/alerts.ts): contracts, representation,
 // passports, birthdays, deals waiting too long, expired requirements,
 // overdue tasks, failed night jobs, FIFA updates (windows, FIFA's library, a
-// transfer checklist before its window closes) and the matches of the coming week.
+// transfer checklist before its window closes), injuries past their expected
+// return or repeating and development plans to review (wave 5), and the
+// matches of the coming week.
 // At the top, the phone notifications of this user (components/push).
 const ALL_OPTIONS = [0, 3, 7, 14, 30, 60, 90, 180];
 
@@ -30,6 +32,9 @@ const TYPE = {
   fifa_update:         { tag: 'FIFA', title: 'FIFA updates' },
   payment_late:        { tag: 'PAY', title: 'Late payments' },
   payment_due:         { tag: 'PAY', title: 'Payments due this week' },
+  injury_return:       { tag: 'INJ', title: 'Injuries past the expected return' },
+  injury_repeat:       { tag: 'INJ', title: 'Repeated injuries' },
+  plan_review:         { tag: 'PLAN', title: 'Development plans to review' },
   match:               { tag: 'FIX', title: 'Upcoming Matches' },
 };
 const COLORS = { critical: 'var(--red)', warning: 'var(--amber)', info: 'var(--blue)', gold: 'var(--gold)' };
@@ -97,7 +102,7 @@ export default function Notifications() {
     catch (e) { toast.error(e.message || t('Could not save settings.')); }
   };
 
-  const order = ['job_failed', 'payment_late', 'sync_mismatch', 'fifa_update', 'deal_stale', 'contract', 'repr', 'passport', 'requirement_expired', 'task_overdue', 'payment_due', 'birthday', 'match'];
+  const order = ['job_failed', 'payment_late', 'sync_mismatch', 'fifa_update', 'deal_stale', 'contract', 'repr', 'passport', 'injury_return', 'injury_repeat', 'requirement_expired', 'task_overdue', 'plan_review', 'payment_due', 'birthday', 'match'];
 
   return (
     <div>

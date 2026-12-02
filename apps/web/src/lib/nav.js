@@ -25,6 +25,7 @@ export const AREAS = [
       { label: t('Club Requirements'), path: '/market/requirements', icon: 'clipboard' },
       { label: t('Deals'), path: '/market/deals', icon: 'doc' },
       { label: t('Finance'), path: '/finance', icon: 'dashboard', adminOnly: true },
+      { label: t('Commission forecast'), path: '/finance/forecast', icon: 'dashboard', adminOnly: true },
       // The four markets are scopes of the Candidates screen, not screens
       // of their own: one screen, with All/Men/Women/Youth/Jewish chips.
       // The computer's sub-menu leaves them to those chips; the phone's
@@ -52,6 +53,7 @@ export const AREAS = [
     key: 'scouting', label: t('Scouting'), icon: 'star', path: '/scouting/tm-watch',
     items: [
       { label: t('TM Watch'), path: '/scouting/tm-watch', icon: 'star' },
+      { label: t('Prospect ranking'), path: '/scouting/ranking', icon: 'players' },
     ],
   },
   {

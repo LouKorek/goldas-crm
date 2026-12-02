@@ -39,6 +39,9 @@ const TransferWindows = lazy(() => import('pages/TransferWindows'));
 const FifaLibrary = lazy(() => import('pages/FifaLibrary'));
 const Eligibility = lazy(() => import('pages/Eligibility'));
 const DealSimulator = lazy(() => import('pages/DealSimulator'));
+// Wave 5: the prospect ranking (package C) and the commission forecast (package D, admin only).
+const ProspectRanking = lazy(() => import('pages/ProspectRanking'));
+const CommissionForecast = lazy(() => import('components/finance/CommissionForecast'));
 import ErrorBoundary, { install as installErrorReporting } from 'components/ErrorBoundary';
 
 installErrorReporting();
@@ -171,6 +174,7 @@ function Crm() {
                 <Route path="clubs/:id"      element={<Clubs />} />
                 <Route path="recycle"        element={<RecycleBin />} />
                 <Route path="finance" element={access.role === 'admin' ? <Finance /> : <Navigate to="/home" replace />} />
+                <Route path="finance/forecast" element={access.role === 'admin' ? <CommissionForecast /> : <Navigate to="/home" replace />} />
                 <Route path="admin" element={access.role === 'admin' ? <Admin /> : <Navigate to="/home" replace />} />
                 <Route path="admin/design" element={access.role === 'admin' ? <DesignSystem /> : <Navigate to="/home" replace />} />
                 <Route path="admin/:tab" element={access.role === 'admin' ? <Admin /> : <Navigate to="/home" replace />} />
@@ -185,6 +189,7 @@ function Crm() {
                 <Route path="pipeline/jewish/tm-watch" element={<Navigate to="/scouting/tm-watch" replace />} />
                 <Route path="scouting" element={<Navigate to="/scouting/tm-watch" replace />} />
                 <Route path="scouting/tm-watch" element={<TmWatch />} />
+                <Route path="scouting/ranking" element={<ProspectRanking />} />
                 {/* Regulations: open to every role; what each may change is decided inside the screens and on the server. */}
                 <Route path="fifa" element={<Navigate to="/fifa/windows" replace />} />
                 <Route path="fifa/calculator" element={<FifaCalculator />} />

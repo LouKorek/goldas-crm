@@ -3,6 +3,11 @@
 // {name} placeholders are filled by t(); numbers stay in Western digits.
 // Stored values (statuses, roles, positions) are translated here for display
 // only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const HU = {
   'Gold A&S': 'Gold A&S',
   'Football Agency': 'Labdarúgó-ügynökség',
@@ -2547,6 +2552,20 @@ const HU = {
   'Hide "{title}"? Golda will not add this page to this player again.': 'Elrejti a(z) „{title}” oldalt? Golda nem adja hozzá újra ezt az oldalt ehhez a játékoshoz.',
   'Hidden. Golda will not show this page again.': 'Elrejtve. Golda nem mutatja többé ezt az oldalt.',
   'Golda\'s last check: {date}': 'Golda utolsó ellenőrzése: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'Jutalékelőrejelzés',
+  'Prospect ranking': 'Tehetségrangsor',
+  'Injured': 'Sérültek',
+  'Repeat injury': 'Visszatérő sérülés',
+  'Plan review': 'Terv áttekintése',
+  'Injuries past the expected return': 'Várt visszatérésen túli sérülések',
+  'Repeated injuries': 'Visszatérő sérülések',
+  'Development plans to review': 'Áttekintendő fejlődési tervek',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.hu,
+  ...W5_INJURIES.hu,
+  ...W5_RANK.hu,
+  ...W5_FORECAST.hu,
 };
 
 export default HU;

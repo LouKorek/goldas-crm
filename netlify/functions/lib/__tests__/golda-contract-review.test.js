@@ -280,6 +280,28 @@ test('a viewer may review a contract she sends: salary is the document\'s conten
   assert.ok(!JSON.stringify(r).includes('99999'));
 });
 
+test('the deal is read for its league only: no payments ever, and its commission terms (wave 5) only for a role with money', async () => {
+  const TERMS = { kind: 'percent', percent: 10, base: 'salary', currency: 'EUR', years: 1, note: '', by: 'lou@x.com', at: '2026-11-20' };
+  const deal = { id: 'd1', leagueCountry: 'Israel', commission: '10% of salary', commissionTerms: TERMS, transferFee: 250000, salary: 8000, payments: [{ amount: 77777, status: 'due' }] };
+  for (const role of ['manager', 'viewer']) {
+    const d = cr.reviewDeal(deal, role);
+    assert.equal(d.commissionTerms, undefined, role);
+    assert.deepEqual([d.commission, d.transferFee, d.salary], [undefined, undefined, undefined], `${role}: no commission text, fee or salary`);
+    assert.equal(d.payments, undefined, role);
+    assert.equal(d.leagueCountry, 'Israel', role);
+  }
+  const mine = cr.reviewDeal(deal, 'admin');
+  assert.deepEqual(mine.commissionTerms, TERMS, 'an admin keeps them');
+  assert.equal(mine.payments, undefined, 'payments never, whoever asks');
+  assert.ok(deal.payments && deal.commissionTerms, 'the stored deal is not changed');
+  assert.equal(cr.reviewDeal(null, 'admin'), null);
+  // End to end, as a manager: the review runs on the deal and nothing of its terms comes back.
+  const seed = { deals: { d1: { leagueCountry: 'Israel', commissionTerms: { ...TERMS, percent: 13.5 }, payments: [{ amount: 77777, status: 'due' }] } } };
+  const r = await run(ctxOf({ seed, role: 'manager', email: 'm@x.com', file: media(EN_PDF) }), { ...EN, dealId: 'd1' });
+  assert.deepEqual(r.deal, { id: 'd1' });
+  assert.ok(!/13\.5|77777|commissionTerms/.test(JSON.stringify(r)));
+});
+
 // ── the PDF ──
 
 test('asPdf: a designed PDF goes into the answer\'s files, with the page number and date in the footer', async () => {

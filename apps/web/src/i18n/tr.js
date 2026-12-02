@@ -3,6 +3,11 @@
 // step). {name} placeholders are filled by t(); numbers stay in Western digits.
 // Stored values (statuses, roles, positions) are translated here for display
 // only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const TR = {
   // ── Brand & shell ──────────────────────────────────────────────
   'Gold A&S': 'Gold A&S',
@@ -2617,6 +2622,20 @@ const TR = {
   'Hide "{title}"? Golda will not add this page to this player again.': '"{title}" gizlensin mi? Golda bu sayfayı bu oyuncuya bir daha eklemez.',
   'Hidden. Golda will not show this page again.': 'Gizlendi. Golda bu sayfayı bir daha göstermez.',
   'Golda\'s last check: {date}': 'Golda\'nın son kontrolü: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'Komisyon tahmini',
+  'Prospect ranking': 'Yetenek sıralaması',
+  'Injured': 'Sakat',
+  'Repeat injury': 'Tekrarlayan sakatlık',
+  'Plan review': 'Plan gözden geçirme',
+  'Injuries past the expected return': 'Beklenen dönüş tarihi geçen sakatlıklar',
+  'Repeated injuries': 'Tekrarlayan sakatlıklar',
+  'Development plans to review': 'Gözden geçirilecek gelişim planları',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.tr,
+  ...W5_INJURIES.tr,
+  ...W5_RANK.tr,
+  ...W5_FORECAST.tr,
 };
 
 export default TR;
