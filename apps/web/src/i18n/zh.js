@@ -697,6 +697,7 @@ const ZH = {
   "Cancel training": "取消训练",
   "Change": "更改",
   "Closed": "已关闭",
+  "Closed on {date}": "{date} 已关闭",
   "Closes the deal and frees the club requirement.": "关闭交易并释放俱乐部需求。",
   "Club requirement": "俱乐部需求",
   "Confirm mandate": "确认委托",
@@ -2488,7 +2489,6 @@ const ZH = {
   // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
   "Paused": "已暂停",
   "Completed": "已完成",
-  "Cancelled": "已取消",
   "Pause": "暂停",
   "Continue": "继续",
   "Close project": "关闭项目",
@@ -2512,6 +2512,11 @@ const ZH = {
   "Project closed.": "项目已关闭。",
   "Could not load the projects.": "无法加载项目。",
   "No projects yet. Ask Golda in the chat, for example: \"Find Yossi a club in Cyprus\".": "还没有项目。在聊天中请戈尔达帮忙，例如：\"帮约西在塞浦路斯找一家俱乐部\"。",
+  "Too many active projects for you; pause or close one first.": "你的进行中项目太多了；请先暂停或关闭一个。",
+  "The agency already has the most active projects allowed; pause or close one first.": "经纪公司的进行中项目已达到允许的上限；请先暂停或关闭一个。",
+  "A search for this player in this country is already open.": "该球员在这个国家的搜索已经开启。",
+  "This project is closed.": "这个项目已关闭。",
+  "This project no longer exists.": "这个项目已不存在。",
   // wave3:calls: the call recording keys (package D) go below this line.
   "Call recording, not kept": "通话录音，未保留",
   "Golda reads PDF, Word, photo and call recording files.": "戈尔达可读取 PDF、Word、照片和通话录音文件。",

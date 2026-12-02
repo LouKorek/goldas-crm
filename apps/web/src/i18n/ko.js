@@ -697,6 +697,7 @@ const KO = {
   "Cancel training": "훈련 취소",
   "Change": "변경",
   "Closed": "종료됨",
+  "Closed on {date}": "{date} 종료",
   "Closes the deal and frees the club requirement.": "거래를 종료하고 구단 요청을 해제합니다.",
   "Club requirement": "구단 요청",
   "Confirm mandate": "위임 계약 확인",
@@ -2488,7 +2489,6 @@ const KO = {
   // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
   "Paused": "일시 중지됨",
   "Completed": "완료됨",
-  "Cancelled": "취소됨",
   "Pause": "일시 중지",
   "Continue": "계속",
   "Close project": "프로젝트 종료",
@@ -2512,6 +2512,11 @@ const KO = {
   "Project closed.": "프로젝트가 종료되었습니다.",
   "Could not load the projects.": "프로젝트를 불러올 수 없습니다.",
   "No projects yet. Ask Golda in the chat, for example: \"Find Yossi a club in Cyprus\".": "아직 프로젝트가 없습니다. 채팅에서 골다에게 요청하세요. 예: \"요시에게 키프로스 클럽을 찾아줘\".",
+  "Too many active projects for you; pause or close one first.": "진행 중인 프로젝트가 너무 많습니다. 먼저 하나를 일시 중지하거나 종료하세요.",
+  "The agency already has the most active projects allowed; pause or close one first.": "에이전시의 진행 중인 프로젝트가 이미 허용된 최대치입니다. 먼저 하나를 일시 중지하거나 종료하세요.",
+  "A search for this player in this country is already open.": "이 선수에 대한 이 국가의 검색이 이미 열려 있습니다.",
+  "This project is closed.": "이 프로젝트는 종료되었습니다.",
+  "This project no longer exists.": "이 프로젝트는 더 이상 존재하지 않습니다.",
   // wave3:calls: the call recording keys (package D) go below this line.
   "Call recording, not kept": "통화 녹음, 보관되지 않음",
   "Golda reads PDF, Word, photo and call recording files.": "골다는 PDF, Word, 사진, 통화 녹음 파일을 읽습니다.",

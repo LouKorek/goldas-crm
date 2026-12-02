@@ -697,6 +697,7 @@ const JA = {
   "Cancel training": "練習を中止",
   "Change": "変更",
   "Closed": "終了",
+  "Closed on {date}": "{date} 終了",
   "Closes the deal and frees the club requirement.": "案件を終了し、クラブの要望を解放します。",
   "Club requirement": "クラブの要望",
   "Confirm mandate": "代理委任を確認",
@@ -2488,7 +2489,6 @@ const JA = {
   // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
   "Paused": "一時停止中",
   "Completed": "完了",
-  "Cancelled": "中止",
   "Pause": "一時停止",
   "Continue": "再開",
   "Close project": "プロジェクトを終了",
@@ -2512,6 +2512,11 @@ const JA = {
   "Project closed.": "プロジェクトを終了しました。",
   "Could not load the projects.": "プロジェクトを読み込めませんでした。",
   "No projects yet. Ask Golda in the chat, for example: \"Find Yossi a club in Cyprus\".": "まだプロジェクトはありません。チャットでゴルダに頼んでください。例: \"ヨシにキプロスのクラブを探して\"。",
+  "Too many active projects for you; pause or close one first.": "進行中のプロジェクトが多すぎます。先にどれかを一時停止するか終了してください。",
+  "The agency already has the most active projects allowed; pause or close one first.": "エージェンシーの進行中プロジェクトはすでに上限に達しています。先にどれかを一時停止するか終了してください。",
+  "A search for this player in this country is already open.": "この選手のこの国での探索はすでに進行中です。",
+  "This project is closed.": "このプロジェクトは終了しています。",
+  "This project no longer exists.": "このプロジェクトはもう存在しません。",
   // wave3:calls: the call recording keys (package D) go below this line.
   "Call recording, not kept": "通話録音（保存されません）",
   "Golda reads PDF, Word, photo and call recording files.": "ゴルダはPDF、Word、写真、通話録音のファイルを読み取ります。",

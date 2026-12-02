@@ -100,7 +100,7 @@ function DealDrawer({ deal, players, clubs = [], deals = [], onClose }) {
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
         <span className="badge" style={{ background: 'var(--gold-dim)', color: 'var(--gold)', fontSize: 12 }}>{stageLabel(deal.stage)}</span>
         <Days deal={deal} />
-        {deal.closedAt && <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{t('Closed')} · {fmtDate(deal.closedAt.slice(0, 10))}</span>}
+        {deal.closedAt && <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{t('Closed on {date}', { date: fmtDate(deal.closedAt.slice(0, 10)) })}</span>}
         <span style={{ flex: 1 }} />
         {deal.playerId && <Link to={`/players/${deal.playerId}`} style={{ fontSize: 11, color: 'var(--gold)', textDecoration: 'none' }}>{t('Player 360')} ↗</Link>}
       </div>

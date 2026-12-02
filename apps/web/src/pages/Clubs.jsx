@@ -249,7 +249,7 @@ function ClubDetail({ club, world, canEdit, onEdit, modal, setModal, form, setFo
           <div key={x.id} style={{ display: 'flex', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--rule)', fontSize: 13 }}>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)', minWidth: 92, paddingTop: 2 }}>{fmtDateTime(x.at)}</span>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--gold)', minWidth: 56, paddingTop: 3 }}>{kindLabel(x.kind)}</span>
-            <span dir="auto" style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{x.text}{x.by ? <span style={{ color: 'var(--text-3)', fontSize: 11 }}> · {x.by.split('@')[0]}</span> : null}</span>
+            <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{x.text}{x.by ? <span style={{ color: 'var(--text-3)', fontSize: 11 }}> · {x.by.split('@')[0]}</span> : null}</span>
           </div>
         ))}
       </Section>

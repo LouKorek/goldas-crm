@@ -106,11 +106,11 @@ const Clip = () => (
 // One file chip: its kind's icon and its name (a spreadsheet Golda made shows a grid).
 // A call recording's audio is deleted once transcribed, so its chip says so and opens nothing.
 function FileChip({ f, onClick }) {
-  if (isGoldaAudio(f) || f.kept === false) {
+  if (isGoldaAudio(f)) {
     return (
       <span className="chip" title={f.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%', minWidth: 0, cursor: 'default', borderStyle: 'dashed', color: 'var(--text-3)' }}>
         <Icon name="phone" size={13} />
-        <span dir="auto" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{t('Call recording, not kept')}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{t('Call recording, not kept')}</span>
       </span>
     );
   }
@@ -219,7 +219,7 @@ function Chat({ me, email, name, canAttach = false, prefill, onPrefilled }) {
             {t('Ask me about players, clubs and deals, or ask me to update something.')}
           </div>
         )}
-        {items.map((m) => <Bubble key={m.id} m={m} rating={m.answerId ? rated[m.answerId] || 0 : 0} onRate={m.answerId ? (v) => rate(m.answerId, v) : null} onOpenFile={(f) => { const files = m.files.filter((x) => !isGoldaAudio(x) && x.kept !== false); setDocs({ files, idx: Math.max(0, files.indexOf(f)) }); }} />)}
+        {items.map((m) => <Bubble key={m.id} m={m} rating={m.answerId ? rated[m.answerId] || 0 : 0} onRate={m.answerId ? (v) => rate(m.answerId, v) : null} onOpenFile={(f) => { const files = m.files.filter((x) => !isGoldaAudio(x)); setDocs({ files, idx: Math.max(0, files.indexOf(f)) }); }} />)}
         {(() => {
           // Golda's last answer may offer taps (the same buttons WhatsApp shows).
           const last = items[items.length - 1];

@@ -70,8 +70,12 @@ const typeOf = (file) => {
   // A browser may call an .m4a "audio/m4a" or a voice file "video/mp4"/"video/3gpp": the ending decides.
   return BY_EXT[ext] && (!type || /^(audio|video)\//.test(type) || type === 'application/octet-stream') ? BY_EXT[ext] : type;
 };
-/** Is this file (or chip) a call recording? Its audio is never kept, so it never opens. */
-export const isGoldaAudio = (file) => String(file?.type || '').toLowerCase().startsWith('audio/');
+/**
+ * Is this file (or chip) a call recording? Its audio is never kept, so it never opens.
+ * By the type goldaFileProblem takes: an .m4a the browser calls "video/mp4", or gives
+ * no type at all, is a recording by its ending (GOLDA_AUDIO_EXT).
+ */
+export const isGoldaAudio = (file) => typeOf(file).startsWith('audio/');
 /** null when the file can go to Golda, else 'type', 'size' or 'audio_size'. */
 export const goldaFileProblem = (file) => {
   const type = typeOf(file);

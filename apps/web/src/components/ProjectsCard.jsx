@@ -14,20 +14,23 @@ import { fetchProjects, setProjectStatus, projectTime } from 'data/projects';
 // close are for whoever may edit (admin and manager); a viewer only reads.
 
 // The project's state and each club's, as a badge in the app's token pairs.
+// Green is only "going well" (an active project, an interested club); a
+// finished project is brass, and a club that was written to or answered is
+// plain until it says yes or no.
 const TONE = {
   green: { bg: 'var(--green-bg)', fg: 'var(--green-ok)' },
   amber: { bg: 'var(--amber-bg)', fg: 'var(--amber)' },
-  gold: { bg: 'var(--gold-dim)', fg: 'var(--gold)' },
+  brass: { bg: 'var(--brass-bg)', fg: 'var(--brass)' },
   red: { bg: 'var(--red-bg)', fg: 'var(--red)' },
   muted: { bg: 'var(--surface-3)', fg: 'var(--text-3)' },
   plain: { bg: 'var(--surface-3)', fg: 'var(--text-2)' },
 };
 const STATUS = {
-  active: ['Active', 'green'], paused: ['Paused', 'amber'], done: ['Completed', 'gold'], cancelled: ['Cancelled', 'muted'],
+  active: ['Active', 'green'], paused: ['Paused', 'amber'], done: ['Completed', 'brass'], cancelled: ['Closed', 'muted'],
 };
 const CLUB_STATUS = {
   candidate: ['Candidate', 'muted'], contact_found: ['Contact found', 'plain'], drafted: ['Draft ready', 'plain'],
-  contacted: ['Contacted', 'gold'], replied: ['Replied', 'gold'], interested: ['Interested', 'green'],
+  contacted: ['Contacted', 'plain'], replied: ['Replied', 'plain'], interested: ['Interested', 'green'],
   declined: ['Declined', 'red'], dropped: ['Dropped', 'muted'],
 };
 // The four stages of a club search; a custom project's stages carry the writer's own titles.
@@ -38,7 +41,19 @@ const Badge = ({ label, tone }) => {
   const c = TONE[tone] || TONE.plain;
   return <span className="badge" style={{ background: c.bg, color: c.fg, whiteSpace: 'nowrap' }}>{label}</span>;
 };
-const day = (v) => { const ms = projectTime(v); return ms ? fmtDate(new Date(ms).toISOString().slice(0, 10)) : ''; };
+// The day in the viewer's own time zone (fmtDate of a Date reads its local day).
+const day = (v) => { const ms = projectTime(v); return ms ? fmtDate(new Date(ms)) : ''; };
+
+// Why the server refused a change (golda-projects.js), as a sentence; anything else is a failed save.
+const REFUSAL = {
+  limit_writer: 'Too many active projects for you; pause or close one first.',
+  limit_agency: 'The agency already has the most active projects allowed; pause or close one first.',
+  duplicate: 'A search for this player in this country is already open.',
+  closed: 'This project is closed.',
+  'not found': 'This project no longer exists.',
+  not_found: 'This project no longer exists.',
+};
+const refusal = (e) => t(REFUSAL[e?.message] || 'Save failed.');
 
 /** Four dots for the plan (done, in progress, still to do) and the stage it is at. */
 function Stages({ stages }) {
@@ -57,7 +72,7 @@ function Stages({ stages }) {
           }} />
         ))}
       </span>
-      <span dir="auto" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{where}</span>
+      <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{where}</span>
     </div>
   );
 }
@@ -72,7 +87,7 @@ function Project({ p, compact, canEdit, busy, onStatus, first }) {
     <div style={{ padding: first ? '0 0 12px' : '12px 0', borderTop: first ? 'none' : '1px solid var(--rule)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
         <span style={{ flex: '1 1 160px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span dir="auto" style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-1)', minWidth: 0, overflowWrap: 'anywhere' }}>{p.title}</span>
+          <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-1)', minWidth: 0, overflowWrap: 'anywhere' }}>{p.title}</span>
           <Badge label={t(st[0])} tone={st[1]} />
           {compact && p.playerId && p.playerName && (
             <Link to={`/players/${p.playerId}`} dir="auto" style={{ fontSize: 12, color: 'var(--gold)', textDecoration: 'none' }}>{p.playerName}</Link>
@@ -94,10 +109,10 @@ function Project({ p, compact, canEdit, busy, onStatus, first }) {
         <div style={{ marginTop: 8 }}>
           {clubs.map((c, i) => {
             const cs = CLUB_STATUS[c.status] || [c.status || '', 'plain'];
-            const name = c.clubId ? <Link to={`/clubs/${c.clubId}`} style={{ color: 'inherit', textDecoration: 'none' }}>{c.name}</Link> : c.name;
+            const name = c.clubId ? <Link to={`/clubs/${c.clubId}`} dir="auto" style={{ color: 'inherit', textDecoration: 'none' }}>{c.name}</Link> : <bdi>{c.name}</bdi>;
             return (
               <div key={c.clubId || `${c.name}${i}`} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '6px 0', borderBottom: '1px solid var(--rule)' }}>
-                <span dir="auto" style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                   {name}{c.country ? <span style={{ color: 'var(--text-3)', fontSize: 11.5 }}> · {c.country}</span> : null}
                 </span>
                 {c.lastTouchAt ? <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{day(c.lastTouchAt)}</span> : null}
@@ -112,7 +127,7 @@ function Project({ p, compact, canEdit, busy, onStatus, first }) {
           {log.map((l, i) => (
             <div key={i} style={{ display: 'flex', gap: 10, fontSize: 12.5, padding: '3px 0', color: 'var(--text-2)' }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)', minWidth: 56, paddingTop: 2 }}>{day(l.at)}</span>
-              <span dir="auto" style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{l.text}</span>
+              <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{l.text}</span>
             </div>
           ))}
         </div>
@@ -151,22 +166,33 @@ export default function ProjectsCard({ playerId = null, compact = false }) {
     }
     setBusy(p.id);
     try {
-      await setProjectStatus(p.id, status);
-      setProjects((list) => (list || []).map((x) => (x.id === p.id ? { ...x, status } : x)));
+      const res = await setProjectStatus(p.id, status);
+      // The server's own view of the project after the change (its log line, a new end date
+      // after "continue"), the same shape the list came in; the status alone when it sent none.
+      setProjects((list) => (list || []).map((x) => (x.id === p.id ? { ...x, status, ...(res?.project || {}) } : x)));
       toast.success(status === 'paused' ? t('Project paused.') : status === 'active' ? t('Project continues.') : t('Project closed.'));
-    } catch (e) { toast.error(e.message || t('Save failed.')); }
+    } catch (e) { toast.error(refusal(e)); }
     setBusy('');
   };
 
   if (playerId && (!projects || error || !projects.length)) return null;
-  let body;
-  if (!projects) body = <Skeleton rows={3} />;
-  else if (error) body = <ErrorState error={t('Could not load the projects.')} onRetry={load} />;
-  else if (!projects.length) body = <Empty message={t('No projects yet. Ask Golda in the chat, for example: "Find Yossi a club in Cyprus".')} />;
-  else body = projects.map((p, i) => <Project key={p.id} p={p} compact={compact} canEdit={canEdit} busy={busy === p.id} onStatus={onStatus} first={i === 0} />);
+  // The loading, error and empty states stand on the page, as on Golda's Actions tab.
+  if (!projects) return <Skeleton rows={3} />;
+  if (error) return <ErrorState error={t('Could not load the projects.')} onRetry={load} />;
+  if (!projects.length) return <Empty message={t('No projects yet. Ask Golda in the chat, for example: "Find Yossi a club in Cyprus".')} />;
+  const list = projects.map((p, i) => <Project key={p.id} p={p} compact={compact} canEdit={canEdit} busy={busy === p.id} onStatus={onStatus} first={i === 0} />);
+  // On Golda's Projects tab the tab already names it: a plain card, no title.
+  if (compact) {
+    return (
+      <section className="card card-body" style={{ padding: '14px 16px' }}>
+        {list}
+        {dialog}
+      </section>
+    );
+  }
   return (
     <PlayerCard title={t('Projects')}>
-      {body}
+      {list}
       {dialog}
     </PlayerCard>
   );
