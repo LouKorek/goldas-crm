@@ -22,6 +22,7 @@ const playerSends = require('./golda-player-sends.js');
 const speech = require('./golda-speech.js');
 const { VOICE_UNAVAILABLE } = require('./golda-voice.js');
 const taps = require('./golda-taps.js');
+require('./golda-cleanup.js');   // registers the weekly cleanup card's taps (lib/golda-taps.js)
 
 const ASSISTANT_NAME = process.env.WA_ASSISTANT_NAME || 'גולדה';
 const LOCK_MS = 15 * 60 * 1000;               // a background function's whole budget

@@ -217,6 +217,8 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
   await checkSiteCards(db, data.players, now, { hour, today, site: siteClient, job }).catch((e) => job.note(`site cards failed: ${e.message}`));
   // Once a night: she reads back the answers marked 👎 and proposes a rule for each (lib/golda-review.js). Nothing is sent.
   await reviewNightly(db, now, { hour, today, job }).catch(() => job.note('self-review failed'));
+  // Once a week, at night: what in the CRM disagrees with itself (lib/golda-cleanup.js). Nothing is sent or changed.
+  await require('./lib/golda-cleanup.js').runCleanupScan(db, now, { hour, today, job }).catch((e) => job.note(`cleanup scan failed (${(e && (e.code || e.name)) || 'error'})`));
   const recipients = whatsappRecipients(data.users);
   if (!recipients.length) return { sent: 0, note: 'no WhatsApp recipients' };
 
@@ -249,7 +251,9 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
   // The backups' own state (lib/backup.js): the admins hear, in the day, when the last good one is too old.
   const backups = quiet ? null : await db.collection('backups').orderBy('startedAt', 'desc').limit(12).get()
     .then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => null);
-  const ops = opsAlerts({ jobs: data.jobs, ifaSync: data.ifaSync, scraper: data.scraper, backups, now });
+  // Last night's quality test (lib/golda-eval.js): a sharp fall is one alert to the owner, in the day.
+  const qualityTest = quiet ? null : await db.collection('app_meta').doc('goldaEval').get().then((s) => (s.exists ? s.data() : null)).catch(() => null);
+  const ops = opsAlerts({ jobs: data.jobs, ifaSync: data.ifaSync, scraper: data.scraper, backups, qualityTest, now });
   const dayMs = 86400000;
   const goldaActions = data.audit.filter((a) => (a.at?.toMillis?.() || 0) > now.getTime() - dayMs).length;
   let count = 0;
@@ -317,7 +321,7 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
         sent.recaps[u.email] = today; count++;
         job.note(`recap → ${u.email}`);
       }
-      const mineOps = u.role === 'admin' ? ops.filter((o) => !sent.ops[`${u.email}|${o.key}`]) : [];
+      const mineOps = u.role === 'admin' ? ops.filter((o) => !sent.ops[`${u.email}|${o.key}`] && (!o.ownerOnly || u.email === OWNER_EMAIL)) : [];
       if (mineOps.length) {
         await say(u, buildOps(first, mineOps), 'ops');
         mineOps.forEach((o) => { sent.ops[`${u.email}|${o.key}`] = today; });
@@ -355,6 +359,9 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
     // A rule she proposed for herself after a 👎: at most one a day, only in an hour when nothing else of hers went out.
     const proposal = spoke || cardSpoke || cold.sent || cold.failed ? {} : await offerProposal(db, owner, now, { hour, send, job }).catch(() => { job.note('rule proposal failed'); return {}; });
     count += proposal.sent || 0;
+    // The weekly cleanup: one finding as a card, only in an hour when nothing else of hers went out.
+    const tidy = spoke || cardSpoke || cold.sent || cold.failed || proposal.sent ? {} : await require('./lib/golda-cleanup.js').offerCleanup(db, owner, now, { hour, send, job }).catch(failed('cleanup card'));
+    count += tidy.sent || 0;
   }
   if (notesHeard) await Promise.all(playerNotes.map((n) => db.collection('golda_player_notes').doc(n.id).update({ delivered: true, deliveredAt: now.toISOString() }).catch(() => {})));
   if (!quiet) sent.eventsAt = now.getTime();   // at night the events wait for the morning

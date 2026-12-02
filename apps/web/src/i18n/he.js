@@ -1493,6 +1493,27 @@ const HE = {
   'The ceiling is saved.': 'התקרה נשמרה.',
   '{n} calls ran on a model with no price in the table and count as 0.': '{n} קריאות רצו על מודל שאין לו מחיר בטבלה, ונספרו כ-0.',
   'An estimate from the list prices of {date}, not an invoice.': 'הערכה לפי המחירון של {date}, לא חשבונית.',
+  'Fact checks': 'בדיקות עובדות',
+  'Nightly quality test': 'הבדיקה הלילית',
+
+  // Golda's quality (System, Quotas): the nightly test on a made-up agency and the fact check before an answer goes out
+  'No run yet. The test runs every night between 22:00 and midnight, on a made-up agency, never on the CRM.': 'עוד לא הייתה ריצה. הבדיקה רצה כל לילה בין 22:00 לחצות, על סוכנות מומצאת ולא על המערכת.',
+  '{passed} of {run} questions, {date}': '{passed} מתוך {run} שאלות, {date}',
+  'Skipped.': 'דולגה.',
+  'Stopped after {run} of {total} questions.': 'נעצרה אחרי {run} מתוך {total} שאלות.',
+  'The daily ceiling was reached.': 'הגיעה לתקרה היומית.',
+  "The night's budget was reached.": 'הגיעה לתקציב של הלילה.',
+  'The night ended first.': 'הלילה נגמר קודם.',
+  'The model could not be reached.': 'לא היה אפשר להגיע למודל.',
+  'Score of the last {n} runs': 'הציון ב-{n} הריצות האחרונות',
+  'Questions that failed:': 'שאלות שנכשלו:',
+  'Fact check before an answer goes out': 'בדיקת עובדות לפני שתשובה יוצאת',
+  'Answers checked today': 'תשובות שנבדקו היום',
+  'Answers corrected today': 'תשובות שתוקנו היום',
+  'Checked in the last {n} days': 'נבדקו ב-{n} הימים האחרונים',
+  'Corrected in the last {n} days': 'תוקנו ב-{n} הימים האחרונים',
+  'Checks that could not run (the answer went out as it was)': 'בדיקות שלא רצו (התשובה יצאה כמו שהיא)',
+  'Dates, times, numbers, sums and names in each answer are read against what her tools returned. An answer with none of them is not checked.': 'תאריכים, שעות, מספרים, סכומים ושמות בכל תשובה נבדקים מול מה שהכלים שלה החזירו. תשובה בלי אף אחד מהם לא נבדקת.',
 };
 
 export default HE;

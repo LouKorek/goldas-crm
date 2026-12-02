@@ -205,7 +205,7 @@ const Gauge = (props) => <Card><GaugeBody {...props} /></Card>;
 // the other. The numbers come from the golda-cost function; the ceiling is
 // the one thing set here.
 const usd = (n) => `$${(Number(n) || 0).toFixed(2)}`;
-const COST_KINDS = [['chat', 'Chats'], ['briefing', 'Briefings'], ['scouting', 'Scouting'], ['radar', 'Radar'], ['research', 'Research'], ['review', 'Reviews'], ['deal', 'Deal work'], ['other', 'Other work']];
+const COST_KINDS = [['chat', 'Chats'], ['factcheck', 'Fact checks'], ['briefing', 'Briefings'], ['scouting', 'Scouting'], ['radar', 'Radar'], ['research', 'Research'], ['review', 'Reviews'], ['deal', 'Deal work'], ['eval', 'Nightly quality test'], ['other', 'Other work']];
 const WIDE = { gridColumn: '1 / -1' };
 const CostRow = ({ label, value, note, strong, first }) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, padding: '6px 0', borderTop: first ? 'none' : '1px solid var(--rule)', fontSize: 12.5 }}>
@@ -237,6 +237,7 @@ function GoldaCost() {
   const kinds = COST_KINDS.filter(([k]) => today.byKind?.[k]?.calls);
   const stopped = off ? t('Switched off') : today.capped ? t('Stopped until tomorrow') : '';
   return (
+    <>
     <Card style={WIDE}>
       <div style={{ display: 'grid', gap: '16px 40px', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', alignItems: 'start' }}>
         <div>
@@ -258,6 +259,58 @@ function GoldaCost() {
           <CostRow label={t('Last {n} days', { n: meter.days.length })} value={usd(meter.periodUsd)} />
           {today.estimatedCalls > 0 && <div style={{ fontSize: 12, color: 'var(--amber)', marginTop: 8 }}>{t('{n} calls ran on a model with no price in the table and count as 0.', { n: today.estimatedCalls })}</div>}
           <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 8 }}>{t('An estimate from the list prices of {date}, not an invoice.', { date: String(meter.pricesAsOf || '').split('-').reverse().join('/') })}</div>
+        </div>
+      </div>
+    </Card>
+    {meter.quality && <GoldaQuality quality={meter.quality} />}
+    </>
+  );
+}
+
+// How good Golda's answers are: the nightly quality test (about forty questions
+// with known answers, asked of her real code on a made-up agency) and the fact
+// check that reads every answer against what her tools returned before it goes
+// out. Numbers only; they come with the cost meter from the golda-cost function.
+const dayMonth = (iso) => String(iso || '').split('-').reverse().slice(0, 2).join('/');
+const STOP_REASON = { cap: 'The daily ceiling was reached.', budget: "The night's budget was reached.", time: 'The night ended first.', errors: 'The model could not be reached.' };
+function GoldaQuality({ quality }) {
+  const last = quality.eval?.lastRun;
+  const history = quality.eval?.history || [];
+  const fc = quality.factCheck || {};
+  const scoreColor = (s) => (s == null ? 'var(--text-3)' : s >= 85 ? 'var(--green-ok)' : s >= 70 ? 'var(--amber)' : 'var(--red)');
+  return (
+    <Card style={WIDE}>
+      <div style={{ display: 'grid', gap: '16px 40px', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', alignItems: 'start' }}>
+        <div>
+          <div style={{ fontWeight: 700 }}>{t('Nightly quality test')}</div>
+          {!last ? (
+            <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 8 }}>{t('No run yet. The test runs every night between 22:00 and midnight, on a made-up agency, never on the CRM.')}</div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 8 }}>
+                <Mono style={{ fontSize: 28, fontWeight: 700, color: scoreColor(last.score) }}>{last.score == null ? '—' : `${last.score}%`}</Mono>
+                <span style={{ fontSize: 12.5, color: 'var(--text-2)' }}>{t('{passed} of {run} questions, {date}', { passed: last.passed, run: last.run, date: dayMonth(last.date) })}</span>
+              </div>
+              {last.state !== 'done' && <div style={{ fontSize: 12, color: 'var(--amber)', marginTop: 6 }}>{t(last.state === 'skipped' ? 'Skipped.' : 'Stopped after {run} of {total} questions.', { run: last.run, total: last.total })}{STOP_REASON[last.reason] ? ` ${t(STOP_REASON[last.reason])}` : ''}</div>}
+              {history.length > 1 && (
+                <div role="img" aria-label={t('Score of the last {n} runs', { n: history.length })} style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 36, marginTop: 12 }}>
+                  {history.map((h) => <div key={h.date} title={`${dayMonth(h.date)}: ${h.score == null ? '—' : `${h.score}%`}`} style={{ flex: 1, maxWidth: 14, height: `${Math.max(4, h.score || 0)}%`, background: scoreColor(h.score), opacity: h.state === 'done' ? 1 : 0.5 }} />)}
+                </div>
+              )}
+              {last.failed.length > 0 && (
+                <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 10 }}>{t('Questions that failed:')} <Mono style={{ fontSize: 11.5 }}>{last.failed.join(', ')}</Mono></div>
+              )}
+            </>
+          )}
+        </div>
+        <div>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>{t('Fact check before an answer goes out')}</div>
+          <CostRow first label={t('Answers checked today')} value={fc.today?.checked ?? 0} />
+          <CostRow label={t('Answers corrected today')} value={fc.today?.changed ?? 0} />
+          <CostRow label={t('Checked in the last {n} days', { n: 14 })} value={fc.period?.checked ?? 0} />
+          <CostRow label={t('Corrected in the last {n} days', { n: 14 })} value={fc.period?.changed ?? 0} />
+          {(fc.period?.failed ?? 0) > 0 && <CostRow label={t('Checks that could not run (the answer went out as it was)')} value={fc.period.failed} />}
+          <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 8 }}>{t('Dates, times, numbers, sums and names in each answer are read against what her tools returned. An answer with none of them is not checked.')}</div>
         </div>
       </div>
     </Card>

@@ -1,7 +1,8 @@
 // What the system says about its own health, for a check from outside the
 // CRM (system-status.js): did the scheduled jobs run, is the mailbox being
 // read, is there a good backup, how many phones take notifications, what
-// Golda's thinking cost today, is Golda on her own WhatsApp number yet.
+// Golda's thinking cost today, is Golda on her own WhatsApp number yet, how
+// often the fact check changed an answer and how the nightly quality test did.
 //
 // The page is open to anyone who has the address, so it holds states, times
 // and counts only. Every value is either a number, a time, a yes/no or one
@@ -9,6 +10,8 @@
 // an error text or anything else a person typed. A value that is not on a
 // list comes out as "unknown".
 const { statusOf } = require('./golda-cost.js');
+const { statsOf: factCheckOf } = require('./golda-factcheck.js');
+const { evalStatus } = require('./golda-eval.js');
 
 const JOB_NAME = /^[a-z][a-z0-9-]{1,40}$/;
 const JOB_STATES = new Set(['ok', 'error']);
@@ -20,6 +23,10 @@ const BACKUP_STATES = new Set(['ok', 'partial', 'error', 'running']);
 // What Meta answers about the WhatsApp account (lib/meta-onboard.js), in lower case.
 const VERIFICATION_STATES = new Set(['verified', 'not_verified', 'pending', 'pending_need_more_info', 'pending_submission', 'rejected', 'failed', 'expired', 'revoked', 'ineligible']);
 const REVIEW_STATES = new Set(['approved', 'pending', 'rejected']);
+// The nightly quality test (lib/golda-eval.js): how its last run ended and why it stopped early.
+const EVAL_STATES = new Set(['done', 'partial', 'skipped']);
+const EVAL_REASONS = new Set(['cap', 'budget', 'time', 'errors']);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const word = (v, allowed) => (allowed.has(v) ? v : v == null ? null : 'unknown');
 const count = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : null);
@@ -70,6 +77,24 @@ function costOf(c) {
   return { todayUsd: money(c.todayUsd), capUsd: money(c.capUsd), capped: c.capped === true };
 }
 
+/**
+ * Golda's quality (lib/golda-factcheck.js, lib/golda-eval.js): how many answers
+ * the fact check looked at and changed, today and over 14 days, and the
+ * nightly test's last score. Counts, dates and fixed words only: never a case
+ * id, a question or an answer.
+ */
+function qualityOf(fc, ev) {
+  const nums = (d) => (d ? { checked: count(d.checked), changed: count(d.changed), skipped: count(d.skipped), failed: count(d.failed) } : null);
+  const last = ev && ev.lastRun;
+  return {
+    factCheck: fc ? { today: nums(fc.today), last14Days: nums(fc.period) } : null,
+    nightlyTest: last ? {
+      date: DAY.test(String(last.date)) ? last.date : null, state: word(last.state, EVAL_STATES), stoppedBecause: last.reason ? word(last.reason, EVAL_REASONS) : null,
+      score: count(last.score), questions: count(last.total), asked: count(last.run), passed: count(last.passed), failed: Array.isArray(last.failed) ? last.failed.length : null,
+    } : null,
+  };
+}
+
 /** Golda's move to her own WhatsApp number (lib/meta-onboard.js): done or not, and Meta's two words about the account. Never the number. */
 function whatsappOf(o) {
   const low = (v) => (typeof v === 'string' ? v.toLowerCase() : v);
@@ -80,16 +105,18 @@ function whatsappOf(o) {
   };
 }
 
-/** The whole status. Reads six small things and never throws for one of them. */
+/** The whole status. Reads eight small things and never throws for one of them. */
 async function readStatus(db, now = Date.now()) {
   const safe = async (read, fallback) => { try { return await read(); } catch { return fallback; } };
-  const [jobs, mail, backups, phones, cost, onboard] = await Promise.all([
+  const [jobs, mail, backups, phones, cost, onboard, fc, ev] = await Promise.all([
     safe(() => db.collection('app_meta').doc('jobStatus').get().then(data), null),
     safe(() => db.collection('app_meta').doc('gmail').get().then(data), null),
     safe(() => db.collection('backups').orderBy('startedAt', 'desc').limit(8).get().then((s) => s.docs.map((d) => d.data() || {})), null),
     safe(() => db.collection('push_subscriptions').limit(200).get().then((s) => s.docs.length), null),
     safe(() => statusOf(db, now), null),
     safe(() => db.collection('app_meta').doc('metaConnect').get().then((snap) => data(snap).onboard || null), null),
+    safe(() => factCheckOf(db, now), null),
+    safe(() => evalStatus(db), null),
   ]);
   return {
     at: new Date(now).toISOString(),
@@ -99,7 +126,8 @@ async function readStatus(db, now = Date.now()) {
     notifications: { devices: phones },
     cost: cost ? costOf(cost) : null,
     whatsapp: onboard ? whatsappOf(onboard) : null,
+    quality: qualityOf(fc, ev),
   };
 }
 
-module.exports = { readStatus, jobsOf, mailOf, backupOf, whatsappOf, when };
+module.exports = { readStatus, jobsOf, mailOf, backupOf, whatsappOf, qualityOf, when };
