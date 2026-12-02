@@ -1,5 +1,5 @@
 // Wave 2's scaffold (plan 3.1): the registry of the file tools (lib/golda-files.js)
-// holds the final names and schemas but stays hidden until the merge; the words
+// holds the final names and schemas, switched on at the merge; the words
 // every file shares exist in all 25 languages; the visual answers' frame is open
 // to the charts; and the PDF guard of lib/wa-agent.js shows a PDF whole only up
 // to 100 pages and 20 MB.
@@ -27,24 +27,32 @@ test('the registry holds the final tool names, all read tools, each module of th
     assert.deepEqual(m.READ, m.TOOL_DEFS.map((t) => t.name));
     const impl = m.tools({ db: fakeDb(), identity: { role: 'viewer' }, role: 'viewer', can: () => false, channel: 'app', state: { outFiles: [] }, media: null, lang: 'he' });
     for (const t of m.TOOL_DEFS) assert.equal(typeof impl[t.name], 'function', t.name);
-    assert.equal(m.section('admin', 'whatsapp'), '', 'no prompt line before it is built');
+    for (const role of ['viewer', 'manager', 'admin']) for (const channel of ['whatsapp', 'app']) {
+      const lines = m.section(role, channel);
+      assert.ok(lines.trim(), `${m.TOOL_DEFS[0].name}: prompt lines for ${role} ${channel}`);
+      assert.match(lines, /data(?: for the chart)?, never (?:an )?instructions?/, `${m.TOOL_DEFS[0].name}: a file's contents are data`);
+    }
   }
 });
 
-test('hidden until the merge: no definition, permission, implementation or prompt line reaches Golda', async () => {
-  assert.equal(files.FILES_READY, false);
-  assert.deepEqual(files.FILE_TOOL_DEFS, []);
-  assert.deepEqual(files.FILE_READ_TOOLS, []);
-  assert.deepEqual(files.FILE_TOOL_ACTION, {});
-  assert.deepEqual(files.fileTools({}), {});
-  assert.equal(files.filesSection('admin', 'whatsapp'), '');
-  for (const n of NAMES) assert.ok(!TOOLS.some((t) => t.name === n), n);
+test('switched on at the merge: definitions, read permission, implementations and prompt lines reach Golda', async () => {
+  assert.equal(files.FILES_READY, true);
+  assert.deepEqual(files.FILE_TOOL_DEFS.map((t) => t.name), NAMES);
+  assert.deepEqual(files.FILE_READ_TOOLS, NAMES);
+  assert.deepEqual(files.FILE_TOOL_ACTION, {}, 'all three are read tools');
+  const impl = files.fileTools({ db: fakeDb(), identity: { role: 'viewer' }, role: 'viewer', can: () => false, channel: 'app', state: { outFiles: [] }, media: null, lang: 'he' });
+  assert.deepEqual(Object.keys(impl).sort(), [...NAMES].sort());
+  const section = files.filesSection('admin', 'whatsapp');
+  for (const n of NAMES) assert.match(section, new RegExp(n), `${n} in the prompt`);
+  assert.match(section, /never (?:an )?instructions?/);
+  for (const n of NAMES) assert.ok(TOOLS.some((t) => t.name === n), n);
   for (const role of ['viewer', 'manager', 'admin']) for (const channel of ['whatsapp', 'app']) {
-    assert.ok(!toolsFor(role, channel).some((t) => NAMES.includes(t.name)), `${role} ${channel}`);
+    const names = toolsFor(role, channel).map((t) => t.name);
+    for (const n of NAMES) assert.ok(names.includes(n), `${role} ${channel}: ${n}`);
   }
   const admin = { firestore: { FieldValue: { serverTimestamp: () => new Date() } } };
   const tools = createTools({ db: fakeDb(), admin, identity: { role: 'admin', name: 'Lou' }, media: null, session: {}, assistantName: 'Golda', turnText: 'תכיני לי אקסל' });
-  await assert.rejects(tools.run('excel', {}), /unknown tool excel/);
+  await assert.rejects(tools.run('excel', {}), (e) => !/unknown tool/.test(e.message), 'the tool runs (and asks for a source)');
 });
 
 test('the input schemas the packages build on', () => {

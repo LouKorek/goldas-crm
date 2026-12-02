@@ -215,10 +215,11 @@ test('text in any script stays; emoji go', async () => {
   assert.deepEqual(dataRows(ws).map((r) => r[0]).sort(), ['Иван Петров', 'سامي حداد', '佐藤 翔'].sort());
 });
 
-test('the prompt lines: hidden until the merge, then by role, and a file\'s contents are data', () => {
-  assert.equal(excelModule.section('admin', 'whatsapp'), '', 'nothing while FILES_READY is false');
+test('the prompt lines: shown since the merge, by role, and a file\'s contents are data', () => {
   const admin = excelModule.promptLines('admin', 'whatsapp');
   const manager = excelModule.promptLines('manager', 'app');
+  assert.equal(excelModule.section('admin', 'whatsapp'), admin, 'the file tools are switched on');
+  assert.equal(excelModule.section('manager', 'app'), manager);
   assert.match(admin, /excel with source and where/);
   assert.match(admin, /never added across currencies/);
   assert.match(manager, /for admins only/);

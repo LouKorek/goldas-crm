@@ -308,8 +308,12 @@ function chrome({ height, lang, kicker, title, subtitle, footStart, footEnd, mea
   const over = [];
   over.push(P.start(k, PAD, 104, C.gold));
   over.push(P.start(t, PAD, 104 + 26 + capOf(t), C.white));
-  over.push(P.start(s, PAD, 104 + 26 + capOf(t) + 54 + deepOf(t), C.soft, 0.9));
-  over.push(P.rect(PAD, HEAD_H - 34, 120, 6, `rx="3" fill="${C.gold}"`));
+  // A subtitle in a script that hangs below the line (Arabic, Devanagari,
+  // Ethiopic) rises by half of what the title's depth pushed it down, and the
+  // gold rule keeps clear of its descenders; other scripts are as they were.
+  const lift = deepOf(s) ? Math.round(deepOf(t) / 2) : 0;
+  over.push(P.start(s, PAD, 104 + 26 + capOf(t) + 54 + deepOf(t) - lift, C.soft, 0.9));
+  over.push(P.rect(PAD, HEAD_H - 34 + deepOf(s), 120, 6, `rx="3" fill="${C.gold}"`));
   // Footer: what is on it at the start, the agency at the end.
   const fy = height - 62;
   over.push(P.rect(PAD, height - FOOT_H + 18, W - 2 * PAD, 1.5, `fill="${C.gold}" fill-opacity="0.35"`));

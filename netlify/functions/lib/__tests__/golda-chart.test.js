@@ -378,8 +378,10 @@ test('the prompt lines: when to draw, money for admins only, a file\'s contents 
   assert.doesNotMatch(manager, /kind=revenue/);
   assert.match(manager, /only Lou can see money/);
   assert.match(manager, /attachment on your answer/);
-  // Before the merge the registry adds no prompt line, and neither does the module.
-  assert.equal(require('../golda-files.js').FILES_READY ? '' : ch.section('admin', 'whatsapp'), '');
+  // The merge switched the file tools on: the module's section is its lines.
+  assert.equal(require('../golda-files.js').FILES_READY, true);
+  assert.equal(ch.section('admin', 'whatsapp'), admin);
+  assert.equal(ch.section('manager', 'app'), manager);
 });
 
 // ── real pictures ───────────────────────────────────────────────────────────

@@ -154,6 +154,7 @@ test('app message with a file reaches the agent as media', async () => {
   assert.equal(media.mimeType, 'application/pdf');
   assert.equal(media.filename, 'Contract - Noam Barzilai (fictional).pdf');
   assert.ok(media.buffer.equals(PDF), 'the bytes come back whole, across chunks');
+  assert.equal(media.fileId, '1764000000_abc1234', 'the id rides along, so contract_review can name "the file sent with this message"');
   const inbox = currentDb.read('wa_inbox', 'app_file_1');
   assert.equal(inbox.state, 'done');
   assert.equal(inbox.type, 'document');
@@ -162,6 +163,28 @@ test('app message with a file reaches the agent as media', async () => {
   const [mine, hers] = currentDb.read('wa_sessions/u_lou_x_com/threads', 'main').history;
   assert.deepEqual([mine.role, mine.text, mine.files[0].name], ['user', 'go over this contract', 'Contract - Noam Barzilai (fictional).pdf']);
   assert.equal(hers.text, 'קראתי את החוזה.');
+});
+
+test('a contract attached in the app reaches contract_review by its id, for a manager too', async () => {
+  // The invented sample contract of package C (lib/__tests__/fixtures): a manager uploads it in the chat and asks.
+  const contract = require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'sample-contract-en.pdf'));
+  currentDb = appWorld(); agentCalls.length = 0; caller = { email: 'dani@x.com', name: 'Dani Test', role: 'manager' };
+  const store = currentDb;
+  await store.collection('files').doc('1764000009_contr01').set({ name: 'Sorek contract.pdf', originalName: 'Sorek contract.pdf', type: 'application/pdf', size: contract.length, parts: 1, uploadedBy: 'dani@x.com' });
+  await store.collection('files').doc('1764000009_contr01').collection('chunks').doc('0').set({ data: `data:application/pdf;base64,${contract.toString('base64')}` });
+  const res = await post({ text: 'go over this contract', clientId: 'app_file_9', fileId: '1764000009_contr01' });
+  assert.equal(res.statusCode, 200);
+  const { media } = agentCalls[0];
+  assert.equal(media.fileId, '1764000009_contr01');
+  const cr = require('../golda-contract-review.js');
+  const ctx = { db: store, identity: { email: 'dani@x.com', role: 'manager' }, role: 'manager', can: () => false, channel: 'app', state: { outFiles: [] }, media, lang: 'en' };
+  const clause = { kind: 'term', summary: 'Three seasons', page: 3, quote: 'This Contract shall enter into force on 1 July 2026 and shall expire on 30 June 2029', from: '2026-07-01', until: '2029-06-30' };
+  for (const input of [{ fileId: media.fileId, clauses: [clause] }, { clauses: [clause] }]) {
+    const r = await cr.tools(ctx).contract_review(input);
+    assert.equal(r.document.origin, 'attached');
+    assert.deepEqual(r.clauses.map((c) => c.check), ['confirmed']);
+  }
+  caller = { email: 'lou@x.com', name: 'Lou Test', role: 'admin' };
 });
 
 test('a file sent without words: the agent still gets it, and the line keeps no placeholder text', async () => {

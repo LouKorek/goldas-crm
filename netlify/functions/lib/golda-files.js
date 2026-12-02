@@ -19,13 +19,14 @@
 //   section(role, channel)  the lines this package adds to the prompt ('' for none)
 //
 // lib/wa-agent.js wires this file once; a package changes only its own
-// module, never this file or wa-agent.js. Until the merge sets FILES_READY,
-// the tools are checked on load but hidden: no definition reaches the model,
-// no implementation can be run and no prompt line is added. The player's own
-// Golda (lib/golda-player.js) gets none of these tools.
+// module, never this file or wa-agent.js. FILES_READY switches the three tools
+// on (the wave 2 merge did): with it false they are checked on load but
+// hidden, so no definition reaches the model, no implementation can be run and
+// no prompt line is added. The player's own Golda (lib/golda-player.js) gets
+// none of these tools.
 const { LANGS } = require('./golda-langs.js');
 
-const FILES_READY = false;
+const FILES_READY = true;
 
 const MODULES = [
   require('./golda-excel.js'),              // A: Excel of CRM data
