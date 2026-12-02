@@ -1489,6 +1489,7 @@ const RO = {
   'Other work': 'Altă muncă',
   'Projects': 'Proiecte',
   'Call recordings': 'Înregistrări ale apelurilor',
+  'Media monitoring': 'Monitorizarea presei',
   'Daily ceiling, in dollars': 'Plafon zilnic, în dolari',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Între 0 și {max}. La 0, Golda nu începe nicio muncă singură.',
   'Enter a number from 0 to {max}.': 'Introduceți un număr între 0 și {max}.',
@@ -2133,6 +2134,8 @@ const RO = {
   'FIFA updates': 'Noutăți FIFA',
   'Transfer checklists before a window closes': 'Listele de verificare ale transferurilor înainte de închiderea perioadei',
   'Daily, 04:15 UTC': 'Zilnic, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Monitorizarea presei de către Golda (jucătorii noștri în știri)',
+  'Once a day, in the morning': 'O dată pe zi, dimineața',
   'Type country name...': 'Scrieți numele țării…',
   'Select countries...': 'Alegeți țările…',
 
@@ -2593,6 +2596,28 @@ const RO = {
   "Golda reads PDF, Word, photo and call recording files.": "Golda citește fișiere PDF, Word, fotografii și înregistrări de apeluri.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Înregistrarea este prea mare: până la 14 MB (circa 90 de minute). Trimite-o în părți.",
   "Attach a file (PDF, Word, photo or call recording)": "Atașează un fișier (PDF, Word, fotografie sau înregistrare de apel)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail': 'Oferte din e-mail',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'E-mailuri care par o ofertă pentru unul dintre jucătorii noștri. Nicio tranzacție nu se deschide fără acordul dvs.',
+  'Not an offer': 'Nu e ofertă',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Citește e-mailul cu oferta de la {club} despre {players} („{subject}”, {date}) și pregătește o schiță de tranzacție.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Marcați „{subject}” ca nefiind ofertă? Golda nu o mai propune; e-mailul rămâne în Gmail.',
+  'Marked as not an offer.': 'Marcat ca nefiind ofertă.',
+  'Mark as not an offer': 'Marchează ca nefiind ofertă',
+  'Could not load the offers from mail.': 'Ofertele din e-mail nu au putut fi încărcate.',
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'În presă',
+  'News': 'Știre',
+  'Interview': 'Interviu',
+  'Match report': 'Cronică de meci',
+  'Transfer talk': 'Discuție de transfer',
+  'Injury': 'Accidentare',
+  'Rumour': 'Zvon',
+  'Not about this player': 'Nu e despre acest jucător',
+  'Hide "{title}"? Golda will not add this page to this player again.': 'Ascundeți „{title}”? Golda nu va mai adăuga această pagină la acest jucător.',
+  'Hidden. Golda will not show this page again.': 'Ascuns. Golda nu va mai afișa această pagină.',
+  'Golda\'s last check: {date}': 'Ultima verificare a Goldei: {date}',
 };
 
 export default RO;

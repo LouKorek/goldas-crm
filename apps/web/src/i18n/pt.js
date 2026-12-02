@@ -1489,6 +1489,7 @@ const PT = {
   'Other work': 'Outros trabalhos',
   'Projects': 'Projetos',
   'Call recordings': 'Gravações de chamadas',
+  'Media monitoring': 'Monitoramento de mídia',
   'Daily ceiling, in dollars': 'Teto diário, em dólares',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'De 0 a {max}. Em 0, a Golda não inicia nenhum trabalho sozinha.',
   'Enter a number from 0 to {max}.': 'Digite um número de 0 a {max}.',
@@ -2133,6 +2134,8 @@ const PT = {
   'FIFA updates': 'Novidades da FIFA',
   'Transfer checklists before a window closes': 'Listas de verificação de transferências antes do fecho de uma janela',
   'Daily, 04:15 UTC': 'Diário, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Monitoramento de mídia da Golda (nossos jogadores nas notícias)',
+  'Once a day, in the morning': 'Uma vez por dia, de manhã',
   'Type country name...': 'Escreva o nome do país…',
   'Select countries...': 'Selecione países…',
 
@@ -2593,6 +2596,28 @@ const PT = {
   "Golda reads PDF, Word, photo and call recording files.": "A Golda lê arquivos PDF, Word, fotos e gravações de chamadas.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "A gravação é grande demais: até 14 MB (cerca de 90 minutos). Envie em partes.",
   "Attach a file (PDF, Word, photo or call recording)": "Anexar um arquivo (PDF, Word, foto ou gravação de chamada)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail': 'Propostas por e-mail',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'E-mails que parecem uma proposta para um dos nossos jogadores. Nenhuma negociação é aberta sem a sua aprovação.',
+  'Not an offer': 'Não é proposta',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Leia o e-mail com a proposta de {club} sobre {players} ("{subject}", {date}) e prepare um rascunho de negócio.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Marcar "{subject}" como não proposta? A Golda deixa de sugeri-lo; o e-mail continua no Gmail.',
+  'Marked as not an offer.': 'Marcado como não proposta.',
+  'Mark as not an offer': 'Marcar como não proposta',
+  'Could not load the offers from mail.': 'Não foi possível carregar as propostas por e-mail.',
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'Na imprensa',
+  'News': 'Notícia',
+  'Interview': 'Entrevista',
+  'Match report': 'Relato de jogo',
+  'Transfer talk': 'Mercado de transferências',
+  'Injury': 'Lesão',
+  'Rumour': 'Boato',
+  'Not about this player': 'Não é sobre este jogador',
+  'Hide "{title}"? Golda will not add this page to this player again.': 'Ocultar "{title}"? A Golda não vai voltar a adicionar esta página a este jogador.',
+  'Hidden. Golda will not show this page again.': 'Oculto. A Golda não vai mostrar esta página de novo.',
+  'Golda\'s last check: {date}': 'Última verificação da Golda: {date}',
 };
 
 export default PT;

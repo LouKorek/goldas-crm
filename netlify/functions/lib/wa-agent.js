@@ -114,7 +114,8 @@ const READ_ONLY = {
 const ALL = { ...COLLECTIONS, ...READ_ONLY };
 // Written by wave 3's own tools (lib/golda-work.js) through audit(); undo_last may put
 // them back, but the generic tools (search, list, get, create, update, delete) never reach them.
-const UNDO_ONLY = new Set(['interactions', 'golda_projects']);
+// Wave 4: mail_messages, so the mail link offer_open writes is undone with the deal it opened.
+const UNDO_ONLY = new Set(['interactions', 'golda_projects', 'mail_messages']);
 const FILE_FIELDS = ['contractFiles', 'passportFiles', 'reprFiles', 'photoFiles'];
 // Fields a tool may never set directly; the server owns them.
 const PROTECTED = ['createdAt', 'createdBy', 'updatedAt', 'lastEditedAt', 'lastEditedBy', 'lastEditedByName', 'id',
@@ -1164,6 +1165,7 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
   let refused = false;
   let spent = null;   // every step's usage as the API reported it, for the day's cost ledger
   const toolLog = []; // what the tools returned this turn, for the fact check
+  const used = [];    // the names of the tools run this turn, in order (the nightly eval grades on them)
   const offered = [...toolsFor(identity.role, channel).filter((t) => !onlyTools || onlyTools.includes(t.name)), ...(webTools ? SERVER_TOOLS : [])];
   try {
     for (let step = 0; step < maxSteps; step++) {
@@ -1200,6 +1202,7 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
       const results = [];
       for (const u of uses) {
         if (onlyTools && !onlyTools.includes(u.name)) { results.push({ type: 'tool_result', tool_use_id: u.id, content: 'Error: this tool is not available here', is_error: true }); continue; }
+        used.push(u.name);
         try {
           const out = await tools.run(u.name, u.input);
           results.push({ type: 'tool_result', tool_use_id: u.id, content: out && out.__content ? out.__content : JSON.stringify(out) });
@@ -1225,7 +1228,7 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
   if (!reply) reply = `${sender}, משהו השתבש באמצע ולא סיימתי. אפשר לנסח שוב?`;
   reply = rtlScores(reply);   // "ניצחון 2-1" / "فوز 2-1": our 2 shows on the right, as Hebrew, Arabic and Persian read
   return { reply, pendingDeletes: tools.state.pendingDeletes, changed: tools.state.changed, userText: currentText, usage, files: tools.state.outFiles,
-    pendingOutreach: tools.state.pendingOutreach, links: tools.state.outLinks, voice: tools.state.outVoice, pending: tools.state.pending };
+    pendingOutreach: tools.state.pendingOutreach, links: tools.state.outLinks, voice: tools.state.outVoice, pending: tools.state.pending, used };
 }
 
 module.exports = { runAgent, createTools, TOOLS, toolsFor, COLLECTIONS, MAIN_TOPIC, MODEL, EFFORT, chooseEffort, systemPrompt, _internal: { withLeague, freeAgentRules, validate, cleanContractTerms, norm, matches, fileBlocks, armDeletes, armedFor, normalizePending, cancelDeletes, pendingNote, labelOf, pdfBlocks, pdfPageCount, mediaBlocks, transcriptBlocks, isRecordingMedia, TRANSCRIPT_MAX, TRANSCRIPT_HEAD, UNDO_ONLY } };

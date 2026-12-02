@@ -868,7 +868,7 @@ const HE = {
   "Golda's channels": 'הערוצים של גולדה',
   'Where the morning briefing and urgent alerts go.': 'לאן נשלחים תדריך הבוקר וההתראות הדחופות.',
   'briefing at': 'תדריך ב-',
-  'Ask Golda': 'שאלי את גולדה',
+  'Ask Golda': 'שאל את גולדה',
   'Add to candidates': 'הוסף למועמדים',
   '{name} added to candidates, with a task to find their agent.': '{name} נוסף למועמדים, ונפתחה משימה לברר מי הסוכן שלו.',
   'Disable "{name}"? They will not be able to sign in until re-enabled.': 'להשבית את "{name}"? לא יוכלו להתחבר עד שתפעיל מחדש.',
@@ -1487,6 +1487,7 @@ const HE = {
   'Other work': 'עבודה אחרת',
   'Projects': 'פרויקטים',
   'Call recordings': 'הקלטות שיחה',
+  'Media monitoring': 'מעקב תקשורת',
   'Daily ceiling, in dollars': 'תקרה יומית, בדולרים',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'בין 0 ל-{max}. ב-0 גולדה לא מתחילה שום עבודה לבד.',
   'Enter a number from 0 to {max}.': 'יש להזין מספר בין 0 ל-{max}.',
@@ -2131,6 +2132,8 @@ const HE = {
   'FIFA updates': 'עדכוני FIFA',
   'Transfer checklists before a window closes': 'רשימות ההעברה מול סגירת החלון',
   'Daily, 04:15 UTC': 'יומי, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'מעקב התקשורת של גולדה (השחקנים שלנו בחדשות)',
+  'Once a day, in the morning': 'פעם ביום, בבוקר',
   'Type country name...': 'הקלידו שם מדינה…',
   'Select countries...': 'בחירת מדינות…',
 
@@ -2591,6 +2594,28 @@ const HE = {
   "Golda reads PDF, Word, photo and call recording files.": "גולדה קוראת קובצי PDF, Word, תמונות והקלטות שיחה.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "ההקלטה גדולה מדי: עד 14 MB (כ-90 דקות). אפשר לשלוח אותה בחלקים.",
   "Attach a file (PDF, Word, photo or call recording)": "צירוף קובץ (PDF, Word, תמונה או הקלטת שיחה)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail': 'הצעות מהמייל',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'מיילים שנראים כמו הצעה לאחד השחקנים שלנו. שום עסקה לא נפתחת בלי אישורך.',
+  'Not an offer': 'לא הצעה',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'קראי את המייל עם ההצעה של {club} לגבי {players} ("{subject}", {date}) והכיני טיוטת עסקה.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'לסמן את "{subject}" כלא הצעה? גולדה תפסיק להציע אותו; המייל עצמו נשאר ב-Gmail.',
+  'Marked as not an offer.': 'סומן כלא הצעה.',
+  'Mark as not an offer': 'סמן כלא הצעה',
+  'Could not load the offers from mail.': 'לא ניתן לטעון את ההצעות מהמייל.',
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'בתקשורת',
+  'News': 'חדשות',
+  'Interview': 'ראיון',
+  'Match report': 'סיכום משחק',
+  'Transfer talk': 'שוק ההעברות',
+  'Injury': 'פציעה',
+  'Rumour': 'שמועה',
+  'Not about this player': 'לא על השחקן הזה',
+  'Hide "{title}"? Golda will not add this page to this player again.': 'להסתיר את "{title}"? גולדה לא תוסיף את הדף הזה לכרטיס השחקן שוב.',
+  'Hidden. Golda will not show this page again.': 'הוסתר. גולדה לא תציג את הדף הזה שוב.',
+  'Golda\'s last check: {date}': 'גולדה בדקה לאחרונה: {date}',
 };
 
 export default HE;

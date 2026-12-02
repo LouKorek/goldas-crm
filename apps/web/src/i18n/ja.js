@@ -1427,6 +1427,7 @@ const JA = {
   "Other work": "その他の作業",
   "Projects": "プロジェクト",
   "Call recordings": "通話録音",
+  "Media monitoring": "メディアモニタリング",
   "Daily ceiling, in dollars": "1日の上限（ドル）",
   "From 0 to {max}. At 0 Golda starts no work by herself.": "0から{max}まで。0の場合、ゴルダは自分から作業を始めません。",
   "Enter a number from 0 to {max}.": "0から{max}までの数値を入力してください。",
@@ -2062,6 +2063,8 @@ const JA = {
   'FIFA updates': 'FIFA の更新',
   'Transfer checklists before a window closes': '移籍期間終了前の移籍チェックリスト',
   'Daily, 04:15 UTC': '毎日 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'ゴルダのメディアモニタリング（ニュースに出た所属選手）',
+  'Once a day, in the morning': '1日1回、朝',
   'Type country name...': '国名を入力…',
   'Select countries...': '国を選択…',
 
@@ -2522,6 +2525,28 @@ const JA = {
   "Golda reads PDF, Word, photo and call recording files.": "ゴルダはPDF、Word、写真、通話録音のファイルを読み取ります。",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "録音が大きすぎます: 14 MBまで（約90分）。分けて送ってください。",
   "Attach a file (PDF, Word, photo or call recording)": "ファイルを添付（PDF、Word、写真、通話録音）",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  "Offers from mail": "メールからのオファー",
+  "Mail that reads like an offer for one of our players. No deal is opened until you say so.": "当社の選手へのオファーと思われるメールです。承認するまで案件は作成されません。",
+  "Not an offer": "オファーではない",
+  "Read the offer mail from {club} about {players} (\"{subject}\", {date}) and prepare a deal draft.": "{club}からの{players}に関するオファーのメール（「{subject}」、{date}）を読んで、案件の下書きを作成して。",
+  "Mark \"{subject}\" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.": "「{subject}」をオファーではないとマークしますか？ゴルダは提案をやめます。メール自体はGmailに残ります。",
+  "Marked as not an offer.": "オファーではないとマークしました。",
+  "Mark as not an offer": "オファーではないとマーク",
+  "Could not load the offers from mail.": "メールからのオファーを読み込めませんでした。",
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  "In the media": "メディア掲載",
+  "News": "ニュース",
+  "Interview": "インタビュー",
+  "Match report": "試合レポート",
+  "Transfer talk": "移籍の話題",
+  "Injury": "負傷",
+  "Rumour": "噂",
+  "Not about this player": "この選手の記事ではない",
+  "Hide \"{title}\"? Golda will not add this page to this player again.": "「{title}」を非表示にしますか？ゴルダはこのページをこの選手に再び追加しません。",
+  "Hidden. Golda will not show this page again.": "非表示にしました。ゴルダはこのページを再び表示しません。",
+  "Golda's last check: {date}": "ゴルダの最終チェック：{date}",
 };
 
 export default JA;

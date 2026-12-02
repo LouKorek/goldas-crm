@@ -117,6 +117,8 @@ test('money never reaches a note or a task: it is moved out of the draft, and no
   ];
   for (const line of money) assert.equal(calls._internal.hasMoney(line), true, line);
   for (const line of ['Trial in the first week of March', 'נסיון בשבוע הראשון של מרץ', 'Left back, plays U21', 'تجربة في مارس']) assert.equal(calls._internal.hasMoney(line), false, line);
+  // Amounts with no currency sign (the wave 4 review: shared with the offers and the meeting brief's talks).
+  for (const line of ['They talked about 1.2 million', 'הם מדברים על 300 אלף', 'Asking 2 mln for him', 'عرضوا 50 ألف']) assert.equal(calls._internal.hasMoney(line), true, line);
 
   const db = world();
   const t = toolsAt(db, 4, { identity: MAYA });

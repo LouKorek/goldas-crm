@@ -1427,6 +1427,7 @@ const HU = {
   'Other work': 'Egyéb munka',
   'Projects': 'Projektek',
   'Call recordings': 'Hívásfelvételek',
+  'Media monitoring': 'Médiafigyelés',
   'Daily ceiling, in dollars': 'Napi plafon, dollárban',
   'From 0 to {max}. At 0 Golda starts no work by herself.': '0 és {max} között. 0 esetén Golda magától nem kezd munkába.',
   'Enter a number from 0 to {max}.': 'Adjon meg egy számot 0 és {max} között.',
@@ -2062,6 +2063,8 @@ const HU = {
   'FIFA updates': 'FIFA-frissítések',
   'Transfer checklists before a window closes': 'Átigazolási ellenőrzőlisták az átigazolási időszak vége előtt',
   'Daily, 04:15 UTC': 'Naponta, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Golda médiafigyelése (játékosaink a hírekben)',
+  'Once a day, in the morning': 'Naponta egyszer, reggel',
   'Type country name...': 'Írja be az ország nevét…',
   'Select countries...': 'Válasszon országokat…',
 
@@ -2522,6 +2525,28 @@ const HU = {
   "Golda reads PDF, Word, photo and call recording files.": "Golda PDF-, Word-, fotó- és hívásfelvétel-fájlokat olvas.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "A felvétel túl nagy: legfeljebb 14 MB (kb. 90 perc). Küldd el részletekben.",
   "Attach a file (PDF, Word, photo or call recording)": "Fájl csatolása (PDF, Word, fotó vagy hívásfelvétel)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail': 'Ajánlatok e-mailből',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'Levelek, amelyek ajánlatnak tűnnek valamelyik játékosunkra. Az Ön jóváhagyása nélkül nem nyílik üzlet.',
+  'Not an offer': 'Nem ajánlat',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Olvasd el a(z) {club} ajánlatos levelét {players} ügyében („{subject}”, {date}), és készíts üzlettervezetet.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Megjelöli a(z) „{subject}” levelet nem ajánlatként? Golda nem javasolja többé; maga a levél a Gmailben marad.',
+  'Marked as not an offer.': 'Megjelölve: nem ajánlat.',
+  'Mark as not an offer': 'Megjelölés: nem ajánlat',
+  'Could not load the offers from mail.': 'Az e-mailből érkezett ajánlatokat nem sikerült betölteni.',
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'A médiában',
+  'News': 'Hír',
+  'Interview': 'Interjú',
+  'Match report': 'Meccsbeszámoló',
+  'Transfer talk': 'Átigazolási hír',
+  'Injury': 'Sérülés',
+  'Rumour': 'Pletyka',
+  'Not about this player': 'Nem erről a játékosról szól',
+  'Hide "{title}"? Golda will not add this page to this player again.': 'Elrejti a(z) „{title}” oldalt? Golda nem adja hozzá újra ezt az oldalt ehhez a játékoshoz.',
+  'Hidden. Golda will not show this page again.': 'Elrejtve. Golda nem mutatja többé ezt az oldalt.',
+  'Golda\'s last check: {date}': 'Golda utolsó ellenőrzése: {date}',
 };
 
 export default HU;

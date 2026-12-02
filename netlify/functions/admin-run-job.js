@@ -3,12 +3,18 @@
 // the rest run through ops-background. Answers at once; the run shows up in
 // `jobs` within seconds, which the screen listens to.
 //
-//   POST { job: 'sync-matches' | 'ifa-server-sync' | 'tm-watch' | 'ig-watch' | 'backup' | 'nightly-engines' | 'send-alerts' | 'golda-briefing' | 'gmail-sync' | 'golda-radar' | 'golda-research' | 'fifa-windows' | 'fifa-watch' | 'fifa-checklist' }
+//   POST { job: 'sync-matches' | 'ifa-server-sync' | 'tm-watch' | 'ig-watch' | 'backup' | 'nightly-engines' | 'send-alerts' | 'golda-briefing' | 'gmail-sync' | 'golda-radar' | 'golda-media' | 'golda-research' | 'fifa-windows' | 'fifa-watch' | 'fifa-checklist' }
+//
+// A worker that runs more than one job is told which in the body, as its cron
+// tells it (golda-radar-background: { task: 'media' } is the media pass); the
+// other workers get no body, as before.
 const { withAuth, json, internalHeaders } = require('./lib/auth.js');
 
 const WORKERS = { 'sync-matches': 'sync-matches-background', 'ifa-server-sync': 'ifa-server-sync-background', 'tm-watch': 'tm-watch-background', 'ig-watch': 'ig-watch-background', 'gmail-sync': 'gmail-sync-background',
   'golda-research': 'golda-research-background' };
 WORKERS['golda-radar'] = 'golda-radar-background';   // Golda 3.0: the market radar's scan
+WORKERS['golda-media'] = 'golda-radar-background';   // wave 4: the daily media pass, the radar's worker
+const BODIES = { 'golda-media': { task: 'media' } };
 // The FIFA wave's jobs: the weekly transfer windows check and FIFA library watch, the daily checklist marks.
 WORKERS['fifa-windows'] = 'fifa-windows-background';
 WORKERS['fifa-watch'] = 'fifa-watch-background';
@@ -22,7 +28,11 @@ exports.handler = withAuth({ action: 'manage_settings' }, async (event, ctx) => 
   const base = process.env.URL || 'https://goldas-crm.netlify.app';
   const purpose = `admin-run:${ctx.auth.user.email}`;
   let res;
-  if (WORKERS[job]) {
+  if (WORKERS[job] && BODIES[job]) {
+    res = await fetch(`${base}/.netlify/functions/${WORKERS[job]}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', ...(await internalHeaders(purpose)) }, body: JSON.stringify(BODIES[job]),
+    });
+  } else if (WORKERS[job]) {
     res = await fetch(`${base}/.netlify/functions/${WORKERS[job]}`, { method: 'POST', headers: await internalHeaders(purpose) });
   } else if (OPS.has(job)) {
     res = await fetch(`${base}/.netlify/functions/ops-background`, {
@@ -34,4 +44,4 @@ exports.handler = withAuth({ action: 'manage_settings' }, async (event, ctx) => 
   if (!res.ok && res.status !== 202) return json(502, { error: `could not start ${job} (${res.status})` });
   return json(200, { started: job });
 });
-exports._internal = { WORKERS, OPS: [...OPS] };
+exports._internal = { WORKERS, BODIES, OPS: [...OPS] };

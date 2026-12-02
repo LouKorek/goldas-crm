@@ -49,7 +49,8 @@ const WEB_SEARCH_USD = 10 / 1000;
 // eval: the nightly quality test (lib/golda-eval.js), background like the others.
 // project: a project's web pass for clubs (lib/golda-project-run.js), background.
 // transcribe: a call recording turned into words (lib/golda-recording.js), part of a conversation.
-const KINDS = ['chat', 'factcheck', 'briefing', 'scouting', 'radar', 'research', 'review', 'deal', 'eval', 'project', 'transcribe', 'other'];
+// media: the daily pass for mentions of our players on the web (lib/golda-media.js, wave 4), background.
+const KINDS = ['chat', 'factcheck', 'briefing', 'scouting', 'radar', 'research', 'review', 'deal', 'eval', 'project', 'transcribe', 'media', 'other'];
 // Never blocked: a person is waiting for the answer.
 const FOREGROUND = new Set(['chat', 'factcheck', 'briefing', 'transcribe']);
 const isBackground = (kind) => !FOREGROUND.has(kind);

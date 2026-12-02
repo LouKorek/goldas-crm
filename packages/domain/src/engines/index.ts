@@ -17,3 +17,4 @@ export * from './transferChecklist.js';
 export * from './dealSimulator.js';
 export * from './projects.js';
 export * from './projectProgress.js';
+export * from './offerSignal.js';

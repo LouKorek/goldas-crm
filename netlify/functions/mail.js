@@ -139,11 +139,11 @@ const write = withAuth({ action: 'edit' }, async (event, ctx) => {
   }
 });
 
-/** A message this role may act on: not hidden, and not linked to a deal unless the role sees money. */
+/** A message this role may act on: not hidden, and not deal or offer mail (store.moneyMail) unless the role sees money. */
 async function readVisible(db, id, role) {
   const snap = await db.collection(store.MESSAGES).doc(String(id || '')).get();
   const m = snap.exists ? snap.data() : null;
-  if (!m || m.hidden || ((m.dealIds || []).length && !can(role, 'money'))) return { m: null };
+  if (!m || m.hidden || (store.moneyMail(m) && !can(role, 'money'))) return { m: null };
   return { m };
 }
 

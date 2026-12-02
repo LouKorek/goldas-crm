@@ -1427,6 +1427,7 @@ const CS = {
   'Other work': 'Jiná práce',
   'Projects': 'Projekty',
   'Call recordings': 'Nahrávky hovorů',
+  'Media monitoring': 'Sledování médií',
   'Daily ceiling, in dollars': 'Denní strop, v dolarech',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Od 0 do {max}. Při 0 Golda sama nezahajuje žádnou práci.',
   'Enter a number from 0 to {max}.': 'Zadejte číslo od 0 do {max}.',
@@ -2062,6 +2063,8 @@ const CS = {
   'FIFA updates': 'Novinky FIFA',
   'Transfer checklists before a window closes': 'Kontrolní seznamy přestupů před uzavřením okna',
   'Daily, 04:15 UTC': 'Denně 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Sledování médií Goldy (naši hráči ve zprávách)',
+  'Once a day, in the morning': 'Jednou denně, ráno',
   'Type country name...': 'Napište název země…',
   'Select countries...': 'Vyberte země…',
 
@@ -2522,6 +2525,28 @@ const CS = {
   "Golda reads PDF, Word, photo and call recording files.": "Golda čte soubory PDF, Word, fotky a nahrávky hovorů.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Nahrávka je příliš velká: nejvýše 14 MB (asi 90 minut). Pošlete ji po částech.",
   "Attach a file (PDF, Word, photo or call recording)": "Přiložit soubor (PDF, Word, fotka nebo nahrávka hovoru)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail': 'Nabídky z e-mailu',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'E-maily, které vypadají jako nabídka pro některého z našich hráčů. Žádný obchod se neotevře, dokud to neschválíte.',
+  'Not an offer': 'Není nabídka',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Přečti e-mail s nabídkou od {club} ohledně {players} („{subject}“, {date}) a připrav návrh obchodu.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Označit „{subject}“ jako nenabídku? Golda ho přestane navrhovat; samotný e-mail zůstane v Gmailu.',
+  'Marked as not an offer.': 'Označeno: není nabídka.',
+  'Mark as not an offer': 'Označit, že není nabídka',
+  'Could not load the offers from mail.': 'Nabídky z e-mailu se nepodařilo načíst.',
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'V médiích',
+  'News': 'Zprávy',
+  'Interview': 'Rozhovor',
+  'Match report': 'Zápasová zpráva',
+  'Transfer talk': 'Řeč o přestupu',
+  'Injury': 'Zranění',
+  'Rumour': 'Fáma',
+  'Not about this player': 'Netýká se tohoto hráče',
+  'Hide "{title}"? Golda will not add this page to this player again.': 'Skrýt „{title}“? Golda tuto stránku k tomuto hráči už znovu nepřidá.',
+  'Hidden. Golda will not show this page again.': 'Skryto. Golda tuto stránku už nezobrazí.',
+  'Golda\'s last check: {date}': 'Poslední kontrola Goldy: {date}',
 };
 
 export default CS;

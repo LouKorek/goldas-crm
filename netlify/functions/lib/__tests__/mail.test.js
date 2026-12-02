@@ -336,3 +336,33 @@ test('Golda answers the last mail with a club, read-only, for admins and manager
   assert.equal(byContact.about.kind, 'contact');
   assert.equal(byContact.messages[0].subject, 'Noam Barzilay video');
 });
+
+test('an offer mail not yet on a deal is admin-only too: its subject and snippet carry the terms (wave 4 review)', async () => {
+  // Stored as the sync keeps them; the offer detection marked o1 an offer, no deal exists yet.
+  const kept = (id, over = {}) => ({ gmailId: id, threadId: `t-${id}`, at: NOW - 3600e3, direction: 'in', from: { name: 'Dana Levi', email: 'dana.levi@mhfc.co.il' }, to: [{ name: '', email: OWN }],
+    cc: [], snippet: '', attachments: [], contactIds: ['k1'], clubIds: ['mhfc'], dealIds: [], mentions: ['p1'], hidden: false, ...over });
+  const offer = (state) => ({ score: 5, hits: ['offer', 'amount'], playerIds: ['p1'], clubId: 'mhfc', contactIds: ['k1'], state });
+  const db = seedDb({ mail_messages: {
+    o1: kept('o1', { subject: 'Offer for Assaf Ackerman: EUR 300,000', snippet: 'We offer EUR 300,000 and a salary of 25,000 per month', offer: offer('new') }),
+    o2: kept('o2', { subject: 'Loan of Assaf: 2 mln', snippet: 'two million', offer: offer('proposed'), at: NOW - 7200e3 }),
+    o3: kept('o3', { subject: 'Not really an offer', snippet: 'tickets', offer: offer('dismissed'), at: NOW - 9000e3 }),
+    n1: kept('n1', { subject: 'Training ground on Sunday', snippet: 'See you there', at: NOW - 10000e3 }),
+  } });
+  assert.equal(store.moneyMail(db.read('mail_messages', 'o1')), true, 'a new offer');
+  assert.equal(store.moneyMail(db.read('mail_messages', 'o2')), true, 'a proposed offer');
+  assert.equal(store.moneyMail({ dealIds: [], offer: { state: 'opened' } }), true, 'an opened offer, even off its deal');
+  assert.equal(store.moneyMail(db.read('mail_messages', 'o3')), false, 'a dismissed one is ordinary mail');
+  assert.equal(store.moneyMail(db.read('mail_messages', 'n1')), false);
+
+  const ids = async (money) => (await store.messagesFor(db, 'club', 'mhfc', { money })).map((m) => m.id);
+  assert.deepEqual(await ids(true), ['o1', 'o2', 'o3', 'n1']);
+  assert.deepEqual(await ids(false), ['o3', 'n1'], 'no live offer mail without money');
+
+  // Golda's mail_recent: a manager asking about the club's recent mail gets no subject and no amount of the offer.
+  const ask = (role) => mailTools({ db, identity: { role, email: 'x@x.com' }, role }).mail_recent({ about: 'Maccabi Haifa', n: 10 });
+  const manager = JSON.stringify(await ask('manager'));
+  for (const leak of ['Offer for Assaf', '300,000', '25,000', '2 mln', 'two million']) assert.ok(!manager.includes(leak), `manager sees no "${leak}"`);
+  assert.match(manager, /Training ground on Sunday/);
+  const admin = await ask('admin');
+  assert.ok(admin.messages.some((m) => m.subject === 'Offer for Assaf Ackerman: EUR 300,000'), 'the admin sees it');
+});

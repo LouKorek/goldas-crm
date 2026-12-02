@@ -1489,6 +1489,7 @@ const NL = {
   'Other work': 'Ander werk',
   'Projects': 'Projecten',
   'Call recordings': 'Gespreksopnamen',
+  'Media monitoring': 'Mediamonitoring',
   'Daily ceiling, in dollars': 'Dagelijks plafond, in dollars',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Van 0 tot {max}. Bij 0 start Golda zelf geen werk.',
   'Enter a number from 0 to {max}.': 'Voer een getal van 0 tot {max} in.',
@@ -2133,6 +2134,8 @@ const NL = {
   'FIFA updates': 'FIFA-updates',
   'Transfer checklists before a window closes': 'Transferchecklists voordat een transferperiode sluit',
   'Daily, 04:15 UTC': 'Dagelijks, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Mediamonitoring van Golda (onze spelers in het nieuws)',
+  'Once a day, in the morning': 'Eén keer per dag, ’s ochtends',
   'Type country name...': 'Typ een landnaam…',
   'Select countries...': 'Kies landen…',
 
@@ -2593,6 +2596,28 @@ const NL = {
   "Golda reads PDF, Word, photo and call recording files.": "Golda leest pdf-, Word-, foto- en gespreksopnamebestanden.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "De opname is te groot: tot 14 MB (ongeveer 90 minuten). Stuur hem in delen.",
   "Attach a file (PDF, Word, photo or call recording)": "Bestand bijvoegen (pdf, Word, foto of gespreksopname)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail': 'Biedingen uit e-mail',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'E-mails die lijken op een bod voor een van onze spelers. Er wordt geen deal geopend zolang u niet akkoord gaat.',
+  'Not an offer': 'Geen bod',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Lees de e-mail met het bod van {club} over {players} ("{subject}", {date}) en maak een conceptdeal.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': '"{subject}" markeren als geen bod? Golda stelt het niet meer voor; de e-mail zelf blijft in Gmail.',
+  'Marked as not an offer.': 'Gemarkeerd als geen bod.',
+  'Mark as not an offer': 'Markeren als geen bod',
+  'Could not load the offers from mail.': 'De biedingen uit e-mail konden niet worden geladen.',
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'In de media',
+  'News': 'Nieuws',
+  'Interview': 'Interview',
+  'Match report': 'Wedstrijdverslag',
+  'Transfer talk': 'Transferpraat',
+  'Injury': 'Blessure',
+  'Rumour': 'Gerucht',
+  'Not about this player': 'Gaat niet over deze speler',
+  'Hide "{title}"? Golda will not add this page to this player again.': '"{title}" verbergen? Golda voegt deze pagina niet meer toe aan deze speler.',
+  'Hidden. Golda will not show this page again.': 'Verborgen. Golda toont deze pagina niet meer.',
+  'Golda\'s last check: {date}': 'Laatste controle van Golda: {date}',
 };
 
 export default NL;

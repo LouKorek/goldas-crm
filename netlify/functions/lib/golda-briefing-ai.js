@@ -32,14 +32,23 @@ const SYSTEM_LINES = [
   'Use what you remember (the memories) to decide what matters to this person, but do not quote them.',
 ];
 const SYSTEM = SYSTEM_LINES.join('\n');
-// Wave 3: the person's projects (lib/golda-project-run.js forBriefing), a numbered
-// section of its own before the last line, in the prompt only when there are any.
-const PROJECTS_LINE = '10. *פרויקטים:* (projects: what moved, what waits for the agent) for each project in projects, its title, then what moved and what waits for the agent, short; a project with quiet true and nothing else gets one line that nothing moved this week. Only these facts, never a step that is not in them.';
+// Optional numbered sections before the last line, each in the prompt only when its
+// list has something, in this order, numbered from 10 (the last line moves down):
+// wave 3, the person's projects (lib/golda-project-run.js forBriefing);
+// wave 4, offers from mail waiting for an admin (lib/golda-offers.js forBriefing, facts only)
+// and the mentions of our players found in the last day (lib/golda-media.js forBriefing).
+const PROJECTS_BODY = '*פרויקטים:* (projects: what moved, what waits for the agent) for each project in projects, its title, then what moved and what waits for the agent, short; a project with quiet true and nothing else gets one line that nothing moved this week. Only these facts, never a step that is not in them.';
+const OFFERS_BODY = '*הצעות ממייל שמחכות לך:* (mailOffers: offers from mail waiting for the agent) one line each: the club, the players named, the subject and the date, then that Golda can prepare a deal draft when asked. Only these facts; no amount, no term, nothing the mail might say.';
+const MEDIA_BODY = '*בתקשורת:* (media: pages about our players found in the last day) one line each: the player, the title, the site and the link, as given; kind rumour is called a rumour (שמועה); tone is a reading, not a fact. Only these facts, never what the page might say beyond its title.';
+const OPTIONAL = [['projects', PROJECTS_BODY], ['mailOffers', OFFERS_BODY], ['media', MEDIA_BODY]];
 
-/** The prompt for these facts: the projects section only when there are projects. */
+/** The prompt for these facts: each optional section only when its list is not empty. */
 function systemFor(facts = {}) {
-  if (!Array.isArray(facts.projects) || !facts.projects.length) return SYSTEM;
-  return SYSTEM_LINES.flatMap((l) => (l.startsWith('10. The last line') ? [PROJECTS_LINE, l.replace(/^10\./, '11.')] : [l])).join('\n');
+  const extra = OPTIONAL.filter(([key]) => Array.isArray(facts[key]) && facts[key].length).map(([, body]) => body);
+  if (!extra.length) return SYSTEM;
+  return SYSTEM_LINES.flatMap((l) => (l.startsWith('10. The last line')
+    ? [...extra.map((body, i) => `${10 + i}. ${body}`), l.replace(/^10\./, `${10 + extra.length}.`)]
+    : [l])).join('\n');
 }
 
 const firstLine = (name, today) => `*בוקר טוב, ${name}* ☀️ ${fmtDate(today)}`;
@@ -57,7 +66,7 @@ function shapeBriefing(text, name, today) {
 }
 
 /** The facts the model sees, kept small. */
-function briefingFacts({ name, today, games = [], alerts = [], changes24h = [], deals = [], requirements = [], memories = [], opportunities = [], weekAhead = [], transferWindows = null, projects = [] }) {
+function briefingFacts({ name, today, games = [], alerts = [], changes24h = [], deals = [], requirements = [], memories = [], opportunities = [], weekAhead = [], transferWindows = null, projects = [], offers = [], media = [] }) {
   const openDeals = deals.filter((d) => !d.closedAt && !isClosedStage(d.stage));
   const openReqs = requirements.filter((r) => (r.status || 'open') === 'open');
   return {
@@ -86,6 +95,23 @@ function briefingFacts({ name, today, games = [], alerts = [], changes24h = [], 
       moved: (Array.isArray(p.moved) ? p.moved : []).slice(0, 8).map((x) => String(x).slice(0, 200)),
       waiting: (Array.isArray(p.waiting) ? p.waiting : []).slice(0, 8).map((x) => String(x).slice(0, 200)),
       quiet: Boolean(p.quiet),
+    })) } : {}),
+    // Wave 4: each only when it has rows; absent otherwise, so the facts are as they were.
+    // Offers come only for a reader with 'money' (the caller and forBriefing both check); facts, never the mail's text.
+    ...(Array.isArray(offers) && offers.length ? { mailOffers: offers.slice(0, 5).map((o) => ({
+      club: String(o.club || '').slice(0, 80),
+      players: (Array.isArray(o.players) ? o.players : []).slice(0, 4).map((x) => String(x).slice(0, 80)),
+      subject: String(o.subject || '').slice(0, 140),
+      date: String(o.date || '').slice(0, 10),
+    })) } : {}),
+    ...(Array.isArray(media) && media.length ? { media: media.slice(0, 5).map((m) => ({
+      player: String(m.player || '').slice(0, 80),
+      title: String(m.title || '').slice(0, 140),
+      host: String(m.host || '').slice(0, 80),
+      url: String(m.url || '').slice(0, 500),
+      kind: String(m.kind || ''),
+      tone: String(m.tone || ''),
+      date: String(m.date || '').slice(0, 10),
     })) } : {}),
   };
 }

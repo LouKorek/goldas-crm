@@ -1427,6 +1427,7 @@ const HR = {
   'Other work': 'Ostali rad',
   'Projects': 'Projekti',
   'Call recordings': 'Snimke poziva',
+  'Media monitoring': 'Praćenje medija',
   'Daily ceiling, in dollars': 'Dnevna gornja granica, u dolarima',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Od 0 do {max}. Na 0 Golda sama ne započinje nikakav rad.',
   'Enter a number from 0 to {max}.': 'Unesite broj od 0 do {max}.',
@@ -2062,6 +2063,8 @@ const HR = {
   'FIFA updates': 'Novosti FIFA-e',
   'Transfer checklists before a window closes': 'Popisi za provjeru transfera prije zatvaranja prijelaznog roka',
   'Daily, 04:15 UTC': 'Dnevno, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Goldino praćenje medija (naši igrači u vijestima)',
+  'Once a day, in the morning': 'Jednom dnevno, ujutro',
   'Type country name...': 'Upišite naziv države…',
   'Select countries...': 'Odaberite države…',
 
@@ -2522,6 +2525,28 @@ const HR = {
   "Golda reads PDF, Word, photo and call recording files.": "Golda čita PDF, Word, fotografije i snimke poziva.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Snimka je prevelika: do 14 MB (oko 90 minuta). Pošaljite je u dijelovima.",
   "Attach a file (PDF, Word, photo or call recording)": "Priloži datoteku (PDF, Word, fotografija ili snimka poziva)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail': 'Ponude iz e-pošte',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'E-poruke koje izgledaju kao ponuda za nekog od naših igrača. Nijedan posao se ne otvara dok vi ne odobrite.',
+  'Not an offer': 'Nije ponuda',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Pročitaj e-poruku s ponudom od {club} o {players} („{subject}”, {date}) i pripremi nacrt posla.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Označiti „{subject}” kao da nije ponuda? Golda ga prestaje predlagati; sama poruka ostaje u Gmailu.',
+  'Marked as not an offer.': 'Označeno da nije ponuda.',
+  'Mark as not an offer': 'Označi da nije ponuda',
+  'Could not load the offers from mail.': 'Ponude iz e-pošte nije bilo moguće učitati.',
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'U medijima',
+  'News': 'Vijest',
+  'Interview': 'Intervju',
+  'Match report': 'Izvještaj s utakmice',
+  'Transfer talk': 'Priča o transferu',
+  'Injury': 'Ozljeda',
+  'Rumour': 'Glasina',
+  'Not about this player': 'Nije o ovom igraču',
+  'Hide "{title}"? Golda will not add this page to this player again.': 'Sakriti „{title}”? Golda ovu stranicu više neće dodavati ovom igraču.',
+  'Hidden. Golda will not show this page again.': 'Sakriveno. Golda ovu stranicu više neće prikazivati.',
+  'Golda\'s last check: {date}': 'Goldina zadnja provjera: {date}',
 };
 
 export default HR;

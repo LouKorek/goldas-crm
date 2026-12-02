@@ -76,6 +76,7 @@ const JOB_EN = {
   'golda-player-sends': ['Golda’s messages to players', 'Checked every 10 minutes, 08:00–22:00'],
   'gmail-sync': ['Emails from Gmail to the records', 'Every 15 minutes, while the inbox is connected'],
   'golda-radar': ['Golda’s market radar (news, injuries, coaches)', 'Every 3 hours, 07:00–22:00'],
+  'golda-media': ['Golda’s media monitoring (our players in the news)', 'Once a day, in the morning'],
   'migrate': ['Data migrations', 'After every deploy'],
   'golda-research': ['Golda’s in-depth research (PDF)', 'On request; a stuck research is checked every 10 minutes'],
   'fifa-windows': ['FIFA transfer windows check', 'Weekly, Monday 04:00 UTC'],
@@ -230,7 +231,7 @@ const Gauge = (props) => <Card><GaugeBody {...props} /></Card>;
 // the other. The numbers come from the golda-cost function; the ceiling is
 // the one thing set here.
 const usd = (n) => `$${(Number(n) || 0).toFixed(2)}`;
-const COST_KINDS = [['chat', 'Chats'], ['factcheck', 'Fact checks'], ['briefing', 'Briefings'], ['scouting', 'Scouting'], ['radar', 'Radar'], ['research', 'Research'], ['review', 'Reviews'], ['deal', 'Deal work'], ['eval', 'Nightly quality test'], ['project', 'Projects'], ['transcribe', 'Call recordings'], ['other', 'Other work']];
+const COST_KINDS = [['chat', 'Chats'], ['factcheck', 'Fact checks'], ['briefing', 'Briefings'], ['scouting', 'Scouting'], ['radar', 'Radar'], ['research', 'Research'], ['review', 'Reviews'], ['deal', 'Deal work'], ['eval', 'Nightly quality test'], ['project', 'Projects'], ['transcribe', 'Call recordings'], ['media', 'Media monitoring'], ['other', 'Other work']];
 const WIDE = { gridColumn: '1 / -1' };
 const CostRow = ({ label, value, note, strong, first }) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, padding: '6px 0', borderTop: first ? 'none' : '1px solid var(--rule)', fontSize: 12.5 }}>

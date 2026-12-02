@@ -220,8 +220,8 @@ const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;
 const unescape = (s) => String(s || '').replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (m) => ENTITIES[m] || m);
 const htmlText = (h) => unescape(String(h || '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' '));
 
-/** The plain text of a message (in memory only) and the names of its attachments. */
-function walkParts(payload) {
+/** The plain text of a message (in memory only, up to `chars`) and the names of its attachments. */
+function walkParts(payload, chars = SCAN_CHARS) {
   const plain = [];
   const html = [];
   const files = [];
@@ -234,7 +234,7 @@ function walkParts(payload) {
   };
   visit(payload);
   const text = plain.length ? plain.join('\n') : html.map(htmlText).join('\n');
-  return { text: text.slice(0, SCAN_CHARS), files: files.slice(0, ATTACH_MAX), hasAttachments: files.length > 0 };
+  return { text: text.slice(0, chars), files: files.slice(0, ATTACH_MAX), hasAttachments: files.length > 0 };
 }
 
 /** A Gmail message (format=full) → the fields that may be kept, plus the text to scan (not kept). */
@@ -336,6 +336,20 @@ async function rematch(db, book, now) {
 }
 
 /**
+ * The offer signal of one stored message (lib/golda-offers.js signalFor, wave 4),
+ * or null. Required here, not at the top, so lib/golda-offers.js may require this
+ * file. A failure there never stops the sync: the message is stored without it.
+ */
+async function offerFieldFor(args) {
+  try {
+    const offer = await require('./golda-offers.js').signalFor(args);
+    return offer && typeof offer === 'object' ? offer : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * One sync run. Returns a small summary; throws on a real failure.
  *   enable()   switches the Gmail API on (the service account), tried at most once a day
  */
@@ -350,7 +364,8 @@ async function syncMailbox(db, { fetchImpl = fetch, now = Date.now(), job = { no
   try {
     const profile = await get('profile');
     const own = String(profile.emailAddress || pub.address || '').toLowerCase();
-    const book = buildBook({ ...(await loadRecords(db)), own });
+    const recs = await loadRecords(db);
+    const book = buildBook({ ...recs, own });
     const counts = { emails: book.emails.size, domains: book.domains.size };
     const status = { address: own, api: { state: 'on', at: now }, book: counts, lastError: null };
     if (!book.terms.length) {
@@ -392,6 +407,9 @@ async function syncMailbox(db, { fetchImpl = fetch, now = Date.now(), job = { no
       const who = mentions(scan, book.targets);
       const rec = recordFor(fields, who, book, now);
       if (!linked(rec)) { skipped += 1; continue; }        // matches nothing: not kept
+      // Wave 4: an offer from a club naming one of our players gets a small `offer` field (words and ids, never text).
+      const offer = await offerFieldFor({ db, fields, scan, rec, players: recs.players, now });
+      if (offer) rec.offer = offer;
       await db.collection(MESSAGES).doc(id).set(rec);
       stored += 1;
     }
@@ -426,8 +444,17 @@ const FIELD = { deal: 'dealIds', club: 'clubIds', contact: 'contactIds' };
 async function messagesFor(db, kind, id, { money = false } = {}) {
   if (!FIELD[kind] || !id) return [];
   const snap = await db.collection(MESSAGES).where(FIELD[kind], 'array-contains', String(id)).get();
-  return rows(snap).filter((m) => !m.hidden && (money || !(m.dealIds || []).length)).sort((a, b) => (b.at || 0) - (a.at || 0));
+  return rows(snap).filter((m) => !m.hidden && (money || !moneyMail(m))).sort((a, b) => (b.at || 0) - (a.at || 0));
 }
+
+/** The offer states of a message that is still an offer (lib/golda-offers.js): waiting, or opened as a deal. */
+const OFFER_LIVE = ['new', 'proposed', 'opened'];
+/**
+ * Mail only a role with 'money' sees: a message linked to a deal, or one the
+ * offer detection marked as an offer (wave 4) that was not dismissed, even
+ * before any deal exists. Its subject and snippet carry the offer's terms.
+ */
+const moneyMail = (m) => !!m && ((m.dealIds || []).length > 0 || !!(m.offer && OFFER_LIVE.includes(m.offer.state)));
 
 /** A stored message as the browser gets it (no internal fields). */
 const forScreen = (m) => ({
@@ -460,6 +487,36 @@ async function readOne(db, id) {
   const snap = await ref.get();
   if (!snap.exists) throw new Error('message not found');
   return { ref, m: snap.data() };
+}
+
+/**
+ * The text of one stored message, read again from Gmail for one turn of Golda's
+ * (wave 4, mail_offers). Only a message the sync kept (in mail_messages, not
+ * hidden) is read; anything else answers 'gone', as a message deleted in Gmail does.
+ * The text is returned to the caller and nothing else: it is never written,
+ * logged or put in an error here.
+ *   → { ok: true, text, fields } | { ok: false, reason: 'not_connected' | 'gone' }
+ */
+async function readBody(db, gmailId, { fetchImpl = fetch, env = process.env, now = Date.now(), maxChars = 12000 } = {}) {
+  const id = String(gmailId || '');
+  if (!id) return { ok: false, reason: 'gone' };
+  const snap = await db.collection(MESSAGES).doc(id).get();
+  if (!snap.exists || (snap.data() || {}).hidden) return { ok: false, reason: 'gone' };
+  const pub = await auth.publicStatus(db);
+  if (!pub.connected) return { ok: false, reason: 'not_connected' };
+  const token = await auth.accessToken(db, { env, fetchImpl, now }).catch(() => null);
+  if (!token) return { ok: false, reason: 'not_connected' };
+  let msg;
+  try {
+    msg = await auth.gmailGet(token, `messages/${encodeURIComponent(id)}?format=full`, fetchImpl);
+  } catch (e) {
+    if (e && (e.status === 404 || e.status === 400)) return { ok: false, reason: 'gone' };
+    throw new Error(`gmail read failed (${(e && e.status) || 'error'})`);   // the status only, never the message's content
+  }
+  const chars = Math.max(1, Math.min(Number(maxChars) || 12000, 50000));
+  const { fields } = readMessage(msg);
+  const { text } = walkParts(msg.payload, chars);
+  return { ok: true, text, fields };
 }
 
 /** Put a message on these deals (and their clubs) by hand; an empty list takes it off every deal. */
@@ -507,4 +564,5 @@ module.exports = {
   MESSAGES, STATE, FIRST_DAYS, MAX_FETCH,
   buildBook, matchParticipants, mentions, dealsFor, autoLinks, effective, parseAddressList, readMessage, recordFor, searches,
   syncMailbox, rematch, messagesFor, threadsOf, forScreen, setDeals, hide, resetLinks, disconnect, countLinked,
+  readBody, moneyMail,
 };

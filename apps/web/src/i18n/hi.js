@@ -1488,6 +1488,7 @@ const HI = {
   'Other work': 'अन्य काम',
   'Projects': 'प्रोजेक्ट',
   'Call recordings': 'कॉल रिकॉर्डिंग',
+  'Media monitoring': 'मीडिया निगरानी',
   'Daily ceiling, in dollars': 'दैनिक सीमा, डॉलर में',
   'From 0 to {max}. At 0 Golda starts no work by herself.': '0 से {max} तक। 0 पर गोल्डा खुद कोई काम शुरू नहीं करती।',
   'Enter a number from 0 to {max}.': '0 से {max} तक की संख्या दर्ज करें।',
@@ -2132,6 +2133,8 @@ const HI = {
   'FIFA updates': 'FIFA अपडेट',
   'Transfer checklists before a window closes': 'विंडो बंद होने से पहले ट्रांसफ़र चेकलिस्ट',
   'Daily, 04:15 UTC': 'रोज़ाना, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'गोल्डा की मीडिया निगरानी (ख़बरों में हमारे खिलाड़ी)',
+  'Once a day, in the morning': 'दिन में एक बार, सुबह',
   'Type country name...': 'देश का नाम लिखें…',
   'Select countries...': 'देश चुनें…',
 
@@ -2592,6 +2595,28 @@ const HI = {
   "Golda reads PDF, Word, photo and call recording files.": "गोल्डा PDF, Word, फ़ोटो और कॉल रिकॉर्डिंग फ़ाइलें पढ़ती है।",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "रिकॉर्डिंग बहुत बड़ी है: 14 MB तक (लगभग 90 मिनट)। इसे हिस्सों में भेजें।",
   "Attach a file (PDF, Word, photo or call recording)": "फ़ाइल जोड़ें (PDF, Word, फ़ोटो या कॉल रिकॉर्डिंग)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail': 'मेल से आए ऑफ़र',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'ऐसे मेल जो हमारे किसी खिलाड़ी के लिए ऑफ़र जैसे लगते हैं। आपकी मंज़ूरी के बिना कोई डील नहीं खोली जाती।',
+  'Not an offer': 'ऑफ़र नहीं है',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': '{club} का {players} के बारे में ऑफ़र वाला मेल ("{subject}", {date}) पढ़ो और डील का ड्राफ़्ट तैयार करो।',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': '"{subject}" को ऑफ़र नहीं के रूप में चिह्नित करें? गोल्डा इसे सुझाना बंद कर देगी; मेल ख़ुद Gmail में रहेगा।',
+  'Marked as not an offer.': 'ऑफ़र नहीं के रूप में चिह्नित किया गया।',
+  'Mark as not an offer': 'ऑफ़र नहीं के रूप में चिह्नित करें',
+  'Could not load the offers from mail.': 'मेल से आए ऑफ़र लोड नहीं हो सके।',
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'मीडिया में',
+  'News': 'ख़बर',
+  'Interview': 'इंटरव्यू',
+  'Match report': 'मैच रिपोर्ट',
+  'Transfer talk': 'ट्रांसफ़र की चर्चा',
+  'Injury': 'चोट',
+  'Rumour': 'अफ़वाह',
+  'Not about this player': 'इस खिलाड़ी के बारे में नहीं',
+  'Hide "{title}"? Golda will not add this page to this player again.': '"{title}" छिपाएँ? गोल्डा यह पेज इस खिलाड़ी में दोबारा नहीं जोड़ेगी।',
+  'Hidden. Golda will not show this page again.': 'छिपा दिया गया। गोल्डा यह पेज फिर नहीं दिखाएगी।',
+  'Golda\'s last check: {date}': 'गोल्डा की आख़िरी जाँच: {date}',
 };
 
 export default HI;

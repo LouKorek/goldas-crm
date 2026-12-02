@@ -20,7 +20,7 @@
 // Money: agency money (commission, payments, any amount) never goes into a
 // note or a task, for any role. Whatever matches the wording below is moved to
 // notSaved, and the prompt tells Golda to say money in the chat to an admin only.
-const { can } = require('@goldas/domain');
+const { can, mentionsAmount } = require('@goldas/domain');
 const { CALLS_READY } = require('./golda-recording.js');
 
 const TTL_MS = 24 * 60 * 60 * 1000;
@@ -38,7 +38,9 @@ const MONEY = [
   /(עמלה|עמלת|עמלות|דמי סוכן|דמי סוכנות|דמי תיווך|תשלום|תשלומים|לשלם|שולם|משכורת|שכר|בונוס|אחוז|יורו|דולר|שקל|ש"ח|ש״ח|חשבונית)/,
   /(عمولة|عمولات|دفعة|دفعات|راتب|رواتب|يورو|دولار|شيكل|نسبة|فاتورة)/,
 ];
-const hasMoney = (s) => MONEY.some((re) => re.test(String(s || '')));
+// Plus any amount written without a currency sign ("1.2 million", "300 אלף", "2 mln", "fee 300,000"):
+// @goldas/domain mentionsAmount, shared with lib/golda-offers.js and the meeting brief's talks.
+const hasMoney = (s) => MONEY.some((re) => re.test(String(s || ''))) || mentionsAmount(String(s || ''));
 
 const TOOL_DEFS = [
   { name: 'call_review',

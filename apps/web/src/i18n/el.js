@@ -1489,6 +1489,7 @@ const EL = {
   'Other work': 'Άλλη εργασία',
   'Projects': 'Έργα',
   'Call recordings': 'Ηχογραφήσεις κλήσεων',
+  'Media monitoring': 'Παρακολούθηση μέσων',
   'Daily ceiling, in dollars': 'Ημερήσιο όριο, σε δολάρια',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Από 0 έως {max}. Στο 0 η Γκόλντα δεν ξεκινά καμία εργασία μόνη της.',
   'Enter a number from 0 to {max}.': 'Εισαγάγετε αριθμό από 0 έως {max}.',
@@ -2133,6 +2134,8 @@ const EL = {
   'FIFA updates': 'Ενημερώσεις FIFA',
   'Transfer checklists before a window closes': 'Λίστες ελέγχου μεταγραφής πριν κλείσει μια περίοδος',
   'Daily, 04:15 UTC': 'Καθημερινά, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Παρακολούθηση μέσων της Γκόλντα (οι παίκτες μας στις ειδήσεις)',
+  'Once a day, in the morning': 'Μία φορά την ημέρα, το πρωί',
   'Type country name...': 'Πληκτρολογήστε όνομα χώρας…',
   'Select countries...': 'Επιλέξτε χώρες…',
 
@@ -2593,6 +2596,28 @@ const EL = {
   "Golda reads PDF, Word, photo and call recording files.": "Η Γκόλντα διαβάζει αρχεία PDF, Word, φωτογραφίες και ηχογραφήσεις κλήσεων.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Η ηχογράφηση είναι πολύ μεγάλη: έως 14 MB (περίπου 90 λεπτά). Στείλτε την σε μέρη.",
   "Attach a file (PDF, Word, photo or call recording)": "Επισύναψη αρχείου (PDF, Word, φωτογραφία ή ηχογράφηση κλήσης)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail': 'Προσφορές από email',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'Email που μοιάζουν με προσφορά για κάποιον παίκτη μας. Καμία συμφωνία δεν ανοίγει χωρίς τη δική σας έγκριση.',
+  'Not an offer': 'Δεν είναι προσφορά',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Διάβασε το email προσφοράς από {club} για {players} («{subject}», {date}) και ετοίμασε προσχέδιο συμφωνίας.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Να σημειωθεί το «{subject}» ως μη προσφορά; Η Γκόλντα σταματά να το προτείνει· το ίδιο το email μένει στο Gmail.',
+  'Marked as not an offer.': 'Σημειώθηκε ως μη προσφορά.',
+  'Mark as not an offer': 'Σήμανση ως μη προσφορά',
+  'Could not load the offers from mail.': 'Δεν ήταν δυνατή η φόρτωση των προσφορών από email.',
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'Στα μέσα ενημέρωσης',
+  'News': 'Είδηση',
+  'Interview': 'Συνέντευξη',
+  'Match report': 'Ρεπορτάζ αγώνα',
+  'Transfer talk': 'Μεταγραφική συζήτηση',
+  'Injury': 'Τραυματισμός',
+  'Rumour': 'Φήμη',
+  'Not about this player': 'Δεν αφορά αυτόν τον παίκτη',
+  'Hide "{title}"? Golda will not add this page to this player again.': 'Απόκρυψη του «{title}»; Η Γκόλντα δεν θα προσθέσει ξανά αυτή τη σελίδα σε αυτόν τον παίκτη.',
+  'Hidden. Golda will not show this page again.': 'Αποκρύφτηκε. Η Γκόλντα δεν θα δείξει ξανά αυτή τη σελίδα.',
+  'Golda\'s last check: {date}': 'Τελευταίος έλεγχος της Γκόλντα: {date}',
 };
 
 export default EL;

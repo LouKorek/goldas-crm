@@ -1427,6 +1427,7 @@ const ZH = {
   "Other work": "其他工作",
   "Projects": "项目",
   "Call recordings": "通话录音",
+  "Media monitoring": "媒体监测",
   "Daily ceiling, in dollars": "每日上限（美元）",
   "From 0 to {max}. At 0 Golda starts no work by herself.": "0 到 {max}。为 0 时戈尔达不会自主发起任何工作。",
   "Enter a number from 0 to {max}.": "请输入 0 到 {max} 之间的数字。",
@@ -2062,6 +2063,8 @@ const ZH = {
   'FIFA updates': 'FIFA 更新',
   'Transfer checklists before a window closes': '转会窗口关闭前的转会清单',
   'Daily, 04:15 UTC': '每天 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': '戈尔达的媒体监测（新闻中的我方球员）',
+  'Once a day, in the morning': '每天一次，早上',
   'Type country name...': '输入国家名称…',
   'Select countries...': '选择国家…',
 
@@ -2522,6 +2525,28 @@ const ZH = {
   "Golda reads PDF, Word, photo and call recording files.": "戈尔达可读取 PDF、Word、照片和通话录音文件。",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "录音太大：最多 14 MB（约 90 分钟）。请分段发送。",
   "Attach a file (PDF, Word, photo or call recording)": "附加文件（PDF、Word、照片或通话录音）",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  "Offers from mail": "邮件中的报价",
+  "Mail that reads like an offer for one of our players. No deal is opened until you say so.": "看起来像是给我们某位球员的报价的邮件。在你同意之前不会开启任何交易。",
+  "Not an offer": "不是报价",
+  "Read the offer mail from {club} about {players} (\"{subject}\", {date}) and prepare a deal draft.": "阅读{club}关于{players}的报价邮件（“{subject}”，{date}），并准备一份交易草稿。",
+  "Mark \"{subject}\" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.": "将“{subject}”标记为不是报价？戈尔达将不再提议它；邮件本身仍保留在 Gmail 中。",
+  "Marked as not an offer.": "已标记为不是报价。",
+  "Mark as not an offer": "标记为不是报价",
+  "Could not load the offers from mail.": "无法加载邮件中的报价。",
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  "In the media": "媒体报道",
+  "News": "新闻",
+  "Interview": "采访",
+  "Match report": "比赛报道",
+  "Transfer talk": "转会动态",
+  "Injury": "伤病",
+  "Rumour": "传闻",
+  "Not about this player": "与该球员无关",
+  "Hide \"{title}\"? Golda will not add this page to this player again.": "要隐藏“{title}”吗？戈尔达不会再把此页面添加到该球员。",
+  "Hidden. Golda will not show this page again.": "已隐藏。戈尔达不会再显示此页面。",
+  "Golda's last check: {date}": "戈尔达的最近检查：{date}",
 };
 
 export default ZH;

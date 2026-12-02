@@ -34,3 +34,15 @@ export const listenWhatsappMeta = (cb) => later(cb, {});
 export const listenRecentInbox = (_e, cb) => later(cb, []);
 export const checkVoiceNotes = async () => ({ ok: true });
 export const enableVoiceNotes = async () => ({ ok: true });
+// The file picker of the chat (wave 3): the same rules as data/golda.js, with
+// nothing uploaded; a picked file comes back as a chip reference.
+const AUDIO = ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/ogg', 'audio/opus', 'audio/wav', 'audio/webm', 'audio/aac', 'audio/amr', 'audio/3gpp'];
+const FILE_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png', 'image/webp', 'image/gif', ...AUDIO];
+export const GOLDA_FILE_ACCEPT = [...FILE_TYPES, '.pdf', '.docx', '.m4a', '.mp3', '.ogg', '.opus', '.wav', '.aac', '.amr'].join(',');
+export const isGoldaAudio = (file) => String(file?.type || '').startsWith('audio/') || /\.(m4a|mp3|ogg|opus|wav|aac|amr)$/i.test(file?.name || '');
+export const goldaFileProblem = (file) => {
+  if (!FILE_TYPES.includes(String(file?.type || '')) && !/\.(pdf|docx|m4a|mp3|ogg|opus|wav|aac|amr)$/i.test(file?.name || '')) return 'type';
+  if (!(file.size > 0) || file.size > 15 * 1024 * 1024) return isGoldaAudio(file) ? 'audio_size' : 'size';
+  return null;
+};
+export const attachForGolda = async (file) => ({ fileId: `mock_${now}`, name: file.name, type: file.type, size: file.size });

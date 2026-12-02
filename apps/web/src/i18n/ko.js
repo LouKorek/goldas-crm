@@ -1427,6 +1427,7 @@ const KO = {
   "Other work": "기타 작업",
   "Projects": "프로젝트",
   "Call recordings": "통화 녹음",
+  "Media monitoring": "미디어 모니터링",
   "Daily ceiling, in dollars": "일일 한도(달러)",
   "From 0 to {max}. At 0 Golda starts no work by herself.": "0부터 {max}까지. 0이면 골다는 스스로 작업을 시작하지 않습니다.",
   "Enter a number from 0 to {max}.": "0부터 {max} 사이의 숫자를 입력하세요.",
@@ -2062,6 +2063,8 @@ const KO = {
   'FIFA updates': 'FIFA 업데이트',
   'Transfer checklists before a window closes': '이적 기간 마감 전 이적 체크리스트',
   'Daily, 04:15 UTC': '매일 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': '골다의 미디어 모니터링(뉴스 속 우리 선수)',
+  'Once a day, in the morning': '하루 한 번, 아침',
   'Type country name...': '국가 이름 입력…',
   'Select countries...': '국가 선택…',
 
@@ -2522,6 +2525,28 @@ const KO = {
   "Golda reads PDF, Word, photo and call recording files.": "골다는 PDF, Word, 사진, 통화 녹음 파일을 읽습니다.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "녹음이 너무 큽니다: 최대 14 MB(약 90분). 나눠서 보내 주세요.",
   "Attach a file (PDF, Word, photo or call recording)": "파일 첨부(PDF, Word, 사진 또는 통화 녹음)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  "Offers from mail": "메일로 온 제안",
+  "Mail that reads like an offer for one of our players. No deal is opened until you say so.": "우리 선수에 대한 제안으로 보이는 메일입니다. 승인하기 전에는 어떤 거래도 열리지 않습니다.",
+  "Not an offer": "제안 아님",
+  "Read the offer mail from {club} about {players} (\"{subject}\", {date}) and prepare a deal draft.": "{club}에서 온 {players} 관련 제안 메일(\"{subject}\", {date})을 읽고 거래 초안을 준비해 줘.",
+  "Mark \"{subject}\" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.": "\"{subject}\"을(를) 제안 아님으로 표시할까요? 골다는 더 이상 제안하지 않으며, 메일 자체는 Gmail에 남습니다.",
+  "Marked as not an offer.": "제안 아님으로 표시했습니다.",
+  "Mark as not an offer": "제안 아님으로 표시",
+  "Could not load the offers from mail.": "메일로 온 제안을 불러오지 못했습니다.",
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  "In the media": "미디어 보도",
+  "News": "뉴스",
+  "Interview": "인터뷰",
+  "Match report": "경기 리포트",
+  "Transfer talk": "이적 이야기",
+  "Injury": "부상",
+  "Rumour": "루머",
+  "Not about this player": "이 선수에 관한 것이 아님",
+  "Hide \"{title}\"? Golda will not add this page to this player again.": "\"{title}\"을(를) 숨길까요? 골다는 이 페이지를 이 선수에게 다시 추가하지 않습니다.",
+  "Hidden. Golda will not show this page again.": "숨겼습니다. 골다는 이 페이지를 다시 보여 주지 않습니다.",
+  "Golda's last check: {date}": "골다의 마지막 확인: {date}",
 };
 
 export default KO;

@@ -61,11 +61,11 @@ async function noteInChat(db, identity, { text, buttons = [], kind = 'nudge', no
  *              buttons can be traced back to it (lib/golda-taps.js)
  *   preview    the message in one line, for a template outside the 24-hour
  *              window (lib/wa-outbox.js); the full text follows its button
- *   send  the hourly run's sender (tests inject it): (u, body, kind, buttons, ref, preview) → { state }
+ *   send  the hourly run's sender (tests inject it): (u, body, kind, buttons, ref, preview, { expiresAt, carryOnly }) → { state }
  */
 async function nudge(db, u, { body, buttons = [], kind = 'nudge', remember = false, carryOnly = false, expiresAt = null, ref = null, preview = '' }, { now = Date.now(), send = null, job = null } = {}) {
   const r = send
-    ? await send(u, body, kind, buttons, ref, preview)
+    ? await send(u, body, kind, buttons, ref, preview, { expiresAt, carryOnly })
     : await outbox.deliver(db, { to: u.phone, body, kind, buttons, carryOnly, expiresAt, ref, preview }, { now });
   // Job notes hold states only: never the address, the number or an error's text, which could carry either.
   if (r && r.state === 'queued' && job) job.note(`${kind}: window closed, queued`);

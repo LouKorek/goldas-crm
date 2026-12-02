@@ -1460,6 +1460,7 @@ const RU = {
   'Other work': 'Другая работа',
   'Projects': 'Проекты',
   'Call recordings': 'Записи звонков',
+  'Media monitoring': 'Мониторинг СМИ',
   'Daily ceiling, in dollars': 'Дневной лимит, в долларах',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'От 0 до {max}. При 0 Голда ничего не начинает сама.',
   'Enter a number from 0 to {max}.': 'Введите число от 0 до {max}.',
@@ -2101,6 +2102,8 @@ const RU = {
   'FIFA updates': 'Обновления FIFA',
   'Transfer checklists before a window closes': 'Чек-листы трансферов перед закрытием окна',
   'Daily, 04:15 UTC': 'Ежедневно, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Мониторинг СМИ Голды (наши игроки в новостях)',
+  'Once a day, in the morning': 'Раз в день, утром',
   'Type country name...': 'Введите название страны…',
   'Select countries...': 'Выберите страны…',
 
@@ -2561,6 +2564,28 @@ const RU = {
   "Golda reads PDF, Word, photo and call recording files.": "Голда читает PDF, Word, фото и записи звонков.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Запись слишком большая: до 14 MB (около 90 минут). Отправьте её частями.",
   "Attach a file (PDF, Word, photo or call recording)": "Прикрепить файл (PDF, Word, фото или запись звонка)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail': 'Предложения из почты',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'Письма, похожие на предложение по одному из наших игроков. Ни одна сделка не открывается без вашего согласия.',
+  'Not an offer': 'Не предложение',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Прочитай письмо с предложением от {club} по {players} («{subject}», {date}) и подготовь черновик сделки.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Отметить «{subject}» как не предложение? Голда перестанет его предлагать; само письмо останется в Gmail.',
+  'Marked as not an offer.': 'Отмечено как не предложение.',
+  'Mark as not an offer': 'Отметить как не предложение',
+  'Could not load the offers from mail.': 'Не удалось загрузить предложения из почты.',
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'В СМИ',
+  'News': 'Новость',
+  'Interview': 'Интервью',
+  'Match report': 'Отчёт о матче',
+  'Transfer talk': 'Трансферная тема',
+  'Injury': 'Травма',
+  'Rumour': 'Слух',
+  'Not about this player': 'Не об этом игроке',
+  'Hide "{title}"? Golda will not add this page to this player again.': 'Скрыть «{title}»? Голда больше не добавит эту страницу к этому игроку.',
+  'Hidden. Golda will not show this page again.': 'Скрыто. Голда больше не покажет эту страницу.',
+  'Golda\'s last check: {date}': 'Последняя проверка Голды: {date}',
 };
 
 export default RU;
