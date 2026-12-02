@@ -782,6 +782,9 @@ html[data-theme="dark"] .iconbtn .dot { color: #1A0B0A; }
      scroll as one page: their tables grow to their rows instead of opening
      a second scroll inside the page. */
   .main-content > :not(.table-page) .table-wrap { max-height: none; }
+  /* Such a table only scrolls sideways, so a wheel over it must still move
+     the page: `contain` would stop the scroll at the table's edge. */
+  .main-content > :not(.table-page) .table-wrap { overscroll-behavior: auto; }
 }
 
 /* The same on the phone. The pane under the top bar is the scroller there;
