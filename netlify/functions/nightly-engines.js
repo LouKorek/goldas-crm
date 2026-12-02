@@ -79,6 +79,8 @@ async function runOrphanCleanup(db, data, job) {
   binned.docs.forEach((d) => collect(d.data()));
   // A research dossier's PDF belongs to its job (golda_research/{id}.file): it stays as long as the dossier does.
   (await db.collection('golda_research').get()).docs.forEach((d) => { const f = (d.data() || {}).file; if (f && f.fileId) referenced.add(String(f.fileId)); });
+  // A FIFA library document's PDF (fifa_documents/{id}.file), deleted rows included: they keep their file.
+  (await db.collection('fifa_documents').get()).docs.forEach((d) => { const f = (d.data() || {}).file; if (f && f.fileId) referenced.add(String(f.fileId)); });
   const files = await db.collection('files').get();
   const cutoff = Date.now() - ORPHAN_MIN_AGE_MS;
   const orphans = files.docs.filter((d) => {
