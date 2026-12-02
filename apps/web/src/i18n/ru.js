@@ -2508,6 +2508,7 @@ const RU = {
   "The former association has 72 hours to deliver it": "У прежней федерации есть 72 часов, чтобы выдать его",
   "The window category is the player's (men or women).": "Категория окна определяется игроком (мужчины или женщины).",
   "Estimate only. Not a legal determination.": "Только оценка. Не является юридическим заключением.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default RU;

@@ -2539,6 +2539,7 @@ const IT = {
   "The former association has 72 hours to deliver it": "La federazione precedente ha 72 ore per rilasciarlo",
   "The window category is the player's (men or women).": "La categoria della finestra è quella del giocatore (maschile o femminile).",
   "Estimate only. Not a legal determination.": "Solo una stima. Non è una valutazione legale.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default IT;

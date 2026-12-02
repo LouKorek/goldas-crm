@@ -2469,6 +2469,7 @@ const CS = {
   "The former association has 72 hours to deliver it": "Bývalý svaz má na jeho vydání 72 hodin",
   "The window category is the player's (men or women).": "Kategorie okna je podle hráče (muži nebo ženy).",
   "Estimate only. Not a legal determination.": "Pouze odhad. Nejde o právní posouzení.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default CS;

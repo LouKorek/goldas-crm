@@ -2540,6 +2540,7 @@ const NL = {
   "The former association has 72 hours to deliver it": "De vorige bond heeft 72 uur om het af te geven",
   "The window category is the player's (men or women).": "De categorie van de transferperiode is die van de speler (mannen of vrouwen).",
   "Estimate only. Not a legal determination.": "Alleen een schatting. Geen juridische vaststelling.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default NL;

@@ -2540,6 +2540,7 @@ const PT = {
   "The former association has 72 hours to deliver it": "A federação anterior tem 72 horas para o emitir",
   "The window category is the player's (men or women).": "A categoria da janela é a do jogador (masculino ou feminino).",
   "Estimate only. Not a legal determination.": "Apenas uma estimativa. Não é uma determinação jurídica.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default PT;

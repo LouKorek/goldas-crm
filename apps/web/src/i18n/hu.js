@@ -2469,6 +2469,7 @@ const HU = {
   "The former association has 72 hours to deliver it": "A korábbi szövetségnek 72 óra áll rendelkezésére a kiadásra",
   "The window category is the player's (men or women).": "Az átigazolási időszak kategóriája a játékosé (férfi vagy női).",
   "Estimate only. Not a legal determination.": "Csak becslés. Nem jogi döntés.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default HU;

@@ -2540,6 +2540,7 @@ const RO = {
   "The former association has 72 hours to deliver it": "Fosta federație are 72 de ore pentru a-l elibera",
   "The window category is the player's (men or women).": "Categoria perioadei este cea a jucătorului (bărbați sau femei).",
   "Estimate only. Not a legal determination.": "Doar o estimare. Nu este o determinare juridică.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default RO;

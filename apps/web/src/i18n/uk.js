@@ -2508,6 +2508,7 @@ const UK = {
   "The former association has 72 hours to deliver it": "Попередня федерація має 72 годин, щоб видати його",
   "The window category is the player's (men or women).": "Категорія вікна визначається гравцем (чоловіки або жінки).",
   "Estimate only. Not a legal determination.": "Лише оцінка. Не є юридичним висновком.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default UK;

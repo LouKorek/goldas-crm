@@ -2539,6 +2539,7 @@ const TR = {
   "The former association has 72 hours to deliver it": "Önceki federasyonun düzenlemek için 72 saati var",
   "The window category is the player's (men or women).": "Dönem kategorisi oyuncunun kategorisidir (erkekler veya kadınlar).",
   "Estimate only. Not a legal determination.": "Yalnızca tahmindir. Hukuki bir karar değildir.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default TR;

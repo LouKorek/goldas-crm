@@ -2539,6 +2539,7 @@ const AR = {
   "The former association has 72 hours to deliver it": "أمام الاتحاد السابق 72 ساعات لإصداره",
   "The window category is the player's (men or women).": "فئة الفترة هي فئة اللاعب (رجال أو سيدات).",
   "Estimate only. Not a legal determination.": "تقدير فقط. ليس قرارًا قانونيًا.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default AR;

@@ -2539,6 +2539,7 @@ const AM = {
   "The former association has 72 hours to deliver it": "የቀድሞው ፌዴሬሽን ለመስጠት 72 ሰዓታት አሉት",
   "The window category is the player's (men or women).": "የመስኮቱ ምድብ የተጫዋቹ ነው (ወንዶች ወይም ሴቶች)።",
   "Estimate only. Not a legal determination.": "ግምት ብቻ ነው። ሕጋዊ ውሳኔ አይደለም።",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default AM;

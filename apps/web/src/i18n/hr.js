@@ -2469,6 +2469,7 @@ const HR = {
   "The former association has 72 hours to deliver it": "Bivši savez ima 72 sati da ga izda",
   "The window category is the player's (men or women).": "Kategorija prijelaznog roka je igračeva (muškarci ili žene).",
   "Estimate only. Not a legal determination.": "Samo procjena. Nije pravno utvrđenje.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default HR;

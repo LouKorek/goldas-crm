@@ -2508,6 +2508,7 @@ const PL = {
   "The former association has 72 hours to deliver it": "Poprzedni związek ma 72 godzin na jego wydanie",
   "The window category is the player's (men or women).": "Kategoria okna jest kategorią zawodnika (mężczyźni lub kobiety).",
   "Estimate only. Not a legal determination.": "Wyłącznie szacunek. Nie stanowi rozstrzygnięcia prawnego.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default PL;

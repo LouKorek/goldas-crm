@@ -2540,6 +2540,7 @@ const EL = {
   "The former association has 72 hours to deliver it": "Η προηγούμενη ομοσπονδία έχει 72 ώρες για να το εκδώσει",
   "The window category is the player's (men or women).": "Η κατηγορία της περιόδου είναι αυτή του παίκτη (άνδρες ή γυναίκες).",
   "Estimate only. Not a legal determination.": "Μόνο εκτίμηση. Δεν αποτελεί νομική κρίση.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default EL;

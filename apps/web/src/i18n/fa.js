@@ -2539,6 +2539,7 @@ const FA = {
   "The former association has 72 hours to deliver it": "فدراسیون قبلی 72 ساعت برای صدور آن فرصت دارد",
   "The window category is the player's (men or women).": "دسته پنجره نقل‌وانتقالات همان دسته بازیکن است (مردان یا زنان).",
   "Estimate only. Not a legal determination.": "فقط برآورد است. تشخیص حقوقی نیست.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default FA;

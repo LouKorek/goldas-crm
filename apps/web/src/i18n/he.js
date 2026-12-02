@@ -2538,6 +2538,7 @@ const HE = {
   "The former association has 72 hours to deliver it": "להתאחדות הקודמת יש 72 שעות למסור אותו",
   "The window category is the player's (men or women).": "קטגוריית החלון היא של השחקן (גברים או נשים).",
   "Estimate only. Not a legal determination.": "הערכה בלבד. אין זו קביעה משפטית.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default HE;

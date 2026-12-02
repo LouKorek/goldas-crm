@@ -2469,6 +2469,7 @@ const JA = {
   "The former association has 72 hours to deliver it": "前所属協会には発行まで72時間があります",
   "The window category is the player's (men or women).": "ウィンドウの区分は選手のもの（男子または女子）です。",
   "Estimate only. Not a legal determination.": "見積もりのみです。法的な判断ではありません。",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default JA;

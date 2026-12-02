@@ -2469,6 +2469,7 @@ const KO = {
   "The former association has 72 hours to deliver it": "이전 협회는 72시간 이내에 발급해야 합니다",
   "The window category is the player's (men or women).": "이적 시장 구분은 선수의 구분(남자 또는 여자)을 따릅니다.",
   "Estimate only. Not a legal determination.": "추정치일 뿐입니다. 법적 판단이 아닙니다.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default KO;

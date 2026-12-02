@@ -2539,6 +2539,7 @@ const HI = {
   "The former association has 72 hours to deliver it": "पूर्व संघ के पास इसे जारी करने के लिए 72 घंटे हैं",
   "The window category is the player's (men or women).": "विंडो की श्रेणी खिलाड़ी की होती है (पुरुष या महिला)।",
   "Estimate only. Not a legal determination.": "केवल अनुमान। यह कोई कानूनी निर्णय नहीं है।",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default HI;

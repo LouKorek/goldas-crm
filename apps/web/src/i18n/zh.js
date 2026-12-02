@@ -2469,6 +2469,7 @@ const ZH = {
   "The former association has 72 hours to deliver it": "原足协须在72小时内签发",
   "The window category is the player's (men or women).": "窗口类别以球员为准（男子或女子）。",
   "Estimate only. Not a legal determination.": "仅为估算，不构成法律认定。",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default ZH;

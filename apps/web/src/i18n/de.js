@@ -2540,6 +2540,7 @@ const DE = {
   "The former association has 72 hours to deliver it": "Der bisherige Verband hat 72 Stunden, um es auszustellen",
   "The window category is the player's (men or women).": "Die Kategorie des Transferfensters richtet sich nach dem Spieler (Männer oder Frauen).",
   "Estimate only. Not a legal determination.": "Nur eine Schätzung. Keine rechtliche Feststellung.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
 };
 
 export default DE;
