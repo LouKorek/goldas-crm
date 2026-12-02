@@ -219,7 +219,7 @@ test('a run: three searches, each recorded as research, a cleaned dossier, the P
   // To the asker only: the document, then two lines.
   assert.deepEqual(api.docs.map((d) => d.to), [LOU.phone]);
   assert.deepEqual(api.texts.map((t) => t.to), [LOU.phone]);
-  const lines = api.texts[0].body.split('\n');
+  const lines = api.texts[0].body.replace(/\u200F/g, '').split('\n');   // the invisible direction marks around English names aside
   assert.equal(lines.length, 2);
   assert.equal(lines[0], '*התחקיר על Elior Zamirov מוכן* 📑');
   assert.match(lines[1], /ממצאים עם מקור, \d+ לא מאומתים\. הערכת שווי: בין 300 ל-450 אלף אירו \(הערכה בלבד\)\.$/);
@@ -266,7 +266,7 @@ test('the day\'s ceiling is closed: the job ends politely and no model call is m
   assert.equal(api.docs.length, 0);
   assert.equal(api.texts.length, 1);
   assert.equal(api.texts[0].to, LOU.phone);
-  assert.match(api.texts[0].body, /^לו, לא התחלתי את התחקיר על Elior Zamirov: הגעתי היום לתקרת העלות/);
+  assert.match(api.texts[0].body.replace(/\u200F/g, ''), /^לו, לא התחלתי את התחקיר על Elior Zamirov: הגעתי היום לתקרת העלות/);
   assert.match(api.texts[0].body, /אפשר לבקש אותו שוב מחר/);
   assert.match(notes.join(' '), /ceiling is reached \(5 of 5 USD\): no call made/);
   assert.equal(DB.read('golda_cost', DAY).calls, 40);  // nothing was added to the ledger
@@ -307,7 +307,7 @@ test('nothing usable came back: the job fails with a state word and the asker is
   const { r, row, api, pdf } = await run({ client: fakeClient(() => answer('I could not find anything.')) });
   assert.deepEqual([r.status, r.error, row.error], ['failed', 'search_failed', 'search_failed']);
   assert.equal(pdf.made.length, 0);
-  assert.match(api.texts[0].body, /לא הצלחתי להשלים את התחקיר על Elior Zamirov/);
+  assert.match(api.texts[0].body.replace(/\u200F/g, ''), /לא הצלחתי להשלים את התחקיר על Elior Zamirov/);
   assert.ok(row.costUsd > 0);                           // what it cost is still counted
 });
 

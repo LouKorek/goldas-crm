@@ -14,8 +14,9 @@
 //
 // Choices worth knowing:
 //   pt   Brazilian Portuguese ("gol", "contratação").
-//   sr   Cyrillic, the official script of Serbia (Croatian, its Latin
-//        neighbour, is its own entry).
+//   sr   Latin script (sr-Latn-RS), as the web interface writes Serbian;
+//        what people write is recognised in Latin and in Cyrillic.
+//        Croatian, its neighbour, is its own entry.
 //   zh   Simplified Chinese.
 //   ar, fa  right to left, like Hebrew; Western digits.
 //   Languages whose nouns change by case (ru, uk, pl, cs, sr, hr, el, am)
@@ -26,11 +27,11 @@ const LANGS = ['he', 'en', 'ar', 'ru', 'uk', 'fr', 'es', 'pt', 'de', 'it', 'nl',
 const RTL = new Set(['he', 'ar', 'fa']);
 const NAMES = {
   he: 'Hebrew', en: 'English', ar: 'Arabic', ru: 'Russian', uk: 'Ukrainian', fr: 'French', es: 'Spanish', pt: 'Portuguese (Brazil)', de: 'German',
-  it: 'Italian', nl: 'Dutch', ro: 'Romanian', tr: 'Turkish', el: 'Greek', am: 'Amharic', pl: 'Polish', cs: 'Czech', sr: 'Serbian (Cyrillic)',
+  it: 'Italian', nl: 'Dutch', ro: 'Romanian', tr: 'Turkish', el: 'Greek', am: 'Amharic', pl: 'Polish', cs: 'Czech', sr: 'Serbian (Latin script)',
   hr: 'Croatian', hu: 'Hungarian', fa: 'Persian', hi: 'Hindi', zh: 'Chinese (Simplified)', ja: 'Japanese', ko: 'Korean',
 };
 // The locale Intl formats a language's dates in: Western digits, Gregorian calendar.
-const LOCALE = { pt: 'pt-BR', sr: 'sr-Cyrl', zh: 'zh-CN' };
+const LOCALE = { pt: 'pt-BR', sr: 'sr-Latn-RS', zh: 'zh-CN' };
 const localeOf = (lang) => `${LOCALE[lang] || lang}-u-nu-latn-ca-gregory`;
 
 /** A language code we make things in; anything else → `fallback` ('en' unless said). */
@@ -126,7 +127,7 @@ const RESULT = {
   am: { w: ['ድል', 'ሽንፈት', 'አቻ'], with: (k, w, s, o) => `${w} ${s}፣ ተጋጣሚ፦ ${o}` },
   pl: { w: ['Wygrana', 'Porażka', 'Remis'], with: label(',', 'rywal:') },
   cs: { w: ['Výhra', 'Prohra', 'Remíza'], with: label(',', 'soupeř:') },
-  sr: { w: ['Победа', 'Пораз', 'Нерешено'], with: label(',', 'противник:') },
+  sr: { w: ['Pobeda', 'Poraz', 'Nerešeno'], with: label(',', 'protivnik:') },
   hr: { w: ['Pobjeda', 'Poraz', 'Neriješeno'], with: label(',', 'protivnik:') },
   hu: { w: ['Győzelem', 'Vereség', 'Döntetlen'], with: (k, w, s, o) => `${w} ${s} ${o} ellen` },
   hi: { w: ['जीत', 'हार', 'ड्रॉ'], with: (k, w, s, o) => `${o} ${k === 2 ? 'के साथ' : 'के खिलाफ'} ${s} से ${w}`, alone: (k, w, s) => `${s} से ${w}` },
@@ -155,7 +156,7 @@ const RESULT_MORE = {
   am: ['ድል', 'ሽንፈት', 'አቻ', 'አሸነፈ', 'ተሸነፈ'],
   pl: ['wygran', 'zwycięstw', 'porażk', 'remis', 'przegra'],
   cs: ['výhr', 'vyhrál', 'prohr', 'remíz'],
-  sr: ['побед', 'пораз', 'нерешен', 'победи', 'изгуби'],
+  sr: ['pobed', 'poraz', 'nerešen', 'pobedi', 'izgubi', 'побед', 'пораз', 'нерешен', 'победи', 'изгуби'],
   hr: ['pobjed', 'poraz', 'neriješen', 'pobijedi', 'izgubi'],
   hu: ['győz', 'vereség', 'döntetlen', 'nyert', 'kikapott'],
   hi: ['जीत', 'हार', 'ड्रॉ', 'बराबरी'],
@@ -169,7 +170,7 @@ const GAME_MORE = {
   he: ['נגד', 'מול'], en: ['vs', 'against', 'v'], ar: ['ضد', 'أمام', 'مع', 'على'], fa: ['مقابل', 'برابر'],
   ru: ['против', 'соперник'], uk: ['проти', 'суперник'], fr: ['contre'], es: ['contra', 'ante', 'vs'], pt: ['contra'],
   de: ['gegen'], it: ['contro'], nl: ['tegen'], ro: ['cu', 'contra'], tr: ['karşı', 'rakip'], el: ['εναντίον', 'κόντρα', 'αντίπαλος'],
-  am: ['ተጋጣሚ', 'ጋር'], pl: ['przeciw', 'rywal', 'z'], cs: ['proti', 'soupeř'], sr: ['против', 'противник'], hr: ['protiv', 'protivnik'],
+  am: ['ተጋጣሚ', 'ጋር'], pl: ['przeciw', 'rywal', 'z'], cs: ['proti', 'soupeř'], sr: ['protiv', 'protivnik', 'против', 'противник'], hr: ['protiv', 'protivnik'],
   hu: ['ellen', 'ellenfél'], hi: ['खिलाफ', 'विरुद्ध'], zh: ['对阵', '对'], ja: ['対', '戦'], ko: ['상대', '대'],
 };
 const RESULT_COLUMN_WORDS = ['תוצא', 'result', 'score', 'نتيجة', 'نتیجه', 'результат', 'счёт', 'счет', 'рахунок', 'résultat', 'score', 'resultado',
@@ -335,13 +336,13 @@ W.cs = {
   tags: ['#fotbal', '#přestup', '#gól', '#narozeniny'],
 };
 W.sr = {
-  game: 'УТАКМИЦА', training: 'ТРЕНИНГ', today: 'ДАНАС', free: 'Слободан дан', cont: 'наст.', week: 'НЕДЕЉА', agenda: 'РАСПОРЕД', agency: 'Цела агенција',
-  players: { one: '{n} играч', few: '{n} играча', other: '{n} играча' }, vs: 'Противник: {o}', home: 'код куће', away: 'у гостима', more: 'и још {n}',
-  games: { one: '{n} утакмица', few: '{n} утакмице', other: '{n} утакмица' }, trainings: { one: '{n} тренинг', few: '{n} тренинга', other: '{n} тренинга' },
-  nothing: 'Нема утакмица ни тренинга', rows: { one: '{n} ред', few: '{n} реда', other: '{n} редова' }, asOf: 'на дан {d}', trainingTitle: 'Тренинг',
-  newSigning: 'НОВО ПОЈАЧАЊЕ', signed: ['ПОТПИСАО!', 'ПОТПИСАЛА!'], goal: ['ГОЛ!', 'ДВА ГОЛА!', 'ХЕТ-ТРИК!'], birthday: 'СРЕЋАН РОЂЕНДАН',
-  turns: { one: '{n} ГОДИНА', few: '{n} ГОДИНЕ', other: '{n} ГОДИНА' },
-  tags: ['#фудбал', '#трансфер', '#гол', '#рођендан'],
+  game: 'UTAKMICA', training: 'TRENING', today: 'DANAS', free: 'Slobodan dan', cont: 'nast.', week: 'NEDELJA', agenda: 'RASPORED', agency: 'Cela agencija',
+  players: { one: '{n} igrač', few: '{n} igrača', other: '{n} igrača' }, vs: 'Protivnik: {o}', home: 'kod kuće', away: 'u gostima', more: 'i još {n}',
+  games: { one: '{n} utakmica', few: '{n} utakmice', other: '{n} utakmica' }, trainings: { one: '{n} trening', few: '{n} treninga', other: '{n} treninga' },
+  nothing: 'Nema utakmica ni treninga', rows: { one: '{n} red', few: '{n} reda', other: '{n} redova' }, asOf: 'na dan {d}', trainingTitle: 'Trening',
+  newSigning: 'NOVO POJAČANJE', signed: ['POTPISAO!', 'POTPISALA!'], goal: ['GOL!', 'DVA GOLA!', 'HET-TRIK!'], birthday: 'SREĆAN ROĐENDAN',
+  turns: { one: '{n} GODINA', few: '{n} GODINE', other: '{n} GODINA' },
+  tags: ['#fudbal', '#transfer', '#gol', '#rođendan'],
 };
 W.hr = {
   game: 'UTAKMICA', training: 'TRENING', today: 'DANAS', free: 'Slobodan dan', cont: 'nast.', week: 'TJEDAN', agenda: 'RASPORED', agency: 'Cijela agencija',
@@ -494,10 +495,10 @@ const CAPTION = {
     birthday: (n, f, a) => [`${n}, všechno nejlepší k narozeninám${a ? ` — ${a}` : ''}!`, 'Skvělý rok na hřišti i mimo něj.'],
   },
   sr: {
-    signing: (n, c) => [`${n}: честитамо на потпису уговора${c ? ` са клубом ${c}` : ''}!`, 'Желимо много успеха у новом поглављу.'],
-    goal: (n, f, k, o, m) => `${n} ${k === 1 ? 'је постигао гол' : k === 2 ? 'је постигао два гола' : 'је постигао хет-трик'}${m ? ` (${m}')` : ''}!${o ? ` Противник: ${o}.` : ''}`.replace('постигао', (s) => (f ? 'постигла' : s)),
-    result: (r) => `Резултат: ${r}`,
-    birthday: (n, f, a) => [`${n}, срећан рођендан${a ? ` — ${a}` : ''}!`, 'Желимо сјајну годину на терену и ван њега.'],
+    signing: (n, c) => [`${n}: čestitamo na potpisu ugovora${c ? ` sa klubom ${c}` : ''}!`, 'Želimo mnogo uspeha u novom poglavlju.'],
+    goal: (n, f, k, o, m) => `${n} ${k === 1 ? 'je postigao gol' : k === 2 ? 'je postigao dva gola' : 'je postigao het-trik'}${m ? ` (${m}')` : ''}!${o ? ` Protivnik: ${o}.` : ''}`.replace('postigao', (s) => (f ? 'postigla' : s)),
+    result: (r) => `Rezultat: ${r}`,
+    birthday: (n, f, a) => [`${n}, srećan rođendan${a ? ` — ${a}` : ''}!`, 'Želimo sjajnu godinu na terenu i van njega.'],
   },
   hr: {
     signing: (n, c) => [`${n}: čestitamo na potpisu ugovora${c ? ` s klubom ${c}` : ''}!`, 'Želimo puno uspjeha u novom poglavlju.'],
@@ -740,17 +741,17 @@ const DOC = {
     more: 'a další zápasy tento měsíc: {n}', noMatches: 'Tento měsíc u nás nemá zapsané žádné zápasy.', did: 'Co jsme tento měsíc udělali', next: 'Další krok', closing: 'Vždy na vaší straně, tým Gold A&S',
   },
   sr: {
-    agency: 'Фудбалска агенција', player: 'Играч', age: 'Године', height: 'Висина', foot: 'Нога', position: 'Позиција', nationality: 'Држављанство', dob: 'Датум рођења',
-    club: 'Тренутни клуб', freeAgent: 'Слободан играч', natTeam: 'Репрезентација', mainPos: 'Главна позиција', otherPos: 'Остале позиције', prefFoot: 'Боља нога',
-    profile: 'Профил', notes: 'Скаутске белешке', video: 'Погледај снимке', tm: 'Профил на Transfermarkt-у', agent: 'Агент са FIFA лиценцом',
-    foot_: { Right: 'Десна', Left: 'Лева', Both: 'Обе' }, cat: { men: 'Мушкарци', women: 'Жене', youth: 'Омладина', jewish: 'Јеврејска' },
-    season: 'Сезона', apps: { one: '{n} утакмица', few: '{n} утакмице', other: '{n} утакмица' }, min: 'мин',
-    goals: { one: '{n} гол', few: '{n} гола', other: '{n} голова' }, assists: { one: '{n} асистенција', few: '{n} асистенције', other: '{n} асистенција' },
-    natCur: '{c}', natFormer: '{c} (раније)', natYouth: '{c} (млада репрезентација)', natFormerYouth: '{c} (млада репрезентација, раније)',
-    page: 'Страна {p} од {n}', made: 'Састављено {d}',
-    title: 'Месечни извештај', numbers: 'Месец у бројкама', mApps: 'Утакмице', mMinutes: 'Минути', mGoals: 'Голови', mAssists: 'Асистенције', soFar: 'до краја месеца',
-    matches: 'Утакмице месеца', date: 'Датум', match: 'Утакмица', competition: 'Такмичење', colMin: 'Мин', colG: 'Гол.', colA: 'Асист.',
-    more: 'и још утакмица овог месеца: {n}', noMatches: 'Овог месеца код нас нема забележених његових утакмица.', did: 'Шта смо урадили овог месеца', next: 'Следећи корак', closing: 'Увек уз вас, тим Gold A&S',
+    agency: 'Fudbalska agencija', player: 'Igrač', age: 'Godine', height: 'Visina', foot: 'Noga', position: 'Pozicija', nationality: 'Državljanstvo', dob: 'Datum rođenja',
+    club: 'Trenutni klub', freeAgent: 'Slobodan igrač', natTeam: 'Reprezentacija', mainPos: 'Glavna pozicija', otherPos: 'Ostale pozicije', prefFoot: 'Bolja noga',
+    profile: 'Profil', notes: 'Skautske beleške', video: 'Pogledaj snimke', tm: 'Profil na Transfermarkt-u', agent: 'Agent sa FIFA licencom',
+    foot_: { Right: 'Desna', Left: 'Leva', Both: 'Obe' }, cat: { men: 'Muškarci', women: 'Žene', youth: 'Omladina', jewish: 'Jevrejska' },
+    season: 'Sezona', apps: { one: '{n} utakmica', few: '{n} utakmice', other: '{n} utakmica' }, min: 'min',
+    goals: { one: '{n} gol', few: '{n} gola', other: '{n} golova' }, assists: { one: '{n} asistencija', few: '{n} asistencije', other: '{n} asistencija' },
+    natCur: '{c}', natFormer: '{c} (ranije)', natYouth: '{c} (mlada reprezentacija)', natFormerYouth: '{c} (mlada reprezentacija, ranije)',
+    page: 'Strana {p} od {n}', made: 'Sastavljeno {d}',
+    title: 'Mesečni izveštaj', numbers: 'Mesec u brojkama', mApps: 'Utakmice', mMinutes: 'Minuti', mGoals: 'Golovi', mAssists: 'Asistencije', soFar: 'do kraja meseca',
+    matches: 'Utakmice meseca', date: 'Datum', match: 'Utakmica', competition: 'Takmičenje', colMin: 'Min', colG: 'Gol.', colA: 'Asist.',
+    more: 'i još utakmica ovog meseca: {n}', noMatches: 'Ovog meseca kod nas nema zabeleženih njegovih utakmica.', did: 'Šta smo uradili ovog meseca', next: 'Sledeći korak', closing: 'Uvek uz vas, tim Gold A&S',
   },
   hr: {
     agency: 'Nogometna agencija', player: 'Igrač', age: 'Dob', height: 'Visina', foot: 'Noga', position: 'Pozicija', nationality: 'Državljanstvo', dob: 'Datum rođenja',

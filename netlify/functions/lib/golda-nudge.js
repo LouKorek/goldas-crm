@@ -51,7 +51,7 @@ async function noteInChat(db, identity, { text, buttons = [], kind = 'nudge', no
 }
 
 /**
- * nudge(db, u, { body, buttons, kind, remember, carryOnly, expiresAt, ref }, { now, send, job })
+ * nudge(db, u, { body, buttons, kind, remember, carryOnly, expiresAt, ref, preview }, { now, send, job })
  * Sends one own-initiative message to the owner (or a connected player) and,
  * when it asks something or should be in front of her when he answers
  * (remember: true), keeps it in the chat's history.
@@ -59,12 +59,14 @@ async function noteInChat(db, identity, { text, buttons = [], kind = 'nudge', no
  *   expiresAt  ms: a text still waiting for the window after this is dropped
  *   ref        { type, id }: what the message is about, so a tap on one of its
  *              buttons can be traced back to it (lib/golda-taps.js)
- *   send  the hourly run's sender (tests inject it): (u, body, kind, buttons, ref) → { state }
+ *   preview    the message in one line, for a template outside the 24-hour
+ *              window (lib/wa-outbox.js); the full text follows its button
+ *   send  the hourly run's sender (tests inject it): (u, body, kind, buttons, ref, preview) → { state }
  */
-async function nudge(db, u, { body, buttons = [], kind = 'nudge', remember = false, carryOnly = false, expiresAt = null, ref = null }, { now = Date.now(), send = null, job = null } = {}) {
+async function nudge(db, u, { body, buttons = [], kind = 'nudge', remember = false, carryOnly = false, expiresAt = null, ref = null, preview = '' }, { now = Date.now(), send = null, job = null } = {}) {
   const r = send
-    ? await send(u, body, kind, buttons, ref)
-    : await outbox.deliver(db, { to: u.phone, body, kind, buttons, carryOnly, expiresAt, ref }, { now });
+    ? await send(u, body, kind, buttons, ref, preview)
+    : await outbox.deliver(db, { to: u.phone, body, kind, buttons, carryOnly, expiresAt, ref, preview }, { now });
   // Job notes hold states only: never the address, the number or an error's text, which could carry either.
   if (r && r.state === 'queued' && job) job.note(`${kind}: window closed, queued`);
   if (remember) await noteInChat(db, u, { text: body, buttons, kind, now }).catch((e) => { if (job) job.note(`${kind}: chat note failed (${(e && e.name) || 'error'})`); });

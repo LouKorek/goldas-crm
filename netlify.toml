@@ -37,6 +37,23 @@
 [functions."golda-chat-background"]
   included_files = ["apps/web/public/fonts/*.ttf", "apps/web/public/brand-mark.png", "netlify/functions/fonts/*"]
 
+# Outside WhatsApp's 24-hour window an update goes out as golda_board, its
+# picture drawn where it is sent (lib/wa-outbox.js boardPicture): the morning
+# briefing, and the webhook that re-engages after a failed status. The
+# functions that create the templates draw golda_board's example picture.
+# Elsewhere the site's fonts are fetched from the site.
+[functions."golda-briefing"]
+  included_files = ["apps/web/public/fonts/*.ttf", "apps/web/public/brand-mark.png", "netlify/functions/fonts/*"]
+
+[functions."whatsapp-webhook"]
+  included_files = ["apps/web/public/fonts/*.ttf", "apps/web/public/brand-mark.png", "netlify/functions/fonts/*"]
+
+[functions."whatsapp-setup"]
+  included_files = ["apps/web/public/fonts/*.ttf", "apps/web/public/brand-mark.png"]
+
+[functions."deploy-succeeded"]
+  included_files = ["apps/web/public/fonts/*.ttf", "apps/web/public/brand-mark.png"]
+
 # Build files carry a content hash in their name, so the browser may keep
 # them for good; index.html and sw.js stay fresh so a deploy shows at once.
 [[headers]]

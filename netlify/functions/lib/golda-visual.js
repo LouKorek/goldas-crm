@@ -17,6 +17,12 @@
 //   table     a title, 2 to 6 columns and up to 30 rows that Golda passes,
 //             copied from tool results she already read ("whose contract ends
 //             in 2027", "X against Y").
+//   update    (not a tool kind) one of Golda's proactive updates, parsed by
+//             lib/wa-outbox.js parseUpdate: its title, its sections and their
+//             bullets, timed rows with the time in its own column. Always ONE
+//             picture: normal sizes, then compact ones, then the last items
+//             give way to "and N more in the full text". It is the header of
+//             golda_board, the template outside WhatsApp's 24-hour window.
 //
 // Sizes: 1080 wide, as tall as the content, at most 2200 a picture (about a
 // phone screen, so the words stay readable). A busy range is cut between days into
@@ -193,8 +199,8 @@ function scheduleItems({ matches = [], trainings = [], players = [] } = {}, { fr
  * that cut with "…" (the mark is put at the end of the last run, so a cut
  * English name in a Hebrew line ends in it on its own right side).
  */
-function fitText(text, { size, min = Math.round(size * 0.7), maxWidth, role = 'body', weight = 700, spacing = 0, measure, hasDisplay = true }) {
-  const opts = { role, weight, spacing, measure, hasDisplay };
+function fitText(text, { size, min = Math.round(size * 0.7), maxWidth, role = 'body', weight = 700, spacing = 0, measure, hasDisplay = true, base = null }) {
+  const opts = { role, weight, spacing, measure, hasDisplay, base };
   const t = String(text ?? '');
   const fit = fitLine(t, size, maxWidth, opts);
   if (fit.size >= min && fit.width <= maxWidth) return fit;
@@ -676,6 +682,163 @@ function layoutTable({ spec, today = '', lang = 'he', measure = roughMeasure, ha
   return { pages: out, widths, numeric };
 }
 
+
+// ── an update's layout (the golda_board template) ──────────────────────────
+
+/**
+ * Words of an update picture: he and en, and a neutral heading for the other
+ * languages (the template itself is Hebrew).
+ */
+const UPDATE_WORDS = {
+  he: { kicker: 'עדכון מגולדה', foot: (n) => (n === 1 ? 'נושא אחד' : `${n} נושאים`), more: (n) => (n === 1 ? 'ועוד פריט אחד בפירוט המלא' : `ועוד ${n} פריטים בפירוט המלא`), day: (d) => `יום ${d}` },
+  en: { kicker: 'UPDATE FROM GOLDA', foot: (n) => `${n} topic${n === 1 ? '' : 's'}`, more: (n) => `${n} more in the full text`, day: (d) => d },
+};
+const updateWords = (lang) => UPDATE_WORDS[lang] || { ...UPDATE_WORDS.en, kicker: 'GOLDA', more: (n) => wordsOf(lang).more(n), foot: () => 'Golda' };
+// Sizes: the normal ones, and smaller ones (two lines an item) for a long update.
+const UPD = {
+  normal: { head: 32, itemHead: 34, text: 31, note: 28, gap: 44, lines: 3, time: 46, timeW: 132, row: 68, pad: 16, secGap: 30 },
+  compact: { head: 28, itemHead: 30, text: 27, note: 25, gap: 37, lines: 2, time: 40, timeW: 116, row: 54, pad: 11, secGap: 22 },
+};
+const DOT = 30;   // room for the gold dot before an item
+
+/**
+ * Words into lines of at most maxWidth, at most maxLines; what does not fit
+ * goes on the last line, which shrinks, then ends with "…". Each line keeps
+ * the direction of the whole text (a line of English names inside a Hebrew
+ * item still lists them right to left, as lineRuns reads them).
+ */
+function wrapText(text, { size, weight = 400, maxWidth, maxLines = 3, measure, hasDisplay = true }) {
+  const t = clean(text, 600);
+  const base = hasRtl(t) ? 'R' : 'L';
+  const opts = { size, weight, measure, hasDisplay, base };
+  const words = t.split(' ').filter(Boolean);
+  const lines = [];
+  let cur = '';
+  for (let i = 0; i < words.length; i++) {
+    const next = cur ? `${cur} ${words[i]}` : words[i];
+    if (!cur || shapeLine(next, opts).width <= maxWidth) { cur = next; continue; }
+    if (lines.length === maxLines - 1) { cur = `${cur} ${words.slice(i).join(' ')}`; break; }
+    lines.push(cur);
+    cur = words[i];
+  }
+  if (cur) lines.push(cur);
+  return lines.map((l) => fitText(l, { size, min: Math.round(size * 0.84), maxWidth, weight, measure, hasDisplay, base }));
+}
+
+/**
+ * The whole of an update (lib/wa-outbox.js parseUpdate: a title, sections of
+ * items and notes) on ONE picture, for the header of the golda_board
+ * template: a section's heading in gold, a timed item as a row with its time
+ * (like the agenda), "head: the rest" as a bold head with the rest under it,
+ * any other item as wrapped text, notes in a softer colour. Too long for one
+ * picture at the normal sizes → the smaller ones; still too long → the last
+ * items give way to "ועוד N פריטים בפירוט המלא" (the full text follows the
+ * template's button). Returns { pages: [one page], compact, dropped }.
+ */
+function layoutUpdate({ update, today = '', lang = 'he', measure = roughMeasure, hasDisplay = true, hasMark = true }) {
+  const rtl = isRtl(lang);
+  const P = placer(rtl);
+  const uw = updateWords(lang);
+  const sections = (update && update.sections) || [];
+  const fullW = W - 2 * PAD;
+  const fit = (t, size, min, maxWidth, o = {}) => fitText(t, { size, min, maxWidth, measure, hasDisplay, ...o });
+
+  // Blocks in reading order; each can say its height and draw itself at y for a set of sizes.
+  const blocks = [];
+  sections.forEach((sec, si) => {
+    if (sec.head) blocks.push({ kind: 'head', text: sec.head, first: si === 0, section: si });
+    for (const it of sec.items || []) blocks.push({ kind: it.time ? 'time' : it.head ? 'headTail' : 'item', it, section: si });
+    (sec.notes || []).forEach((n, k) => blocks.push({ kind: 'note', text: n, section: si, gapBefore: k === 0 && (sec.items || []).length > 0 }));
+  });
+  // What the footer counts: each item, and the timed rows of a section as one (a day's schedule is one thing).
+  const countable = blocks.filter((b) => b.kind === 'headTail' || b.kind === 'item').length + new Set(blocks.filter((b) => b.kind === 'time').map((b) => b.section)).size;
+
+  const build = (b, m) => {
+    if (b.kind === 'head') {
+      const line = fit(b.text, m.head, 22, fullW, { weight: 700 });
+      const top = b.first ? 6 : m.secGap;
+      return { h: top + capOf(line) + 22, draw: (y) => [
+        P.start(line, PAD, y + top + capOf(line), C.gold),
+        P.rect(PAD, y + top + capOf(line) + 12, fullW, 1.5, `fill="${C.gold}" fill-opacity="0.3"`),
+      ] };
+    }
+    if (b.kind === 'time') {
+      const time = fit(b.it.time.padStart(5, '0'), m.time, 30, m.timeW - 12, { role: 'display', weight: 700 });
+      const game = b.it.kind === 'game';
+      const text = fit(b.it.rest, m.text + 1, Math.round(m.text * 0.8), fullW - m.timeW - 16, { weight: 700 });
+      return { h: m.row, draw: (y) => [
+        P.start(time, PAD, y + Math.round(m.row / 2) + Math.round(capOf(time) / 2), game ? C.gold : C.goldLight || C.gold),
+        P.start(text, PAD + m.timeW + 16, y + Math.round(m.row / 2) + Math.round(capOf(text) / 2), C.white),
+        P.rect(PAD, y + m.row - 1, fullW, 1, `fill="${C.white}" fill-opacity="0.08"`),
+      ] };
+    }
+    if (b.kind === 'headTail') {
+      const head = fit(b.it.head, m.itemHead, Math.round(m.itemHead * 0.75), fullW - DOT, { weight: 700 });
+      const tail = wrapText(b.it.tail, { size: m.text, weight: 400, maxWidth: fullW - DOT, maxLines: m.lines, measure, hasDisplay });
+      const h = m.pad + capOf(head) + tail.length * m.gap + m.pad + 4;
+      return { h, draw: (y) => {
+        const out = [];
+        const hy = y + m.pad + capOf(head);
+        out.push(P.rect(PAD + 4, hy - capOf(head) / 2 - 6, 12, 12, `rx="6" fill="${C.gold}"`));
+        out.push(P.start(head, PAD + DOT, hy, C.white));
+        tail.forEach((l, i) => out.push(P.start(l, PAD + DOT, hy + (i + 1) * m.gap, C.soft, 0.92)));
+        return out;
+      } };
+    }
+    if (b.kind === 'item') {
+      const lines = wrapText(b.it.text, { size: m.text + 1, weight: 400, maxWidth: fullW - DOT, maxLines: m.lines, measure, hasDisplay });
+      const first = capOf(lines[0]);
+      const h = m.pad + first + (lines.length - 1) * m.gap + m.pad + 6;
+      return { h, draw: (y) => {
+        const out = [P.rect(PAD + 4, y + m.pad + first / 2 - 6, 12, 12, `rx="6" fill="${C.gold}"`)];
+        lines.forEach((l, i) => out.push(P.start(l, PAD + DOT, y + m.pad + first + i * m.gap, C.white)));
+        return out;
+      } };
+    }
+    // A note: the softer colour, the full width.
+    const lines = wrapText(b.text, { size: m.note, weight: 400, maxWidth: fullW, maxLines: m.lines + 1, measure, hasDisplay });
+    const first = capOf(lines[0]);
+    const top = m.pad + (b.gapBefore ? Math.round(m.secGap / 2) : 0);
+    const h = top + first + (lines.length - 1) * (m.gap - 4) + m.pad;
+    return { h, draw: (y) => lines.map((l, i) => P.start(l, PAD, y + top + first + i * (m.gap - 4), C.soft, 0.85)) };
+  };
+
+  const room = MAX_H - HEAD_H - FOOT_H - 24;
+  const attempt = (m, keep) => {
+    const shown = blocks.slice(0, keep);
+    // A heading never stands last with nothing under it.
+    while (shown.length && shown[shown.length - 1].kind === 'head') shown.pop();
+    const built = shown.map((b) => build(b, m));
+    const dropped = blocks.slice(shown.length).filter((b) => b.kind !== 'head' && b.kind !== 'note').length;
+    let more = null;
+    if (dropped) {
+      const line = fit(uw.more(dropped), m.note + 2, 20, fullW, { weight: 700 });
+      more = { h: m.secGap + capOf(line) + 10, draw: (y) => [P.start(line, PAD, y + m.secGap + capOf(line), C.gold, 0.95)] };
+    }
+    const total = built.reduce((a, x) => a + x.h, 0) + (more ? more.h : 0);
+    return { built, more, total, dropped };
+  };
+  let mode = 'normal';
+  let got = attempt(UPD.normal, blocks.length);
+  if (got.total > room) { mode = 'compact'; got = attempt(UPD.compact, blocks.length); }
+  for (let keep = blocks.length - 1; got.total > room && keep > 0; keep--) got = attempt(UPD.compact, keep);
+
+  const parts = [];
+  let y = HEAD_H - 6;
+  for (const x of got.built) { parts.push(...x.draw(y)); y += x.h; }
+  if (got.more) { parts.push(...got.more.draw(y)); y += got.more.h; }
+  const height = Math.min(MAX_H, Math.max(y + 24 + FOOT_H, 900));
+  const w = wordsOf(lang);
+  const head = chrome({
+    height, lang, measure, hasDisplay, hasMark,
+    kicker: uw.kicker,
+    title: clean(update && update.title, 120) || uw.kicker,
+    subtitle: today ? `${uw.day(w.days[weekday(today)])} · ${rangeText(today, today, lang)}` : '',
+    footStart: uw.foot(countable), footEnd: 'GOLD A&S',
+  });
+  return { pages: [{ height, under: head.under, over: [...parts, ...head.over], markAt: head.markAt }], compact: mode === 'compact', dropped: got.dropped };
+}
+
 // ── rendering ───────────────────────────────────────────────────────────────
 
 const dataHref = (bytes, type) => `data:${type};base64,${Buffer.from(bytes).toString('base64')}`;
@@ -693,15 +856,17 @@ function pageSvg(page, mark) {
  * Draw a visual answer → { images: [{ bytes (JPG), width, height }], layout, ms }.
  *   kind schedule: { items, from, to, today, who }
  *   kind table:    { spec, today }
+ *   kind update:   { update, today }  (not one of the tool's kinds: the
+ *                  golda_board template's picture, lib/wa-outbox.js)
  */
 async function renderVisual({ kind, lang = 'he', quality = 88, fetchImpl = fetch, env = process.env, ...data }) {
   const t0 = Date.now();
-  if (!KINDS.includes(kind)) throw new Error(`kind must be ${KINDS.join(' or ')}`);
+  if (!KINDS.includes(kind) && kind !== 'update') throw new Error(`kind must be ${KINDS.join(' or ')}`);
   const { Resvg } = await resvgModule();
   const kit = await fontKit({ lang, fetchImpl, env, Resvg });
   const mark = await siteAsset('brand-mark.png', { fetchImpl, env }).catch(() => null);
   const common = { lang, measure: kit.measure, hasDisplay: kit.display, hasMark: !!mark };
-  const layout = kind === 'schedule' ? layoutSchedule({ ...data, ...common }) : layoutTable({ ...data, ...common });
+  const layout = kind === 'schedule' ? layoutSchedule({ ...data, ...common }) : kind === 'update' ? layoutUpdate({ ...data, ...common }) : layoutTable({ ...data, ...common });
   if (kit.missing.size) throw missingError(kit.missing);
   const jpeg = require('jpeg-js');
   const images = layout.pages.map((page) => {
@@ -842,6 +1007,6 @@ function visualTools({ db, state = { outFiles: [] }, now = () => new Date(), ren
 }
 
 module.exports = {
-  renderVisual, layoutSchedule, layoutTable, scheduleItems, scheduleFacts, tableSpec, columnWidths, fitText, fitParts, weekOf, rangeOf, rangeText, paginate, dayBlocks,
+  renderVisual, layoutSchedule, layoutTable, layoutUpdate, wrapText, scheduleItems, scheduleFacts, tableSpec, columnWidths, fitText, fitParts, weekOf, rangeOf, rangeText, paginate, dayBlocks,
   visualTools, visualSection, cellLines, VISUAL_TOOL_DEF, KINDS, MAX_H, MAX_PAGES, TABLE_MAX_ROWS, TABLE_ROWS_PER_PAGE, W,
 };

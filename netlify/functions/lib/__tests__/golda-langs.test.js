@@ -50,7 +50,7 @@ test('dates and numbers in Western digits, the language\'s own words', () => {
   assert.equal(langs.dateLong('2026-12-02', 'de'), '2. Dezember 2026');
   assert.equal(langs.dateRange('2026-12-06', '2026-12-12', 'zh'), '2026年12月6日–12日');
   assert.equal(langs.dayNames('ru')[0], 'Воскресенье');
-  assert.equal(langs.dayNames('sr')[1], 'Понедељак');   // Serbian in Cyrillic
+  assert.equal(langs.dayNames('sr')[1], 'Ponedeljak');   // Serbian in Latin script, like the web interface
   assert.equal(langs.plural('ru', 5, langs.docWordsOf('ru').goals), '5 голов');
   assert.equal(langs.plural('ru', 2, langs.docWordsOf('ru').goals), '2 гола');
   assert.equal(langs.plural('ar', 2, langs.docWordsOf('ar').goals), 'هدفان');
@@ -61,7 +61,7 @@ test('a result in many languages: the word, our goals first, the opponent', () =
     ru: ['Победа 2-1', 'Поражение 0-3', 'Ничья 1-1'], de: ['Sieg 2-1 gegen', 'Niederlage 0-3 gegen', 'Unentschieden 1-1 gegen'],
     fr: ['Victoire 2-1 contre', 'Défaite 0-3 contre', 'Match nul 1-1 contre'], el: ['Νίκη 2-1', 'Ήττα 0-3', 'Ισοπαλία 1-1'],
     tr: ['2-1 galibiyet', '0-3 mağlubiyet', '1-1 beraberlik'], zh: ['2-1 战胜', '0-3 负于', '1-1 战平'], ja: ['2-1で勝利', '0-3で敗戦', '1-1で引き分け'],
-    ko: ['2-1 승리', '0-3 패배', '1-1 무승부'], hi: ['2-1 से जीत', '0-3 से हार', '1-1 से ड्रॉ'], sr: ['Победа 2-1', 'Пораз 0-3', 'Нерешено 1-1'],
+    ko: ['2-1 승리', '0-3 패배', '1-1 무승부'], hi: ['2-1 से जीत', '0-3 से हार', '1-1 से ड्रॉ'], sr: ['Pobeda 2-1', 'Poraz 0-3', 'Nerešeno 1-1'],
   };
   for (const [lang, [win, loss, draw]] of Object.entries(cases)) {
     const r = (ours, theirs) => g.resultText({ ours, theirs, opponent: 'Hapoel', lang });
@@ -248,4 +248,17 @@ test('a PDF of pages: a valid cross-reference table', () => {
   assert.match(s, /\/Title \(A \\\(b\\\)\)/);
   assert.match(s, /\/URI \(https:\/\/x\.com\/a%20b\)/);
   assert.match(s, /\/Rect \[10\.00 781\.89 40\.00 821\.89\]/);
+});
+
+test('Serbian is written in Latin script, as on the website; what people write is recognised in either script', () => {
+  const CYR = /[Ѐ-ӿ]/;
+  const all = JSON.stringify([langs.W.sr, langs.DOC.sr, langs.RESULT.sr.w, langs.NAMES.sr]);
+  assert.doesNotMatch(all, CYR);
+  const c = langs.CAPTION.sr;
+  assert.doesNotMatch([...c.signing('Marko', 'Partizan'), c.goal('Marko', true, 2, 'Vojvodina', 70), c.result('2-1'), ...c.birthday('Marko', false, 18)].join(' '), CYR);
+  assert.match(c.goal('Ana', true, 1, '', 0), /postigla gol/);
+  assert.equal(langs.dateLong('2026-11-30', 'sr'), '30. novembar 2026.');
+  assert.match(langs.localeOf('sr'), /^sr-Latn-RS-/);
+  for (const s of ['Pobeda 2-1, protivnik: Partizan', 'Победа 2-1, противник: Партизан']) assert.ok(langs.RESULT_WORD.test(s), s);
+  assert.ok(langs.GAME_WORD.test('2-1 protiv Partizana'));
 });

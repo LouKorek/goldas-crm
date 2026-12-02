@@ -157,12 +157,77 @@ function lineRuns(text, base = hasRtl(text) ? 'R' : 'L') {
     push(chars2.slice(a, b + 1).join(''), r.dir);
     splitSpaces(chars2.slice(b + 1).join('')).forEach((p) => push(p, 'N'));
   }
-  // In a right-to-left line a bracket on its own is drawn mirrored.
+  // In a right-to-left line a bracket on its own is drawn mirrored, and
+  // neutrals together ("ימים)." ends in ").") are drawn right to left: resvg
+  // sets a piece with no letter left to right, so its characters go in reversed.
   const MIRROR = { '(': ')', ')': '(', '[': ']', ']': '[', '<': '>', '>': '<', '«': '»', '»': '«' };
-  if (base === 'R') for (const r of out) if (r.dir === 'N') r.t = [...r.t].map((ch) => MIRROR[ch] || ch).join('');
+  if (base === 'R') for (const r of out) if (r.dir === 'N') r.t = [...r.t].map((ch) => MIRROR[ch] || ch).reverse().join('');
   return out;
 }
 const splitSpaces = (s) => String(s).split(/( +)/).filter(Boolean);
+
+// ── direction in WhatsApp text ───────────────────────────────────────────────
+//
+// WhatsApp lays a message out itself, one paragraph (line) at a time, and a
+// line takes the direction of its first strong letter. So "13:30: Yair Shemesh"
+// at the head of a line turns the whole line left to right, and in
+// "Yair Shemesh · 14:30" the time and the dot join the English name. The same
+// cut into runs as the pictures (lineRuns) finds each left-to-right part of a
+// right-to-left line, and a right-to-left mark (RLM, invisible, the mark
+// hebrewScores already puts in Golda's texts) on each side of it keeps the
+// neutrals around it (": ", " · ", brackets) on the line's own side; a line
+// whose first letter reads left to right starts with one too. A time at the
+// head of a line ("13:30: Yair Shemesh") is its own part, so the times of a
+// list stand in one column next to the bullets. Links, addresses and
+// WhatsApp's own marks (*bold*) are left whole: the marks go outside them.
+const MIRROR_BACK = { '(': ')', ')': '(', '[': ']', ']': '[', '<': '>', '>': '<', '«': '»', '»': '«' };
+const LEAD_TIME = /^(\s*[*_~]*\s*(?:[•\-–·]\s*)?[*_~]*)(\d{1,2}:\d{2})(?!\d|:\d)(\s*[:·\-–]?)(\s+)(\S.*)$/u;
+const firstStrong = (s) => [...String(s)].find((ch) => /[\p{L}\p{N}]/u.test(ch)) || '';
+
+function isolateRuns(text) {
+  const plain = String(text).split(RLM).join('');
+  let out = '';
+  for (const r of lineRuns(plain, 'R')) {
+    if (r.dir === 'S') { out += ' '.repeat(r.t); continue; }
+    // lineRuns mirrors and reverses neutrals for drawing; the text keeps them as they were.
+    if (r.dir === 'N') { out += [...r.t].map((ch) => MIRROR_BACK[ch] || ch).reverse().join(''); continue; }
+    if (r.dir === 'L' && !/:\/\/|@|www\./i.test(r.t)) { out += `${RLM}${r.t}${RLM}`; continue; }
+    out += r.t;
+  }
+  // WhatsApp's marks stay next to the words they mark: "*‏Lou‏*" → "‏*Lou*‏".
+  return out
+    .replace(/(^|[\s(])([*_~]+)‏/gu, `$1${RLM}$2`)
+    .replace(/‏([*_~]+)(?=$|[\s.,:;!?)])/gu, `$1${RLM}`);
+}
+
+/**
+ * One line of a right-to-left message, its left-to-right parts held in place
+ * (see above). A line with no right-to-left letter is left as it is unless
+ * `force` (a list line of a Hebrew message: "• 13:30: Yair Shemesh").
+ */
+function isolateLine(line, { force = false } = {}) {
+  const s = String(line ?? '');
+  if (!s.trim() || !/[\p{L}\p{N}]/u.test(s) || (!hasRtl(s) && !force)) return s;
+  const m = LEAD_TIME.exec(s.split(RLM).join(''));
+  const body = m ? `${m[1]}${RLM}${m[2]}${RLM}${m[3]}${m[4]}${isolateRuns(m[5])}` : isolateRuns(s);
+  return isRtlChar(firstStrong(body)) || body.startsWith(RLM) ? body : `${RLM}${body}`;
+}
+
+/**
+ * A whole WhatsApp text: every line of a message that has right-to-left
+ * letters, and its list lines (a bullet or a number first) even when they are
+ * all English, so they read in the message's direction. A text with no
+ * right-to-left letter comes back as it was.
+ */
+function isolateText(text) {
+  const s = String(text ?? '');
+  if (!hasRtl(s)) return s;
+  return s.split('\n').map((line) => {
+    if (hasRtl(line)) return isolateLine(line);
+    if (/^\s*[*_~]*\s*(?:[•\-–·]|\d)/u.test(line) && !/^\s*https?:\/\//.test(line)) return isolateLine(line, { force: true });
+    return line;
+  }).join('\n');
+}
 
 // ── text measuring and fitting ───────────────────────────────────────────────
 
@@ -648,6 +713,6 @@ function isBirthday(dob, today) {
 
 module.exports = {
   renderGraphic, buildGraphicSvg, layoutGraphic, graphicTexts, buildCaption, resultText, hebrewScores, lineRuns, shapeLine, fitLine, fitBlock, drawLine, hasHebrew, hasRtl, photoBox, preparePhoto,
-  turnsText, goalWord, rtlScores, deepOf,
+  turnsText, goalWord, rtlScores, deepOf, isolateLine, isolateText, RLM,
   ageOn, isBirthday, SIZES, KINDS, HANDLE, COLORS: C, MAX_BYTES,
 };
