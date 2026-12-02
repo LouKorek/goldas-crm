@@ -18,7 +18,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { listenCollection, addDoc_, deleteDoc_, canEditNow, PATHS } from 'lib/db';
-import { t, getLang } from 'lib/i18n';
+import { t, tl, getLang, isRtl, srcLang, docText } from 'lib/i18n';
 import { toast, SortTh, Skeleton } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import { Donut, Bars, Columns, MultiLine, Funnel, Heatmap, Timeline, toPng } from 'lib/charts/Charts';
@@ -95,7 +95,9 @@ const FILTER_TILES = new Set(['represented', 'in_process', 'tracking', 'signed_s
 const chartKey = (c) => `${c.source}:${c.dim}:${c.measure || 'count'}${c.fixed ? ':' + c.fixed.map((f) => f.value).join(',') : ''}`;
 
 export default function Snapshot() {
-  const lang = getLang() === 'he' ? 'he' : 'en';
+  // The domain and the exported report work in Hebrew or English; the screen
+  // shows the interface language (Arabic by the English).
+  const lang = srcLang();
   const [params, setParams] = useSearchParams();
   const state = useMemo(() => decodeState(params.toString()), [params]);
   const setState = (next) => setParams(encodeState(next), { replace: false });
@@ -212,14 +214,22 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
     return list;
   }, [openRecords, areaRows, columns, ctx, recSort, lang]);
 
-  const filterLabel = (f) => {
+  // Labels for the screen (L) and for the report (D, the document language).
+  const L = (o) => (o ? tl(o) : '');
+  const D = (o) => (o ? o[lang] ?? o.en : '');
+  const dt = (k, v) => docText(t(k, v));
+  const filterLabel = (f, P = L) => {
     const dm = dimension(f.dim);
     const g = slice(data[dm.sources[0]] || [], dm.sources[0], f.dim, 'count', ctx, { lang, includeUnknown: true }).groups.find((x) => x.key === f.value);
-    return `${dm.label[lang]}: ${g ? g.label[lang] : f.value}`;
+    return `${P(dm.label)}: ${g ? P(g.label) : f.value}`;
   };
-  const periodLabel = PERIOD_LABELS[period.kind][lang];
-  const filterText = filters.length ? filters.map(filterLabel).join(' · ') : t('Everything');
-  const titleOf = (c) => c.title ? c.title[lang] : `${c.res.measure.id === 'count' ? SOURCE_LABELS[c.source][lang] : c.res.measure.label[lang]} ${t('by')} ${c.res.dim.label[lang]}`;
+  const periodLabel = L(PERIOD_LABELS[period.kind]);
+  const filterText = filters.length ? filters.map((f) => filterLabel(f)).join(' · ') : t('Everything');
+  const titleOf = (c, P = L, tt = t) => c.title ? P(c.title) : `${c.res.measure.id === 'count' ? P(SOURCE_LABELS[c.source]) : P(c.res.measure.label)} ${tt('by')} ${P(c.res.dim.label)}`;
+  // The same three for the exported report.
+  const docPeriod = D(PERIOD_LABELS[period.kind]);
+  const docFilter = filters.length ? filters.map((f) => filterLabel(f, D)).join(' · ') : dt('Everything');
+  const docTitle = (c) => titleOf(c, D, dt);
 
   // ── Export: every chart on the board, the tiles and the records of each area.
   const [busy, setBusy] = useState(false);
@@ -247,26 +257,26 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
           rows: overview.funnelSteps.map((st) => ({ stage: st.label[lang], at: st.at, reached: st.reached, share: `${Math.round(st.share * 100)}%`, commission: st.commission })) },
         ...(overview.timeline.length ? [{ title: OVERVIEW.timeline.title[lang], chart: ovPng.timeline, tall: true,
           columns: [{ key: 'name', label: he ? 'שחקן' : 'Player' }, { key: 'club', label: he ? 'מועדון' : 'Club' }, { key: 'end', label: he ? 'סיום חוזה' : 'Contract end' }, { key: 'days', label: he ? 'ימים' : 'Days', numeric: true }, { key: 'urgency', label: he ? 'דחיפות' : 'Urgency' }],
-          rows: overview.timeline.map((it) => ({ name: it.name, club: it.club, end: it.end, days: it.daysLeft, urgency: URGENCY_LABEL[it.urgency][lang] })) }] : []),
+          rows: overview.timeline.map((it) => ({ name: it.name, club: it.club, end: it.end, days: it.daysLeft, urgency: D(URGENCY_LABEL[it.urgency]) })) }] : []),
         ...(overview.heatPlayers.total ? [heatSection('heatPlayers', overview.heatPlayers)] : []),
         ...(overview.heatMatches.total ? [heatSection('heatMatches', overview.heatMatches)] : []),
       ];
       const report = {
-        filename: `${t('Snapshot')} ${filters.length ? filterText : ''}`.trim(),
-        title: t('Snapshot'),
-        subtitle: `${filterText} · ${periodLabel}`,
+        filename: `${dt('Snapshot')} ${filters.length ? docFilter : ''}`.trim(),
+        title: dt('Snapshot'),
+        subtitle: `${docFilter} · ${docPeriod}`,
         lang,
         meta: [
-          { label: t('Period'), value: periodLabel },
-          { label: t('Filter'), value: filterText },
+          { label: dt('Period'), value: docPeriod },
+          { label: dt('Filter'), value: docFilter },
           ...BOARD.map((g) => ({ label: SOURCE_LABELS[g.source][lang], value: String((areaRows[g.source] || []).length) })),
         ],
         kpis: tiles.map((k) => ({ label: k.label[lang], value: formatValue(k.value, k.format, lang) })),
         sections: [
           ...overviewSections,
-          ...charts.filter((c) => c.res.groups.length).map((c, i) => ({ title: titleOf(c), columns: groupColumns(c.res, lang), rows: groupRows(c.res, lang), chart: pngs[i], totals: c.res.measure.agg !== 'avg' })),
+          ...charts.filter((c) => c.res.groups.length).map((c, i) => ({ title: docTitle(c), columns: groupColumns(c.res, lang), rows: groupRows(c.res, lang), chart: pngs[i], totals: c.res.measure.agg !== 'avg' })),
           ...BOARD.filter((g) => (areaRows[g.source] || []).length).map((g) => ({
-            title: `${SOURCE_LABELS[g.source][lang]} · ${filterText}`,
+            title: `${SOURCE_LABELS[g.source][lang]} · ${docFilter}`,
             columns: COLUMNS[g.source].map((c) => ({ key: c.key, label: c.label[lang], numeric: c.numeric })),
             rows: areaRows[g.source].map((r) => Object.fromEntries(COLUMNS[g.source].map((c) => [c.key, c.get(r, ctx)]))),
           })),
@@ -281,6 +291,8 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
   };
 
   const Chip = ({ active, onClick, children, className = '' }) => <button type="button" className={`chip${active ? ' active' : ''} ${className}`} onClick={onClick}>{children}</button>;
+  const ui = getLang();
+  const rtl = isRtl();
   const fmtFor = (res) => (v) => formatValue(v, res.measure.format, lang);
 
   return (
@@ -289,7 +301,7 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
       <div className="card card-body snap-toolbar">
         <div className="snap-toolbar-row">
           <div className="chip-group snap-periods">
-            {PERIODS.map((p) => <Chip key={p} active={period.kind === p} onClick={() => setState({ ...state, period: { kind: p } })}>{PERIOD_LABELS[p][lang]}</Chip>)}
+            {PERIODS.map((p) => <Chip key={p} active={period.kind === p} onClick={() => setState({ ...state, period: { kind: p } })}>{L(PERIOD_LABELS[p])}</Chip>)}
           </div>
           <span style={{ flex: 1 }} />
           <div className="snap-export">
@@ -342,7 +354,7 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
                 setFilters(on ? filters.filter((f) => !own.some((o) => o.dim === f.dim)) : mergeFilters(filters, own));
               }}>
               <span className="snap-kpi-value" style={{ color: TONE[k.tone || 'neutral'] }}>{formatValue(k.value, k.format, lang)}</span>
-              <span className="snap-kpi-label">{k.label[lang]}</span>
+              <span className="snap-kpi-label">{L(k.label)}</span>
             </button>
           );
         })}
@@ -353,40 +365,40 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
         <div className="snap-area-head"><h3 className="snap-area-title">{t('Trends & timeline')}</h3></div>
         <div className="snap-board snap-overview">
           <div className="card card-body snap-tile wide">
-            <div className="section-label snap-tile-title">{OVERVIEW.trends.title[lang]}</div>
+            <div className="section-label snap-tile-title">{L(OVERVIEW.trends.title)}</div>
             <div ref={(el) => { chartRefs.current['ov:trends'] = el; }} className="snap-chart">
-              <MultiLine series={overview.trendSeries} lang={lang} width={wideW} height={narrow ? 190 : 220} title={OVERVIEW.trends.title[lang]} />
+              <MultiLine series={overview.trendSeries} lang={ui} width={wideW} height={narrow ? 190 : 220} title={L(OVERVIEW.trends.title)} />
             </div>
           </div>
           <div className={`card card-body snap-tile${activeOf('dealStage') ? ' has-active' : ''}`}>
-            <div className="section-label snap-tile-title">{OVERVIEW.funnel.title[lang]}</div>
+            <div className="section-label snap-tile-title">{L(OVERVIEW.funnel.title)}</div>
             <div ref={(el) => { chartRefs.current['ov:funnel'] = el; }} className="snap-chart">
-              <Funnel steps={overview.funnelSteps} lang={lang} onPick={pick('dealStage')} active={activeOf('dealStage')} money={(v) => formatValue(v, 'money', lang)} title={OVERVIEW.funnel.title[lang]} rtl={lang === 'he'} width={380} />
+              <Funnel steps={overview.funnelSteps} lang={ui} onPick={pick('dealStage')} active={activeOf('dealStage')} money={(v) => formatValue(v, 'money', lang)} title={L(OVERVIEW.funnel.title)} rtl={rtl} width={380} />
             </div>
           </div>
           <div className="card card-body snap-tile wide">
-            <div className="section-label snap-tile-title">{OVERVIEW.timeline.title[lang]} <b style={{ color: 'var(--gold)', fontFamily: 'var(--font-mono)', fontWeight: 500 }}>{overview.timeline.length}</b></div>
+            <div className="section-label snap-tile-title">{L(OVERVIEW.timeline.title)} <b style={{ color: 'var(--gold)', fontFamily: 'var(--font-mono)', fontWeight: 500 }}>{overview.timeline.length}</b></div>
             {overview.timeline.length === 0 ? <p className="snap-empty">{t('No contracts ending in this window.')}</p> : (
               <div ref={(el) => { chartRefs.current['ov:timeline'] = el; }} className="snap-chart">
-                <Timeline items={overview.timeline.slice(0, TIMELINE_ROWS)} lang={lang} now={ctx.now} months={24} width={wideW} title={OVERVIEW.timeline.title[lang]} rtl={lang === 'he'}
+                <Timeline items={overview.timeline.slice(0, TIMELINE_ROWS)} lang={ui} now={ctx.now} months={24} width={wideW} title={L(OVERVIEW.timeline.title)} rtl={rtl}
                   onPick={(it) => { const to = recordPath('players', it.row); if (to) navigate(to); }} />
                 {overview.timeline.length > TIMELINE_ROWS && <p className="snap-empty">{t('And {n} more', { n: overview.timeline.length - TIMELINE_ROWS })}</p>}
               </div>
             )}
           </div>
           <div className={`card card-body snap-tile${heatActive('ageGroup', 'position') ? ' has-active' : ''}`}>
-            <div className="section-label snap-tile-title">{OVERVIEW.heatPlayers.title[lang]}</div>
+            <div className="section-label snap-tile-title">{L(OVERVIEW.heatPlayers.title)}</div>
             {overview.heatPlayers.total === 0 ? <p className="snap-empty">{t('Nothing here for this filter.')}</p> : (
               <div ref={(el) => { chartRefs.current['ov:heatPlayers'] = el; }} className="snap-chart">
-                <Heatmap m={overview.heatPlayers} lang={lang} onPick={pickCell('ageGroup', 'position')} active={heatActive('ageGroup', 'position')} width={380} title={OVERVIEW.heatPlayers.title[lang]} rtl={lang === 'he'} />
+                <Heatmap m={overview.heatPlayers} lang={ui} onPick={pickCell('ageGroup', 'position')} active={heatActive('ageGroup', 'position')} width={380} title={L(OVERVIEW.heatPlayers.title)} rtl={rtl} />
               </div>
             )}
           </div>
           <div className={`card card-body snap-tile${heatActive('weekday', 'hour') ? ' has-active' : ''}`}>
-            <div className="section-label snap-tile-title">{OVERVIEW.heatMatches.title[lang]}</div>
+            <div className="section-label snap-tile-title">{L(OVERVIEW.heatMatches.title)}</div>
             {overview.heatMatches.total === 0 ? <p className="snap-empty">{t('Nothing here for this filter.')}</p> : (
               <div ref={(el) => { chartRefs.current['ov:heatMatches'] = el; }} className="snap-chart">
-                <Heatmap m={overview.heatMatches} lang={lang} onPick={pickCell('weekday', 'hour')} active={heatActive('weekday', 'hour')} width={380} title={OVERVIEW.heatMatches.title[lang]} rtl={lang === 'he'} />
+                <Heatmap m={overview.heatMatches} lang={ui} onPick={pickCell('weekday', 'hour')} active={heatActive('weekday', 'hour')} width={380} title={L(OVERVIEW.heatMatches.title)} rtl={rtl} />
               </div>
             )}
           </div>
@@ -400,7 +412,7 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
         return (
           <section key={g.source} className="snap-area">
             <div className="snap-area-head">
-              <h3 className="snap-area-title">{SOURCE_LABELS[g.source][lang]} <b>{count}</b></h3>
+              <h3 className="snap-area-title">{L(SOURCE_LABELS[g.source])} <b>{count}</b></h3>
               <span style={{ flex: 1 }} />
               <button type="button" className={`btn btn-ghost btn-sm${openRecords === g.source ? ' active' : ''}`} onClick={() => { setOpenRecords(openRecords === g.source ? null : g.source); setLimit(60); setRecSort(null); }}>
                 <Icon name="contacts" size={12} /> {openRecords === g.source ? t('Hide records') : t('Show records')}
@@ -412,9 +424,9 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
                   <div className="section-label snap-tile-title">{titleOf(c)}</div>
                   {c.res.groups.length === 0 ? <p className="snap-empty">{t('Nothing here for this filter.')}</p> : (
                     <div ref={(el) => { chartRefs.current[c.key] = el; }} className="snap-chart">
-                      {c.type === 'donut' && <Donut groups={c.res.groups} lang={lang} onPick={pick(c.dim)} active={activeOf(c.dim)} format={fmtFor(c.res)} size={150} title={titleOf(c)} />}
-                      {c.type === 'bars' && <Bars groups={c.res.groups} lang={lang} onPick={pick(c.dim)} active={activeOf(c.dim)} format={fmtFor(c.res)} title={titleOf(c)} rtl={lang === 'he'} width={380} rowH={24} />}
-                      {c.type === 'columns' && <Columns groups={c.res.groups} lang={lang} onPick={pick(c.dim)} active={activeOf(c.dim)} format={fmtFor(c.res)} title={titleOf(c)} rtl={lang === 'he'} width={380} height={170} />}
+                      {c.type === 'donut' && <Donut groups={c.res.groups} lang={ui} onPick={pick(c.dim)} active={activeOf(c.dim)} format={fmtFor(c.res)} size={150} title={titleOf(c)} />}
+                      {c.type === 'bars' && <Bars groups={c.res.groups} lang={ui} onPick={pick(c.dim)} active={activeOf(c.dim)} format={fmtFor(c.res)} title={titleOf(c)} rtl={rtl} width={380} rowH={24} />}
+                      {c.type === 'columns' && <Columns groups={c.res.groups} lang={ui} onPick={pick(c.dim)} active={activeOf(c.dim)} format={fmtFor(c.res)} title={titleOf(c)} rtl={rtl} width={380} height={170} />}
                     </div>
                   )}
                 </div>
@@ -430,7 +442,7 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
                 {records.length === 0 ? <p className="snap-empty" style={{ padding: '0 20px 18px' }}>{t('Nothing here for this filter.')}</p> : (
                   <div className="table-wrap">
                     <table className="data-table">
-                      <thead><tr>{columns.map((c) => <SortTh key={c.key} label={c.label[lang]} field={c.key} sort={recSort} setSort={setRecSort} />)}<th /></tr></thead>
+                      <thead><tr>{columns.map((c) => <SortTh key={c.key} label={L(c.label)} field={c.key} sort={recSort} setSort={setRecSort} />)}<th /></tr></thead>
                       <tbody>
                         {records.slice(0, limit).map(({ row, cells }, i) => {
                           const to = recordPath(g.source, row);

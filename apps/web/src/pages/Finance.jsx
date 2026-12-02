@@ -6,7 +6,7 @@ import {
 import { listenDeals } from 'data/deals';
 import { useCan } from 'lib/roleContext';
 import { fmtDate } from 'lib/constants';
-import { t, getLang } from 'lib/i18n';
+import { t, getLang, fmtMonth } from 'lib/i18n';
 import { MultiLine, PALETTE } from 'lib/charts/Charts';
 import { PageHeader, Empty, Skeleton, ChipGroup, SortTh } from 'components/ui/UI';
 import { PayStatus, rowMoney } from 'components/finance/PaymentBits';
@@ -20,8 +20,7 @@ const MONTHS_BACK = 3;
 const MONTHS_AHEAD = 6;
 const FILTER_LABEL = { late: 'Late', month: 'This month', upcoming: 'Upcoming', paid: 'Paid', all: 'All' };
 
-const monthLabel = (month, lang) =>
-  new Date(`${month}-01T12:00:00Z`).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+const monthLabel = (month) => fmtMonth(month, { month: 'short', year: '2-digit' });
 
 // The chart's axis and legend: €12k rather than €12,000, so it fits a phone.
 const THOUSAND = 1000;
@@ -93,14 +92,14 @@ export default function Finance() {
     if (!cur) return [];
     const from = addMonths(israelDate(now).slice(0, 7), -MONTHS_BACK);
     const months = cashFlow(rows, { from, months: MONTHS_BACK + MONTHS_AHEAD + 1, now });
-    const line = (id, he, en, color) => {
-      const points = months.map((m) => ({ key: m.month, label: { he: monthLabel(m.month, 'he'), en: monthLabel(m.month, 'en') }, value: m.byCurrency[cur]?.[id] || 0 }));
-      return { id, label: { he, en }, color, total: points.reduce((n, p) => n + p.value, 0), points };
+    const line = (id, label, color) => {
+      const points = months.map((m) => ({ key: m.month, label: monthLabel(m.month), value: m.byCurrency[cur]?.[id] || 0 }));
+      return { id, label, color, total: points.reduce((n, p) => n + p.value, 0), points };
     };
     return [
-      line('expected', 'צפוי', 'Expected', PALETTE[0]),
-      line('paid', 'שולם', 'Paid', PALETTE[2]),
-      line('late', 'באיחור', 'Late', PALETTE[5]),
+      line('expected', t('Expected'), PALETTE[0]),
+      line('paid', t('Paid'), PALETTE[2]),
+      line('late', t('Late'), PALETTE[5]),
     ];
   }, [rows, cur, now]);
 
@@ -139,7 +138,7 @@ export default function Finance() {
 
       <div className="card card-body" style={{ padding: 14, marginBottom: 18 }}>
         <div className="section-label" style={{ marginBottom: 8 }}>{t('Cash flow by month')} · {cur}</div>
-        <MultiLine series={series} lang={lang === 'he' ? 'he' : 'en'} title={t('Cash flow by month')} format={(v) => compact(v, cur)}
+        <MultiLine series={series} lang={lang} title={t('Cash flow by month')} format={(v) => compact(v, cur)}
           width={phone ? 400 : 760} height={phone ? 240 : 220} />
         <div className="form-hint" style={{ marginTop: 6 }}>{t('Expected: what falls due in the month. Paid: what came in that month. Late: what fell due and is still owed.')}</div>
       </div>

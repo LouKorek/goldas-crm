@@ -12,7 +12,7 @@ import { Modal, Field, DateInput, PageHeader, Empty, Spinner, useConfirm, Search
 import Icon from 'components/ui/Icons';
 import { toast } from 'components/ui/UI';
 import { useRole } from 'lib/roleContext';
-import { t } from 'lib/i18n';
+import { t, isolate } from 'lib/i18n';
 
 // ── Google Maps loader (loads once) ──────────────────────────────
 let _mapsPromise = null;
@@ -226,12 +226,14 @@ function LinkedPlayersSelect({ players, value = [], onChange }) {
 
 // ── Per-match player data (matches/{id}.playerStats) ─────────────
 // "70′ · 1G · 1A · 7.5": one player's line on the match card.
+// Each part is its own bidi island, so "1G" and "7.5" never trade places
+// around the Arabic or Hebrew letter between them.
 const statText = (st) => [
   st.minutes != null ? `${st.minutes}′` : '',
   st.goals ? `${st.goals}${t('G')}` : '',
   st.assists ? `${st.assists}${t('A')}` : '',
   st.rating != null ? String(st.rating) : '',
-].filter(Boolean).join(' · ') || (st.note ? '✎' : '');
+].filter(Boolean).map(isolate).join(' · ') || (st.note ? '✎' : '');
 
 const STAT_KEYS = ['minutes', 'goals', 'assists', 'rating', 'note'];
 const asForm = (st) => Object.fromEntries(STAT_KEYS.map((k) => [k, st?.[k] ?? '']));
@@ -392,7 +394,7 @@ function PlayersFilter({ allPlayers, value, onChange }) {
           fontSize: 13, fontWeight: 500, cursor: 'pointer',
           display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
         }}>
-        👤 {selectedCount ? `Players (${selectedCount})` : 'All Players'} <span style={{ opacity: 0.6, fontSize: 10 }}>▾</span>
+        👤 {selectedCount ? t('Players ({n})', { n: selectedCount }) : t('All Players')} <span style={{ opacity: 0.6, fontSize: 10 }}>▾</span>
       </button>
       {open && (
         <div style={{

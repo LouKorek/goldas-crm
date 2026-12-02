@@ -5,7 +5,7 @@
 // listeners installed in install().
 import React from 'react';
 import { reportClientError } from 'data/admin';
-import { getLang } from 'lib/i18n';
+import { t } from 'lib/i18n';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) { super(props); this.state = { error: null }; }
@@ -13,16 +13,15 @@ export default class ErrorBoundary extends React.Component {
   componentDidCatch(error) { reportClientError(error, { source: 'render' }); }
   render() {
     if (!this.state.error) return this.props.children;
-    const he = getLang() !== 'en';
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: 'var(--bg)', color: 'var(--text-1)', fontFamily: 'var(--font-body)' }}>
         <div className="card" style={{ padding: 24, maxWidth: 440, width: '100%' }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700 }}>{he ? 'משהו נשבר במסך הזה' : 'Something broke on this screen'}</div>
-          <p style={{ color: 'var(--text-2)', fontSize: 13, lineHeight: 1.6 }}>{he ? 'השגיאה נרשמה ותופיע במסך המערכת. אפשר לרענן או לחזור לדף הבית, הנתונים שלך בטוחים.' : 'The error was recorded and will show on the System screen. Refresh or go home; your data is safe.'}</p>
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700 }}>{t('Something broke on this screen')}</div>
+          <p style={{ color: 'var(--text-2)', fontSize: 13, lineHeight: 1.6 }}>{t('The error was recorded and will show on the System screen. Refresh or go home; your data is safe.')}</p>
           <pre style={{ fontSize: 11, color: 'var(--text-3)', whiteSpace: 'pre-wrap', direction: 'ltr', textAlign: 'left', maxHeight: 120, overflow: 'auto' }}>{String(this.state.error?.message || this.state.error)}</pre>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <a className="btn btn-secondary" href="/home" style={{ textDecoration: 'none' }}>{he ? 'לדף הבית' : 'Home'}</a>
-            <button className="btn btn-primary" onClick={() => window.location.reload()}>{he ? 'רענון' : 'Refresh'}</button>
+            <a className="btn btn-secondary" href="/home" style={{ textDecoration: 'none' }}>{t('Back to home')}</a>
+            <button className="btn btn-primary" onClick={() => window.location.reload()}>{t('Refresh')}</button>
           </div>
         </div>
       </div>

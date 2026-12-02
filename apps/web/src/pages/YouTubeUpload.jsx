@@ -11,15 +11,14 @@
 // only that cut. The match file itself goes nowhere.
 import React, { useEffect, useRef, useState } from 'react';
 import { formatClock, formatMoment } from '@goldas/domain';
-import { getLang, t } from 'lib/i18n';
+import { t } from 'lib/i18n';
 import { uploadInfo, openUploadSession, uploadFinished, sendFile, sendStream } from 'data/youtube';
 
-const PRIVACY = { public: ['ציבורי', 'Public'], unlisted: ['לא רשום (רק עם קישור)', 'Unlisted'], private: ['פרטי', 'Private'] };
+const PRIVACY = { public: 'Public', unlisted: 'Unlisted (only with the link)', private: 'Private' };
 const mb = (n) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(2)} GB` : `${Math.max(1, Math.round(n / 1024 ** 2))} MB`);
 const PERCENT = 100;
 
 export default function YouTubeUpload({ token }) {
-  const he = getLang() === 'he';
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
   const [gone, setGone] = useState(false);            // the link itself is no longer good
@@ -33,7 +32,7 @@ export default function YouTubeUpload({ token }) {
   const moments = info?.highlights?.moments || null;
 
   useEffect(() => {
-    document.title = he ? 'העלאת סרטון · Gold A&S' : 'Video upload · Gold A&S';
+    document.title = t('Video upload · Gold A&S');
     uploadInfo(token).then((d) => {
       setInfo(d);
       if (d.link && (d.status === 'uploaded' || d.status === 'done')) { setLink(d.link); setPhase('done'); }
@@ -71,7 +70,7 @@ export default function YouTubeUpload({ token }) {
 
   const start = async (f) => {
     if (!f) return;
-    if (f.type && !/^video\//.test(f.type)) { setError(he ? 'זה לא קובץ וידאו. בחר סרטון.' : 'That is not a video file. Pick a video.'); return; }
+    if (f.type && !/^video\//.test(f.type)) { setError(t('That is not a video file. Pick a video.')); return; }
     // The phase first, so the pick button goes at once; a second try starts its bar from nothing.
     setError(''); setFile(f); setSent(0); setTotal(0); setClip({ n: 0, of: 0 }); setPhase(moments ? 'reading' : 'sending');
     let lock = null;
@@ -84,7 +83,7 @@ export default function YouTubeUpload({ token }) {
       setPhase('done');
     } catch (e) {
       // A file that cannot be cut says why in a sentence of its own (CutError: the English text is the key).
-      setError(e.name === 'CutError' ? t(e.message, e.vars || undefined) : (e.message && t(e.message)) || (he ? 'ההעלאה נכשלה.' : 'The upload failed.'));
+      setError(e.name === 'CutError' ? t(e.message, e.vars || undefined) : (e.message && t(e.message)) || (t('The upload failed.')));
       if (e.status === 404) setGone(true);
       setPhase('idle');
     } finally { try { await lock?.release(); } catch { /* already released */ } }
@@ -103,7 +102,7 @@ export default function YouTubeUpload({ token }) {
   const fact = (k, v) => (v ? row(k, <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><bdi>{v}</bdi></span>) : null);
   const title = moments
     ? (phase === 'done' ? t('The highlights are up') : t('Upload highlights to YouTube'))
-    : (phase === 'done' ? (he ? 'הסרטון עלה' : 'The video is up') : (he ? 'העלאת סרטון ליוטיוב' : 'Upload a video to YouTube'));
+    : (phase === 'done' ? (t('The video is up')) : (t('Upload a video to YouTube')));
 
   return (
     <main style={{
@@ -124,9 +123,9 @@ export default function YouTubeUpload({ token }) {
 
         {info && (
           <div style={{ display: 'grid', gap: 6, margin: '20px 0 0', textAlign: 'start' }}>
-            {fact(he ? 'שחקן' : 'Player', info.player)}
-            {fact(he ? 'כותרת' : 'Title', info.title)}
-            {fact(he ? 'פרטיות' : 'Privacy', (PRIVACY[info.privacy] || [info.privacy, info.privacy])[he ? 0 : 1])}
+            {fact(t('Player'), info.player)}
+            {fact(t('Title'), info.title)}
+            {fact(t('Privacy'), (PRIVACY[info.privacy] ? t(PRIVACY[info.privacy]) : info.privacy))}
             {moments && row(t('Moments'), (
               <ul aria-label={t('The moments that will be cut, as times in the video')} style={{ listStyle: 'none', margin: 0, padding: 0, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
                 {moments.map((m) => <li key={m.start} dir="ltr" style={{ fontVariantNumeric: 'tabular-nums' }}>{formatMoment(m)}</li>)}
@@ -140,19 +139,19 @@ export default function YouTubeUpload({ token }) {
           <>
             <input ref={input} type="file" accept="video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; start(f); }} />
             <button type="button" className="btn btn-primary btn-lg" onClick={() => input.current?.click()} style={{ width: '100%', marginTop: 24 }}>
-              {moments ? t('Pick the match video') : (he ? 'בחר סרטון' : 'Pick the video')}
+              {moments ? t('Pick the match video') : (t('Pick the video'))}
             </button>
             <p style={{ color: 'var(--text-3)', fontSize: 12, marginTop: 12, lineHeight: 1.5 }}>
               {moments
                 ? t('Pick the full match video. This phone cuts the moments out of it and uploads only them; the match itself is not uploaded. Each moment may start a second or two early. Keep this page open until it ends.')
-                : (he ? 'ההעלאה מתחילה מיד אחרי הבחירה. השאר את העמוד פתוח עד שהיא מסתיימת.' : 'The upload starts as soon as you pick. Keep this page open until it ends.')}
+                : (t('The upload starts as soon as you pick. Keep this page open until it ends.'))}
             </p>
           </>
         )}
 
         {busy && file && (
           <div style={{ marginTop: 24 }}>
-            <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={cutting ? t('Cutting progress') : (he ? 'התקדמות ההעלאה' : 'Upload progress')}
+            <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={cutting ? t('Cutting progress') : (t('Upload progress'))}
               style={{ height: 8, borderRadius: 4, background: 'var(--border)', overflow: 'hidden' }}>
               <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent)', transition: 'width 0.3s linear' }} />
             </div>
@@ -162,12 +161,12 @@ export default function YouTubeUpload({ token }) {
               {phase === 'sending' && (total
                 ? <>{moments ? <>{t('Uploading the highlights')} · </> : null}<span dir="ltr">{pct}%</span> · <span dir="ltr">{mb(sent)} / {mb(total)}</span></>
                 : <span dir="ltr">0%</span>)}
-              {phase === 'closing' && (he ? 'מסיים…' : 'Finishing…')}
+              {phase === 'closing' && (t('Finishing…'))}
             </p>
             <p style={{ color: 'var(--text-3)', fontSize: 12, marginTop: 8, lineHeight: 1.5 }}>
               {cutting
                 ? t('Keep this page open. The cutting happens on this phone, and nothing is uploaded yet.')
-                : (he ? 'השאר את העמוד פתוח. אם הרשת נופלת, ההעלאה ממשיכה מאיפה שעצרה.' : 'Keep this page open. If the network drops, the upload goes on from where it stopped.')}
+                : (t('Keep this page open. If the network drops, the upload goes on from where it stopped.'))}
             </p>
           </div>
         )}
@@ -175,11 +174,11 @@ export default function YouTubeUpload({ token }) {
         {phase === 'done' && (
           <>
             <p style={{ color: 'var(--text-2)', fontSize: 14, lineHeight: 1.55, margin: '20px auto 0' }}>
-              {he ? 'הקישור של השחקן במערכת הוחלף, וגולדה שולחת לך את הפרטים בוואטסאפ. אפשר לסגור את העמוד.' : 'The player’s link in the CRM was replaced, and Golda is sending you the details on WhatsApp. You can close this page.'}
+              {t('The player’s link in the CRM was replaced, and Golda is sending you the details on WhatsApp. You can close this page.')}
             </p>
             {link && (
               <a className="btn btn-primary btn-lg" href={link} target="_blank" rel="noreferrer" style={{ width: '100%', marginTop: 24, textDecoration: 'none' }}>
-                {he ? 'פתח ביוטיוב' : 'Open on YouTube'}
+                {t('Open on YouTube')}
               </a>
             )}
           </>

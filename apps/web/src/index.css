@@ -30,14 +30,25 @@
   src: url('/fonts/Heebo-700.ttf') format('truetype');
   unicode-range: U+0590-05FF, U+FB1D-FB4F;
 }
+/* Noto Sans Arabic (SIL OFL, public/fonts/NotoSansArabic-OFL.txt): one
+   variable file for 400-700, self-hosted like Heebo and limited to the
+   Arabic blocks, so Latin names and Western digits inside Arabic text keep
+   the app's Latin faces. */
+@font-face {
+  font-family: 'Noto Sans Arabic';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/NotoSansArabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
 
 :root {
-  --font-body:    'Inter Tight', 'Heebo', system-ui, -apple-system, sans-serif;
-  --font-display: 'Space Grotesk', 'Heebo', system-ui, sans-serif;
-  --font-mono:    'JetBrains Mono', 'Heebo', ui-monospace, SFMono-Regular, monospace;
+  --font-body:    'Inter Tight', 'Heebo', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
+  --font-display: 'Space Grotesk', 'Heebo', 'Noto Sans Arabic', system-ui, sans-serif;
+  --font-mono:    'JetBrains Mono', 'Heebo', 'Noto Sans Arabic', ui-monospace, SFMono-Regular, monospace;
   /* Legacy alias — anything that still asks for the old serif now gets the
      display grotesk, so no screen is left with an orphaned typeface. */
-  --font-serif:   'Space Grotesk', 'Heebo', system-ui, sans-serif;
+  --font-serif:   'Space Grotesk', 'Heebo', 'Noto Sans Arabic', system-ui, sans-serif;
 
   /* Type scale — the only sizes new screens use. */
   --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 17px; --fs-5: 20px; --fs-6: 26px; --fs-7: 34px;
@@ -51,20 +62,20 @@ html[lang="he"] {
   --font-display: 'Heebo', 'Space Grotesk', system-ui, sans-serif;
   --font-serif:   'Heebo', 'Space Grotesk', system-ui, sans-serif;
 }
-/* Tracked uppercase labels are a Latin idiom; Hebrew has neither. */
-html[lang="he"] .btn, html[lang="he"] .section-label, html[lang="he"] .badge,
-html[lang="he"] .form-label, html[lang="he"] th, html[lang="he"] .empty-state p {
+/* Tracked uppercase labels are a Latin idiom; Hebrew and Arabic have neither
+   (letter-spacing also pulls apart the joins between Arabic letters). */
+html[dir="rtl"] :is(.btn, .section-label, .badge, .form-label, th, .empty-state p) {
   letter-spacing: 0 !important;
   text-transform: none !important;
 }
-html[lang="he"] /* The short label of a button (.btn-text-sm) is shown only in the phone
+/* The short label of a button (.btn-text-sm) is shown only in the phone
    action strip, where it replaces the full .btn-text; everywhere else it
    stays hidden so a button never reads its name twice. */
 .btn-text-sm { display: none; }
 
 .btn { font-size: 12.5px; font-weight: 600; }
-html[lang="he"] .btn-sm { font-size: 11.5px; }
-html[lang="he"] .form-label, html[lang="he"] th { font-size: 11.5px; }
+html[dir="rtl"] .btn-sm { font-size: 11.5px; }
+html[dir="rtl"] :is(.form-label, th) { font-size: 11.5px; }
 
 /* ===================================================================
    Design tokens.

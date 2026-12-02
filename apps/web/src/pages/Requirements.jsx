@@ -2,15 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { listenCollection, addDoc_, updateDoc_, deleteDoc_, restoreDoc_, PATHS } from 'lib/db';
 import { listenPlayers } from 'data/players';
-import { topMatches, explainMatch, daysAway, STAGE_LABELS } from '@goldas/domain';
-import { getLang, relDays } from 'lib/i18n';
+import { topMatches, daysAway, STAGE_LABELS } from '@goldas/domain';
+import { t, relDays, tl } from 'lib/i18n';
 import { POSITIONS, CONTACT_ROLES, COUNTRIES, fmtDate } from 'lib/constants';
 import { Modal, Field, ChipGroup, SortTh, SearchInput, FilterBar, PageHeader, ExportMenu,
          Empty, Spinner, useConfirm, PhoneDisplay, PhoneActions, RowActions, NumberInput, DateInput } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import { toast } from 'components/ui/UI';
 import { useRole } from 'lib/roleContext';
-import { t } from 'lib/i18n';
 
 // ====================================================================
 // Club logo fetcher - layered strategy with Hebrew/abbreviation support
@@ -610,12 +609,11 @@ export const U19 = () => (
 // ── Status + matching ────────────────────────────────────────────
 export const REQ_STATUS = ['open', 'filled', 'closed'];
 const REQ_STATUS_LABEL = { open: { he: 'פתוחה', en: 'Open' }, filled: { he: 'מולאה', en: 'Filled' }, closed: { he: 'סגורה', en: 'Closed' } };
-const reqStatusLabel = (st) => REQ_STATUS_LABEL[st || 'open']?.[getLang() === 'he' ? 'he' : 'en'] || st;
+const reqStatusLabel = (st) => tl(REQ_STATUS_LABEL[st || 'open']) || st;
 const isOpenReq = (r) => !r.status || r.status === 'open';
 
 /** The five best fits for a requirement, scored live by the domain engine. */
 export function MatchesPanel({ req, players, compact }) {
-  const he = getLang() === 'he';
   const list = useMemo(() => topMatches(req, players || [], { n: 5, min: 35 }), [req, players]);
   if (!players) return null;
   if (!list.length) return <p style={{ color: 'var(--text-3)', fontSize: 12.5 }}>{t('No player fits this requirement yet.')}</p>;
@@ -625,8 +623,8 @@ export function MatchesPanel({ req, players, compact }) {
         <Link key={m.playerId} to={`/players/${m.playerId}`} style={{ textDecoration: 'none', color: 'inherit', display: 'flex', gap: 10, alignItems: 'flex-start', padding: '7px 10px', border: '1px solid var(--border)', borderInlineStart: `3px solid ${m.score >= 75 ? 'var(--green-ok)' : m.score >= 55 ? 'var(--gold)' : 'var(--text-3)'}`, background: 'var(--card)' }}>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: 15, fontWeight: 700, color: m.score >= 75 ? 'var(--green-ok)' : 'var(--gold)', minWidth: 34 }}>{m.score}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 13 }}>{m.playerName} <span style={{ fontSize: 10.5, color: 'var(--text-3)', fontWeight: 400 }}>· {STAGE_LABELS[m.stage]?.[he ? 'he' : 'en'] || m.stage}</span></div>
-            {!compact && <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginTop: 2 }}>{explainMatch(m, he ? 'he' : 'en')}</div>}
+            <div style={{ fontWeight: 600, fontSize: 13 }}>{m.playerName} <span style={{ fontSize: 10.5, color: 'var(--text-3)', fontWeight: 400 }}>· {tl(STAGE_LABELS[m.stage]) || m.stage}</span></div>
+            {!compact && <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginTop: 2 }}>{m.reasons.map(tl).join(' · ')}</div>}
           </div>
         </Link>
       ))}
@@ -637,16 +635,15 @@ export function MatchesPanel({ req, players, compact }) {
 // ── Requirement view card ────────────────────────────────────────
 /** Outside players Golda found for this requirement on her Sunday web search. */
 export function ScoutingPanel({ scouting }) {
-  const he = getLang() === 'he';
   if (!scouting?.at) return null;
   const list = scouting.candidates || [];
   return (
     <div style={{ marginBottom: 16 }}>
-      <div className="form-section-title">{he ? 'סקאוטינג של גולדה' : "Golda's scouting"}</div>
+      <div className="form-section-title">{t("Golda's scouting")}</div>
       <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 8 }}>
-        {he ? 'שחקנים מבחוץ שגולדה מצאה ברשת' : 'Outside players Golda found on the web'} · {fmtDate(String(scouting.at).slice(0, 10))}
+        {t('Outside players Golda found on the web')} · {fmtDate(String(scouting.at).slice(0, 10))}
       </div>
-      {!list.length && <div style={{ fontSize: 13, color: 'var(--text-2)' }}>{he ? 'לא נמצאה התאמה טובה בחיפוש האחרון.' : 'No good fit in the last search.'}</div>}
+      {!list.length && <div style={{ fontSize: 13, color: 'var(--text-2)' }}>{t('No good fit in the last search.')}</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {list.map((c, i) => (
           <div key={i} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: '10px 12px', background: 'var(--surface-2)', minWidth: 0 }}>
@@ -655,7 +652,7 @@ export function ScoutingPanel({ scouting }) {
               <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{[c.age, c.position, c.club].filter(Boolean).join(' · ')}</span>
             </div>
             {c.why && <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 4, lineHeight: 1.6 }}>{c.why}</div>}
-            {c.link && <a href={c.link} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: 'var(--gold)', wordBreak: 'break-all' }}>{he ? 'מקור' : 'Source'} ↗</a>}
+            {c.link && <a href={c.link} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: 'var(--gold)', wordBreak: 'break-all' }}>{t('Source')} ↗</a>}
           </div>
         ))}
       </div>
@@ -674,7 +671,7 @@ function RequirementView({ req, players, onClose }) {
   const feeDisplay = req.transferFee && req.transferFee !== 'Not specified'
     ? `€${Number(req.transferFee).toLocaleString()}` : (req.transferFee || '—');
   const salDisplay = req.salary && req.salary !== 'Not specified'
-    ? `€${Number(req.salary).toLocaleString()}/mo` : (req.salary || '—');
+    ? t('{money}/mo', { money: `€${Number(req.salary).toLocaleString()}` }) : (req.salary || '—');
   const ageDisplay = req.ageNotSpecified ? 'Not specified'
     : (req.ageMin && req.ageMax ? `${req.ageMin}–${req.ageMax}` : req.ageMin || req.ageMax || '—');
 
@@ -919,14 +916,14 @@ export default function Requirements() {
                     <span style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.clubName}</span>
                     {p.clubIsYouth && <U19 />}
                   </div>
-                  <div className="m-sub">{p.league || ''}{p.tablePosition ? ` · #${p.tablePosition}` : ''}{p.gender ? ` · ${p.gender}` : ''}</div>
+                  <div className="m-sub">{[`${p.league || ''}${p.tablePosition ? ` · #${p.tablePosition}` : ''}`, p.gender ? t(p.gender) : ''].filter(Boolean).join(' · ')}</div>
                 </div>
               </div>
               <div className="m-meta" style={{ marginTop: 6 }}>
                 {p.requiredPosition && <span style={{ color: 'var(--gold)', fontWeight: 600 }}>{p.requiredPosition}</span>}
                 {!p.ageNotSpecified && (p.ageMin || p.ageMax) && <span>{p.ageMin && p.ageMax ? `${p.ageMin}–${p.ageMax}` : p.ageMin || p.ageMax}</span>}
                 {(p.transferFee && p.transferFee !== 'Not specified') && <span>€{Number(p.transferFee).toLocaleString()}</span>}
-                {(p.salary && p.salary !== 'Not specified') && <span>€{Number(p.salary).toLocaleString()}/mo</span>}
+                {(p.salary && p.salary !== 'Not specified') && <span>{t('{money}/mo', { money: `€${Number(p.salary).toLocaleString()}` })}</span>}
                 {matchCount[p.id] > 0 && <span style={{ color: 'var(--green-ok)', fontWeight: 700 }}>{matchCount[p.id]} {t('matches')}</span>}
                 {!isOpenReq(p) && <span className="m-sub">{reqStatusLabel(p.status)}</span>}
               </div>
@@ -1037,7 +1034,7 @@ export default function Requirements() {
                     {/* Max salary */}
                     <td style={{ color: 'var(--text-2)', fontSize: 12 }}>
                       <span className="bidi">{p.salary && p.salary !== 'Not specified'
-                        ? `€${Number(p.salary).toLocaleString()}/mo`
+                        ? t('{money}/mo', { money: `€${Number(p.salary).toLocaleString()}` })
                         : (p.salary === 'Not specified' ? '—' : p.salary || '—')}</span>
                     </td>
                     <td style={{ textAlign: 'center' }}>{matchCount[p.id] ? <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--green-ok)', fontWeight: 700 }}>{matchCount[p.id]}</span> : <span style={{ color: 'var(--text-3)' }}>—</span>}</td>

@@ -7,7 +7,7 @@ import { listenInteractions, addInteraction } from 'data/interactions';
 import { calcAge, fmtDate } from 'lib/constants';
 import { daysAway } from 'lib/alerts';
 import { useRole } from 'lib/roleContext';
-import { t, tv, relDays, fmtDateTime, getLang } from 'lib/i18n';
+import { t, tv, relDays, fmtDateTime, tl, srcLang, unitFor } from 'lib/i18n';
 import { playerMatchRows, summarizeStats, currentSeason, playerName, flagEmoji, ISO2, STAGE_LABELS, CATEGORY_LABELS, resolveAgeGroup, isYouthAge, seasonLabel, seasonStartYear, DEAL_STAGE_LABELS } from '@goldas/domain';
 import { PageHeader, FactLine, Skeleton, Empty, toast } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
@@ -26,7 +26,7 @@ const DaysLeft = ({ date, label }) => {
   if (!date) return null;
   const d = daysAway(date);
   const color = d < 0 ? 'var(--red)' : d <= 30 ? 'var(--red)' : d <= 90 ? 'var(--amber)' : 'var(--green-ok)';
-  return <StatTile label={label} value={d < 0 ? `${-d}` : d} tone={color} toned sub={`${d < 0 ? t('days overdue') : t('days')} · ${fmtDate(date)}`} />;
+  return <StatTile label={label} value={d < 0 ? `${-d}` : d} tone={color} toned sub={`${d < 0 ? t('days overdue') : unitFor(d, 'days')} · ${fmtDate(date)}`} />;
 };
 
 const Card = PlayerCard;
@@ -35,12 +35,11 @@ const Card = PlayerCard;
 // rule, season from July 1 — so it rolls over by itself each season) or this
 // season's manual override, which is set in the edit form.
 function AgeGroupFact({ p }) {
-  const he = getLang() === 'he';
   if (!p.dob || !isYouthAge(p.dob)) return null;
   const g = resolveAgeGroup(p);
   const overridden = p.ageGroupOverride?.season === seasonStartYear();
   return (
-    <Fact k={`${t('Age group')} ${seasonLabel()}`} v={g ? <>{g[he ? 'he' : 'en']}{overridden && <span style={{ fontSize: 10.5, color: 'var(--amber)', marginInlineStart: 8 }}>{t('manual override')}</span>}</> : '—'} />
+    <Fact k={`${t('Age group')} ${seasonLabel()}`} v={g ? <>{tl(g)}{overridden && <span style={{ fontSize: 10.5, color: 'var(--amber)', marginInlineStart: 8 }}>{t('manual override')}</span>}</> : '—'} />
   );
 }
 
@@ -93,74 +92,73 @@ function GoldaSends({ p }) {
 }
 
 /** Admin only: let this player ask Golda about himself on WhatsApp (read-only, his own data). */
-function GoldaAccess({ p, he }) {
+function GoldaAccess({ p }) {
   const [phone, setPhone] = useState(p.goldaPhone || '');
   const [busy, setBusy] = useState(false);
   const on = p.goldaAccess === true;
   const digits = phone.replace(/\D/g, '');
   const valid = digits.length >= 9 && digits.length <= 15;
   const save = async (access) => {
-    if (access && !valid) { toast.error(he ? 'צריך מספר וואטסאפ של השחקן' : "Enter the player's WhatsApp number"); return; }
+    if (access && !valid) { toast.error(t("Enter the player's WhatsApp number")); return; }
     setBusy(true);
     try {
       await updateDoc_(PATHS.PLAYERS, p.id, { goldaAccess: access, goldaPhone: digits });
-      toast.success(access ? (he ? 'השחקן יכול לכתוב לגולדה' : 'The player can now write to Golda') : (he ? 'הגישה לגולדה נסגרה' : 'Golda access turned off'));
+      toast.success(access ? (t('The player can now write to Golda')) : (t('Golda access turned off')));
     } catch (e) { toast.error(e.message || t('Save failed.')); }
     setBusy(false);
   };
   const btn = { border: '1px solid var(--border)', borderRadius: 8, padding: '7px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' };
   return (
-    <Card title={he ? 'גולדה לשחקן' : 'Golda for the player'}>
+    <Card title={t('Golda for the player')}>
       <div style={{ fontSize: 12, color: 'var(--text-2)', lineHeight: 1.6, marginBottom: 10 }}>
-        {he ? 'השחקן יוכל לשאול את גולדה בוואטסאפ על המשחקים, האימונים, תאריכי החוזה והמסמכים שלו, ולבקש את דף השחקן שלו. היא כותבת אליו ראשונה רק מה שתפעיל כאן, אחרי שהטלפון שלו נשמר, ולא מראה לו עסקאות, שחקנים אחרים או הערות פנימיות. מה שהוא מדווח מגיע אליך.'
-          : "The player can ask Golda on WhatsApp about his games, trainings, contract and document dates, and get his own player sheet. She writes to him first only what you switch on here once his phone is saved, and never shows him deals, other players or internal notes. What he reports comes to you."}
+        {t('The player can ask Golda on WhatsApp about his games, trainings, contract and document dates, and get his own player sheet. She writes to him first only what you switch on here once his phone is saved, and never shows him deals, other players or internal notes. What he reports comes to you.')}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <input value={phone} onChange={(e) => setPhone(e.target.value)} disabled={busy} inputMode="tel" dir="ltr" placeholder="05x-xxxxxxx"
           style={{ flex: '1 1 160px', minWidth: 0, padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface-2)', color: 'var(--text-1)', fontFamily: 'inherit', fontSize: 13 }} />
         {on ? (
           <>
-            {digits !== (p.goldaPhone || '') && <button type="button" disabled={busy} onClick={() => save(true)} style={{ ...btn, background: 'var(--gold)', color: 'var(--on-accent)', borderColor: 'var(--gold)' }}>{he ? 'שמירה' : 'Save'}</button>}
-            <button type="button" disabled={busy} onClick={() => save(false)} style={{ ...btn, background: 'var(--surface-2)', color: 'var(--text-1)' }}>{he ? 'לכבות' : 'Turn off'}</button>
+            {digits !== (p.goldaPhone || '') && <button type="button" disabled={busy} onClick={() => save(true)} style={{ ...btn, background: 'var(--gold)', color: 'var(--on-accent)', borderColor: 'var(--gold)' }}>{t('Save')}</button>}
+            <button type="button" disabled={busy} onClick={() => save(false)} style={{ ...btn, background: 'var(--surface-2)', color: 'var(--text-1)' }}>{t('Turn off')}</button>
           </>
         ) : (
-          <button type="button" disabled={busy} onClick={() => save(true)} style={{ ...btn, background: 'var(--gold)', color: 'var(--on-accent)', borderColor: 'var(--gold)' }}>{he ? 'להפעיל' : 'Turn on'}</button>
+          <button type="button" disabled={busy} onClick={() => save(true)} style={{ ...btn, background: 'var(--gold)', color: 'var(--on-accent)', borderColor: 'var(--gold)' }}>{t('Turn on')}</button>
         )}
       </div>
       <div style={{ fontSize: 11, marginTop: 8, color: on ? 'var(--green-ok)' : 'var(--text-3)' }}>
-        {on ? (he ? '● פעיל: השחקן יכול לכתוב לגולדה' : '● On: the player can write to Golda') : (he ? 'כבוי' : 'Off')}
+        {on ? (t('● On: the player can write to Golda')) : (t('Off'))}
       </div>
       {on && p.goldaPhone && <GoldaSends p={p} />}
     </Card>
   );
 }
 
-function ContractTerms({ terms, he, onAsk }) {
-  const period = { month: he ? 'לחודש' : 'a month', year: he ? 'לשנה' : 'a year', season: he ? 'לעונה' : 'a season' };
-  const holder = { club: he ? 'המועדון' : 'club', player: he ? 'השחקן' : 'player', both: he ? 'שני הצדדים' : 'both' };
-  const ask = <button type="button" onClick={onAsk} style={{ background: 'none', border: 'none', color: 'var(--gold)', fontSize: 11, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>{terms ? (he ? 'לקרוא שוב' : 'Read again') : t('Ask Golda')}</button>;
+function ContractTerms({ terms, onAsk }) {
+  const period = { month: t('a month'), year: t('a year'), season: t('a season') };
+  const holder = { club: t('the club'), player: t('the player'), both: t('both sides') };
+  const ask = <button type="button" onClick={onAsk} style={{ background: 'none', border: 'none', color: 'var(--gold)', fontSize: 11, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>{terms ? (t('Read again')) : t('Ask Golda')}</button>;
   if (!terms) {
     return (
-      <Card title={he ? 'תנאי החוזה' : 'Contract terms'} action={ask}>
-        <p style={{ color: 'var(--text-3)', fontSize: 12.5, margin: 0 }}>{he ? 'החוזה מצורף, אבל התנאים שלו עוד לא נקראו. גולדה יכולה לקרוא אותו ולשמור כאן שכר, אופציה ותאריכים, עם התראה לפני כל מועד.' : 'The contract is attached but its terms were not read yet. Golda can read it and keep salary, option and dates here, with an alert before each.'}</p>
+      <Card title={t('Contract terms')} action={ask}>
+        <p style={{ color: 'var(--text-3)', fontSize: 12.5, margin: 0 }}>{t('The contract is attached but its terms were not read yet. Golda can read it and keep salary, option and dates here, with an alert before each.')}</p>
       </Card>
     );
   }
-  const dates = [...(terms.optionDeadline ? [{ date: terms.optionDeadline, label: he ? 'מועד הפעלת האופציה' : 'Option deadline' }] : []), ...(terms.keyDates || [])]
+  const dates = [...(terms.optionDeadline ? [{ date: terms.optionDeadline, label: t('Option deadline') }] : []), ...(terms.keyDates || [])]
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   return (
-    <Card title={he ? 'תנאי החוזה' : 'Contract terms'} action={ask}>
-      <Fact k={he ? 'שכר' : 'Salary'} v={terms.salary !== undefined ? `${money(terms.salary, terms.currency)} ${period[terms.salaryPeriod] || ''}`.trim() : ''} />
-      <Fact k={he ? 'דמי חתימה' : 'Signing fee'} v={money(terms.signingFee, terms.currency)} />
-      <Fact k={he ? 'סעיף שחרור' : 'Release clause'} v={money(terms.releaseClause, terms.currency)} />
-      <Fact k={he ? 'אופציה' : 'Option'} v={terms.optionYears || terms.optionHolder ? [terms.optionYears ? (he ? `${terms.optionYears} שנים` : `${terms.optionYears} years`) : '', terms.optionHolder ? (he ? `בידי ${holder[terms.optionHolder]}` : `held by ${holder[terms.optionHolder]}`) : ''].filter(Boolean).join(' · ') : ''} />
-      <Fact k={he ? 'בונוסים' : 'Bonuses'} v={terms.bonuses} />
+    <Card title={t('Contract terms')} action={ask}>
+      <Fact k={t('Salary')} v={terms.salary !== undefined ? `${money(terms.salary, terms.currency)} ${period[terms.salaryPeriod] || ''}`.trim() : ''} />
+      <Fact k={t('Signing fee')} v={money(terms.signingFee, terms.currency)} />
+      <Fact k={t('Release clause')} v={money(terms.releaseClause, terms.currency)} />
+      <Fact k={t('Option')} v={terms.optionYears || terms.optionHolder ? [terms.optionYears ? (t('{optionYears} years', { optionYears: terms.optionYears })) : '', terms.optionHolder ? (t('held by {v}', { v: holder[terms.optionHolder] })) : ''].filter(Boolean).join(' · ') : ''} />
+      <Fact k={t('Bonuses')} v={terms.bonuses} />
       {dates.map((x, i) => {
         const d = daysAway(x.date);
-        return <Fact key={i} k={x.label || (he ? 'מועד' : 'Date')} v={<span style={{ color: d !== null && d < 0 ? 'var(--text-3)' : d !== null && d <= 30 ? 'var(--amber)' : undefined }}>{fmtDate(x.date)} · {relDays(d)}</span>} />;
+        return <Fact key={i} k={x.label || (t('Date'))} v={<span style={{ color: d !== null && d < 0 ? 'var(--text-3)' : d !== null && d <= 30 ? 'var(--amber)' : undefined }}>{fmtDate(x.date)} · {relDays(d)}</span>} />;
       })}
       <Fact k={t('Notes')} v={terms.notes} />
-      <div style={{ fontSize: 10.5, color: 'var(--text-3)', marginTop: 6 }}>{he ? 'נקרא מתוך' : 'Read from'} {terms.source || (he ? 'החוזה' : 'the contract')}{terms.extractedAt ? ` · ${fmtDate(terms.extractedAt)}` : ''}</div>
+      <div style={{ fontSize: 10.5, color: 'var(--text-3)', marginTop: 6 }}>{t('Read from')} {terms.source || (t('the contract'))}{terms.extractedAt ? ` · ${fmtDate(terms.extractedAt)}` : ''}</div>
     </Card>
   );
 }
@@ -184,7 +182,6 @@ export default function Player360() {
   // render and the whole card crashed (React error #310).
   const [docModal, setDocModal] = useState(null); // { field, files, title, idx }
   const [reportOpen, setReportOpen] = useState(false);   // the monthly report dialog
-  const he = getLang() === 'he';
 
   useEffect(() => {
     const u = [
@@ -252,12 +249,12 @@ export default function Player360() {
     <div>
       <PageHeader stacked
         title={name}
-        subtitle={<FactLine items={[STAGE_LABELS[stage]?.[he ? 'he' : 'en'], CATEGORY_LABELS[p.category]?.[he ? 'he' : 'en'], tv(p.primaryPosition), p.currentClub || tv(p.contractStatus), p.dob ? `${calcAge(p.dob)} ${t('yrs')}` : null]} />}
+        subtitle={<FactLine items={[tl(STAGE_LABELS[stage]), tl(CATEGORY_LABELS[p.category]), tv(p.primaryPosition), p.currentClub || tv(p.contractStatus), p.dob ? `${calcAge(p.dob)} ${t('yrs')}` : null]} />}
         action={<>
-          <button className="btn btn-secondary" onClick={() => cv('he')} title={t('CV (Hebrew)')}><Icon name="clipboard" size={12} /><span className="btn-text">{t('CV (Hebrew)')}</span><span className="btn-text-sm">עב</span></button>
+          <button className="btn btn-secondary" onClick={() => cv('he')} title={t('CV (Hebrew)')}><Icon name="clipboard" size={12} /><span className="btn-text">{t('CV (Hebrew)')}</span><span className="btn-text-sm">{t('Heb.')}</span></button>
           <button className="btn btn-secondary" onClick={() => cv('en')} title={t('CV (English)')}><Icon name="clipboard" size={12} /><span className="btn-text">{t('CV (English)')}</span><span className="btn-text-sm">EN</span></button>
           {canEdit && stage === 'represented' && <button className="btn btn-secondary" onClick={() => setReportOpen(true)} title={t('Monthly report')}><Icon name="calendar" size={12} /><span className="btn-text">{t('Monthly report')}</span></button>}
-          {canShare && <button className="btn btn-ghost" onClick={() => cv(he ? 'he' : 'en', true)} title={t('Share PDF')}><Icon name="external" size={12} /><span className="btn-text">{t('Share PDF')}</span></button>}
+          {canShare && <button className="btn btn-ghost" onClick={() => cv(srcLang(), true)} title={t('Share PDF')}><Icon name="external" size={12} /><span className="btn-text">{t('Share PDF')}</span></button>}
           {canEdit && <button className="btn btn-primary" onClick={edit}><Icon name="edit" size={12} /><span className="btn-text">{t('Edit player')}</span></button>}
           <button className="btn btn-ghost" onClick={close} title={t('Close')} aria-label={t('Close')}><Icon name="close" size={12} /><span className="btn-text">{t('Close')}</span></button>
         </>}
@@ -301,13 +298,13 @@ export default function Player360() {
         </Card>
 
         {(p.contractTerms || (p.contractStatus !== 'Free' && (p.contractFiles || []).length > 0)) && (
-          <ContractTerms terms={p.contractTerms} he={he} onAsk={() => navigate('/golda', { state: { tab: 'chat', prefill: he ? `קראי את החוזה של ${playerName(p)} ושמרי את התנאים שלו (שכר, אופציה, סעיף שחרור ותאריכים).` : `Read ${playerName(p)}'s contract and save its terms (salary, option, release clause and dates).` } })} />
+          <ContractTerms terms={p.contractTerms} onAsk={() => navigate('/golda', { state: { tab: 'chat', prefill: t("Read {n}'s contract and save its terms (salary, option, release clause and dates).", { n: playerName(p) }) } })} />
         )}
 
-        {isAdmin && stage === 'represented' && <GoldaAccess key={p.id} p={p} he={he} />}
+        {isAdmin && stage === 'represented' && <GoldaAccess key={p.id} p={p} />}
 
         <Card title={t('Documents')} action={docs.some(([k]) => (p[k] || []).length) ? (
-          <button type="button" onClick={() => navigate('/golda', { state: { tab: 'chat', prefill: he ? `קראי את המסמכים של ${playerName(p)} ובדקי אם תאריכי החוזה, הדרכון והייצוג במערכת תואמים למה שכתוב בהם.` : `Read ${playerName(p)}'s documents and check whether the contract, passport and representation dates in the CRM match them.` } })}
+          <button type="button" onClick={() => navigate('/golda', { state: { tab: 'chat', prefill: t("Read {n}'s documents and check whether the contract, passport and representation dates in the CRM match them.", { n: playerName(p) }) } })}
             style={{ background: 'none', border: 'none', color: 'var(--gold)', fontSize: 11, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>{t('Ask Golda')}</button>
         ) : null}>
           {docs.every(([k]) => !(p[k] || []).length) ? (
@@ -360,7 +357,7 @@ export default function Player360() {
           {deals.filter((d) => !d.closedAt).length === 0 ? <p style={{ color: 'var(--text-3)', fontSize: 12.5 }}>—</p> : deals.filter((d) => !d.closedAt).map((d) => (
             <div key={d.id} style={{ display: 'flex', gap: 8, fontSize: 13, padding: '6px 0', borderBottom: '1px solid var(--rule)' }}>
               <span style={{ flex: 1 }}>{d.clubName}</span>
-              <Link to={`/market/deals?deal=${d.id}`} className="badge" style={{ background: 'var(--gold-dim)', color: 'var(--gold)', textDecoration: 'none' }}>{he ? DEAL_STAGE_LABELS[d.stage] || d.stage : d.stage}</Link>
+              <Link to={`/market/deals?deal=${d.id}`} className="badge" style={{ background: 'var(--gold-dim)', color: 'var(--gold)', textDecoration: 'none' }}>{DEAL_STAGE_LABELS[d.stage] ? tl({ he: DEAL_STAGE_LABELS[d.stage], en: d.stage }) : d.stage}</Link>
               <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{d.enteredStageAt ? relDays(daysAway(d.enteredStageAt.slice(0, 10))) : ''}</span>
             </div>
           ))}

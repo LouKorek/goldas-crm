@@ -9,8 +9,8 @@ import { listenMeetings, addMeeting, updateMeeting, deleteMeeting, restoreMeetin
 import { listenTrainings, addTraining, updateTraining, deleteTraining, restoreTraining, cancelTrainingOccurrence, moveTrainingOccurrence, resetTrainingOccurrence, trainingsInRange } from 'data/trainings';
 import { TIME_SLOTS, fmtDate } from 'lib/constants';
 import { useRole } from 'lib/roleContext';
-import { t, getLang, fmtLongDate } from 'lib/i18n';
-import { israelDate, addDays, weekday, daysBetween, WEEKDAY_LABELS, describeRule, AGE_GROUPS, playerName } from '@goldas/domain';
+import { t, tl, fmtLongDate } from 'lib/i18n';
+import { israelDate, addDays, weekday, daysBetween, WEEKDAY_LABELS, AGE_GROUPS, playerName } from '@goldas/domain';
 import { PageHeader, Modal, Field, ChipGroup, DateInput, Empty, Skeleton, useConfirm, toast, RowActions, Spinner, ScraperCredits } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import { SyncReport } from './Matches';
@@ -22,7 +22,15 @@ import { SyncReport } from './Matches';
 // stays. Meetings are Lou's agency calendar "Gold A&S", synced both ways.
 const VIEWS = ['day', 'list', 'week', 'month'];
 const isPhone = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches;
-const lang = () => (getLang() === 'he' ? 'he' : 'en');
+// The short weekday names in the language on screen (Arabic by the English).
+const weekdays = () => WEEKDAY_LABELS.en.map((en, i) => tl({ he: WEEKDAY_LABELS.he[i], en }));
+// "Every Sun, Tue 17:30": the rule of a weekly training.
+const describeRule = (tr) => {
+  if (!tr.rule) return '';
+  const w = weekdays();
+  const days = [...tr.rule.byWeekday].sort().map((d) => w[d]).join(', ');
+  return `${t('Every {days}', { days })}${tr.time ? ` ${tr.time}` : ''}`;
+};
 const startOfWeek = (s) => addDays(s, -weekday(s));
 const monthStart = (s) => `${s.slice(0, 7)}-01`;
 const monthEnd = (s) => { const [y, m] = s.split('-').map(Number); return addDays(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`, -1); };
@@ -72,7 +80,7 @@ function TrainingModal({ initial, players, onClose, onSaved }) {
       </Field>
       {form.kind === 'weekly' ? (<>
         <Field label={t('Weekdays')} required>
-          <div className="chip-group">{WEEKDAY_LABELS[lang()].map((d, i) => <button key={i} type="button" className={`chip${form.byWeekday.includes(i) ? ' active' : ''}`} onClick={() => toggleDay(i)}>{d}</button>)}</div>
+          <div className="chip-group">{weekdays().map((d, i) => <button key={i} type="button" className={`chip${form.byWeekday.includes(i) ? ' active' : ''}`} onClick={() => toggleDay(i)}>{d}</button>)}</div>
         </Field>
         <div className="form-grid-2">
           <Field label={t('From')} hint={t('Defaults to today')}><DateInput value={form.start} onChange={s('start')} /></Field>
@@ -90,7 +98,7 @@ function TrainingModal({ initial, players, onClose, onSaved }) {
       <Field label={t('Age group')} hint={t('For youth group trainings')}>
         <select value={form.ageGroup} onChange={(e) => s('ageGroup')(e.target.value)}>
           <option value="">—</option>
-          {AGE_GROUPS.map((g) => <option key={g.id} value={g.id}>{g[lang()]}</option>)}
+          {AGE_GROUPS.map((g) => <option key={g.id} value={g.id}>{tl(g)}</option>)}
         </select>
       </Field>
       <Field label={t('Linked Players')}>
@@ -255,7 +263,7 @@ export default function Calendar() {
       if (scope === 'youth' && !youth) continue; if (scope === 'senior' && youth) continue;
       if (playerFilter && !(tr.linkedPlayers || []).includes(playerFilter)) continue;
       const g = AGE_GROUPS.find((x) => x.id === tr.ageGroup);
-      out.push({ key: `t${o.trainingId}${o.sourceDate}`, type: 'training', date: o.date, time: o.time, cancelled: o.cancelled, moved: o.date !== o.sourceDate, title: tr.title || t('Training'), sub: [g ? g[lang()] : '', tr.place, (tr.linkedPlayers || []).map(nameOf).filter(Boolean).join(', '), o.recurring ? describeRule(tr, lang()) : '', ((tr.exceptions || []).find((x) => x.date === o.sourceDate) || {}).notes || ''].filter(Boolean).join(' · '), youth, occ: o, record: tr });
+      out.push({ key: `t${o.trainingId}${o.sourceDate}`, type: 'training', date: o.date, time: o.time, cancelled: o.cancelled, moved: o.date !== o.sourceDate, title: tr.title || t('Training'), sub: [g ? tl(g) : '', tr.place, (tr.linkedPlayers || []).map(nameOf).filter(Boolean).join(', '), o.recurring ? describeRule(tr) : '', ((tr.exceptions || []).find((x) => x.date === o.sourceDate) || {}).notes || ''].filter(Boolean).join(' · '), youth, occ: o, record: tr });
     }
     if ((kind === 'all' || kind === 'meeting') && scope === 'all') for (const m of meetings) {
       if (m.deletedAt || !m.date) continue;
@@ -356,7 +364,7 @@ export default function Calendar() {
 
       {events.length === 0 ? <Empty message={t('Nothing in this period.')} /> : view === 'month' ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
-          {WEEKDAY_LABELS[lang()].map((d) => <div key={d} style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-3)', textAlign: 'center' }}>{d}</div>)}
+          {weekdays().map((d) => <div key={d} style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-3)', textAlign: 'center' }}>{d}</div>)}
           {Array.from({ length: weekday(from) }).map((_, i) => <div key={`pad${i}`} />)}
           {Array.from({ length: daysBetween(from, to) + 1 }).map((_, i) => {
             const d = addDays(from, i); const list = byDay.get(d) || [];

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { monthlyReportFacts, cleanReportText, reportOf, reportMonths, lastFullMonth, monthName, playerName,
   REPORT_DID_MAX_LINES, REPORT_DID_LINE_MAX, REPORT_NEXT_MAX } from '@goldas/domain';
 import { PATHS, updateDoc_ } from 'lib/db';
-import { t, getLang } from 'lib/i18n';
+import { t, srcLang, fmtMonth } from 'lib/i18n';
 import { Modal, Field, toast, useConfirm } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import { StatTile } from './PlayerCard';
@@ -22,7 +22,6 @@ const statLine = (m) => (!m.played ? t('did not play')
 
 export default function MonthlyReportDialog({ player, matches, email, onClose }) {
   const navigate = useNavigate();
-  const he = getLang() === 'he';
   const months = useMemo(() => reportMonths(), []);
   const [month, setMonth] = useState(() => lastFullMonth());
   const saved = reportOf(player, month);
@@ -66,7 +65,7 @@ export default function MonthlyReportDialog({ player, matches, email, onClose })
     setBusy('');
   };
 
-  const askGolda = () => navigate('/golda', { state: { tab: 'chat', prefill: he ? `דוח חודשי ל${name} ל${monthName(month, 'he')}` : `Monthly report for ${name} for ${monthName(month, 'en')}` } });
+  const askGolda = () => navigate('/golda', { state: { tab: 'chat', prefill: srcLang() === 'he' ? `דוח חודשי ל${name} ל${monthName(month, 'he')}` : `Monthly report for ${name} for ${monthName(month, 'en')}` } });
   const status = saved ? (saved.status === 'approved' ? t('Approved') : t('Draft')) : t('Not written yet');
   const t_ = facts.monthTotals;
 
@@ -83,7 +82,7 @@ export default function MonthlyReportDialog({ player, matches, email, onClose })
       <Field label={t('Month')}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <select value={month} onChange={(e) => pick(e.target.value)} style={{ flex: 1, minWidth: 0 }}>
-            {months.map((m) => <option key={m} value={m}>{monthName(m, he ? 'he' : 'en')}</option>)}
+            {months.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}
           </select>
           <span className="badge" style={{ whiteSpace: 'nowrap', background: saved?.status === 'approved' ? 'var(--gold-dim)' : 'var(--surface-2)', color: saved?.status === 'approved' ? 'var(--gold)' : 'var(--text-2)' }}>{status}</span>
         </div>

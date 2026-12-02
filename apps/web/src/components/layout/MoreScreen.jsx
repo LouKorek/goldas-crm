@@ -4,10 +4,12 @@ import { useRole } from 'lib/roleContext';
 import { AREAS, BOTTOM, visibleItems } from 'lib/nav';
 import { t } from 'lib/i18n';
 import Icon from 'components/ui/Icons';
+import LangPicker from 'components/layout/LangPicker';
 
 // The phone's "more" screen: who is signed in, every screen grouped by area,
-// then the settings (night mode, language, notifications) and sign out.
-export default function MoreScreen({ onClose, onSearch, theme, onToggleTheme, lang, onToggleLang, alertCount, user, onSignOut }) {
+// then the settings (night mode, the language of the three, notifications)
+// and sign out.
+export default function MoreScreen({ onClose, onSearch, theme, onToggleTheme, alertCount, user, onSignOut }) {
   const { isAdmin } = useRole();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -76,12 +78,13 @@ export default function MoreScreen({ onClose, onSearch, theme, onToggleTheme, la
               <span className="mlabel">{t('Dark Mode')}</span>
               <span className={`tog-sw${theme === 'dark' ? ' on' : ''}`} aria-hidden="true" />
             </button>
-            <button type="button" onClick={onToggleLang}>
-              <span className="ico"><Icon name="external" size={16} /></span>
-              <span className="mlabel">{t('Language')}</span>
-              <span className="mmeta">{lang === 'he' ? 'עברית' : 'English'}</span>
-              {chev}
-            </button>
+            <div className="menu-lang">
+              <div className="menu-lang-head">
+                <span className="ico"><Icon name="globe" size={16} /></span>
+                <span className="mlabel">{t('Language')}</span>
+              </div>
+              <LangPicker />
+            </div>
             <button type="button" className="danger" onClick={onSignOut}>
               <span className="ico"><Icon name="logout" size={16} /></span>
               <span className="mlabel">{t('Sign out')}</span>

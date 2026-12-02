@@ -10,7 +10,7 @@ import { listenMeetings } from 'data/meetings';
 import { PhoneActions, toast, Empty } from 'components/ui/UI';
 import { formatPhone, fmtDate } from 'lib/constants';
 import Icon from 'components/ui/Icons';
-import { t, getLang } from 'lib/i18n';
+import { t, tl } from 'lib/i18n';
 import { useRole } from 'lib/roleContext';
 import NetworkMap, { WARMTH_COLOR } from './NetworkMap';
 
@@ -18,7 +18,7 @@ const COLD_CHOICES = [60, 90, 180, 365];
 const SHOW_COLD = 12;
 // The app's one short date (21/10/26), the same as every other list.
 const fmt = (d) => (d ? fmtDate(d) : '');
-const kindLabel = (kinds) => kinds.map((k) => NET_LINK_LABELS[k][getLang() === 'en' ? 'en' : 'he']).join(' · ');
+const kindLabel = (kinds) => kinds.map((k) => tl(NET_LINK_LABELS[k])).join(' · ');
 const CHANNEL = { call: 'Call', whatsapp: 'WhatsApp', meeting: 'Meeting', email: 'Email', sms: 'SMS', requirement: 'Requirement', deal: 'Deal', touch: 'Touch' };
 const channelLabel = (c) => t(CHANNEL[c] || c);
 // A link that is a fact of a record (works at, plays at, a deal's own club), not a conversation: no date to show.

@@ -12,6 +12,9 @@ import Layout from 'components/layout/Layout';
 import { RoleContext } from 'lib/roleContext';
 import { setSessionAccess } from 'lib/db';
 import { applyTheme } from 'lib/theme';
+import { applyDocumentLang } from 'lib/i18n';
+// The interface language comes from localStorage 'lang' (he / en / ar), as in the app.
+applyDocumentLang();
 const Pipeline = lazy(() => import('pages/Pipeline'));
 const Prospects = lazy(() => import('pages/Pipeline'));
 const Requirements = lazy(() => import('pages/Requirements'));

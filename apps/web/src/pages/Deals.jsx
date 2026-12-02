@@ -6,7 +6,7 @@ import { listenDeals, openDeal, advanceDeal, checkTransition, reopenDeal, withPl
 import { listenInteractions, addInteraction } from 'data/interactions';
 import { fmtDate } from 'lib/constants';
 import { useRole, useCan } from 'lib/roleContext';
-import { t, tv, fmtDateTime, relDays, getLang } from 'lib/i18n';
+import { t, tv, fmtDateTime, relDays, tl, getLang, unitFor } from 'lib/i18n';
 import { DEAL_STAGES, DEAL_STAGE_LABELS, CLOSED_STAGES, daysInStage, isStale, funnel, playerName, clubKey, hasLatePayment } from '@goldas/domain';
 import { DealPayments } from 'components/finance/PaymentBits';
 import RecordMail from 'components/mail/RecordMail';
@@ -19,13 +19,13 @@ import Icon from 'components/ui/Icons';
 // mandate needs a document or confirmation, a signed contract offers to
 // promote the candidate, "not relevant" closes the deal.
 const OPEN_STAGES = DEAL_STAGES.filter((s) => !CLOSED_STAGES.includes(s));
-const stageLabel = (s) => (getLang() === 'he' ? DEAL_STAGE_LABELS[s] || s : s);
+const stageLabel = (s) => (DEAL_STAGE_LABELS[s] ? tl({ he: DEAL_STAGE_LABELS[s], en: s }) : s);
 
 const Days = ({ deal }) => {
   const d = daysInStage(deal);
   if (d === null) return null;
   const stale = isStale(deal);
-  return <span title={t('Days in this stage')} style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: stale ? 'var(--red)' : 'var(--text-3)', fontWeight: stale ? 700 : 400 }}>{d} {t('d')}{stale ? ' ⚠' : ''}</span>;
+  return <span title={t('Days in this stage')} style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: stale ? 'var(--red)' : 'var(--text-3)', fontWeight: stale ? 700 : 400 }}>{d} {getLang() === 'ar' ? unitFor(d, 'days') : t('d')}{stale ? ' ⚠' : ''}</span>;
 };
 
 function DealCard({ deal, onOpen, money }) {
@@ -57,15 +57,14 @@ function DealDrawer({ deal, players, deals = [], onClose }) {
   const [target, setTarget] = useState('');
   useEffect(() => listenInteractions({ dealId: deal.id }, setInteractions), [deal.id]);
   const player = players.find((p) => p.id === deal.playerId);
-  const he = getLang() === 'he';
 
   const move = async (stage) => {
     if (!stage || stage === deal.stage) return;
     const check = checkTransition(deal, stage);
-    if (!check.ok) { toast.error(check.reason?.[he ? 'he' : 'en'] || t('Not allowed')); return; }
+    if (!check.ok) { toast.error(tl(check.reason) || t('Not allowed')); return; }
     let confirmed = false;
     if (check.confirm) {
-      const ok = await confirm(check.confirm[he ? 'he' : 'en'], { confirmLabel: t('Confirm mandate') });
+      const ok = await confirm(tl(check.confirm), { confirmLabel: t('Confirm mandate') });
       if (!ok) return;
       confirmed = true;
     }

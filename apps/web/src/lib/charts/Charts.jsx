@@ -4,6 +4,11 @@
 // PNG for the Excel and PDF exports (see toPng). Colors are literal hex on
 // purpose so the exported picture matches the screen.
 import React, { useId, useState } from 'react';
+import { t, tl } from 'lib/i18n';
+
+// A {he, en} label in the language on screen; Arabic comes from the
+// dictionary by the English.
+const L = (o, lang) => (o && typeof o === 'object' ? (o[lang] ?? tl(o)) : o ?? '');
 
 export const PALETTE = ['#C8A24A', '#5B9DE0', '#4DBE7A', '#9C8AE0', '#D9A036', '#E05A55', '#E4C87A', '#48B5C4', '#F472B6', '#8A6B22', '#6F7C70', '#A3E635'];
 export const colorAt = (i) => PALETTE[i % PALETTE.length];
@@ -39,7 +44,7 @@ export function Donut({ groups, lang = 'he', onPick, active, format = fmt, size 
             style={{ cursor: onPick ? 'pointer' : 'default', transition: 'opacity .12s' }}
             onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
             onClick={() => onPick && onPick(g.key)}>
-            <title>{`${g.label[lang]}: ${format(g.value)} (${pct(g.share)})`}</title>
+            <title>{`${L(g.label, lang)}: ${format(g.value)} (${pct(g.share)})`}</title>
           </path>
         ))}
         {total === 0 && <circle cx={cx} cy={cy} r={(r + ri) / 2} fill="none" stroke="var(--border-2)" strokeWidth={r - ri} />}
@@ -47,7 +52,7 @@ export function Donut({ groups, lang = 'he', onPick, active, format = fmt, size 
           {shown ? format(shown.g.value) : format(total)}
         </text>
         <text x={cx} y={cy + 16} textAnchor="middle" fill="var(--text-3)" fontSize={11}>
-          {shown ? shown.g.label[lang] : (lang === 'he' ? 'סה״כ' : 'Total')}
+          {shown ? L(shown.g.label, lang) : t('Total')}
         </text>
       </svg>
       <Legend groups={groups} lang={lang} onPick={onPick} active={active} format={format} hover={hover} setHover={setHover} />
@@ -72,7 +77,7 @@ export function Legend({ groups, lang, onPick, active, format = fmt, hover, setH
           style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, cursor: onPick ? 'pointer' : 'default', padding: '3px 4px',
             background: hover === i || active === g.key ? 'var(--gold-dim)' : 'transparent', opacity: active && active !== g.key ? 0.6 : 1 }}>
           <span style={{ width: 10, height: 10, background: colorAt(i), flexShrink: 0 }} />
-          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.label[lang]}</span>
+          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{L(g.label, lang)}</span>
           <span style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>{format(g.value)}</span>
           <span style={{ color: 'var(--text-3)', fontSize: 11, width: 34, textAlign: 'end' }}>{pct(g.share)}</span>
         </li>
@@ -85,7 +90,7 @@ export function Legend({ groups, lang, onPick, active, format = fmt, hover, setH
 export function Bars({ groups, lang = 'he', onPick, active, format = fmt, width = 520, rowH = 26, title, rtl = true }) {
   const [hover, setHover] = useHover();
   const max = Math.max(1, ...groups.map((g) => g.value));
-  const labelW = Math.min(180, Math.max(90, ...groups.map((g) => g.label[lang].length * 7 + 12)));
+  const labelW = Math.min(180, Math.max(90, ...groups.map((g) => L(g.label, lang).length * 7 + 12)));
   const valueW = 64;
   const barW = Math.max(60, width - labelW - valueW - 16);
   const h = groups.length * rowH + 8;
@@ -102,10 +107,10 @@ export function Bars({ groups, lang = 'he', onPick, active, format = fmt, width 
         return (
           <g key={g.key} style={{ cursor: onPick ? 'pointer' : 'default' }} onClick={() => onPick && onPick(g.key)}
             onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} opacity={dim ? 0.5 : 1}>
-            <title>{`${g.label[lang]}: ${format(g.value)} (${pct(g.share)})`}</title>
+            <title>{`${L(g.label, lang)}: ${format(g.value)} (${pct(g.share)})`}</title>
             <rect x={rtl ? 0 : 0} y={y} width={width} height={rowH - 2} fill={hover === i ? 'var(--gold-dim)' : 'transparent'} />
             {/* direction=rtl flips "start" to the right-hand side, so "start" is right in both modes */}
-            <text x={labelX} y={y + rowH / 2 + 4} textAnchor="start" fill="currentColor" fontSize={12}>{truncate(g.label[lang], Math.floor(labelW / 7))}</text>
+            <text x={labelX} y={y + rowH / 2 + 4} textAnchor="start" fill="currentColor" fontSize={12}>{truncate(L(g.label, lang), Math.floor(labelW / 7))}</text>
             <rect x={barX} y={y + 5} width={w} height={rowH - 12} fill={colorAt(i)} />
             <text x={valX} y={y + rowH / 2 + 4} textAnchor="start" fill="var(--text-2)" fontSize={11.5} style={{ fontVariantNumeric: 'tabular-nums' }}>{format(g.value)}</text>
           </g>
@@ -140,11 +145,11 @@ export function Columns({ groups, lang = 'he', onPick, active, format = fmt, wid
         return (
           <g key={g.key} style={{ cursor: onPick ? 'pointer' : 'default' }} onClick={() => onPick && onPick(g.key)}
             onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} opacity={dim ? 0.5 : 1}>
-            <title>{`${g.label[lang]}: ${format(g.value)}`}</title>
+            <title>{`${L(g.label, lang)}: ${format(g.value)}`}</title>
             <rect x={x} y={y} width={bw} height={Math.max(bh, g.value ? 2 : 0)} fill={color} />
             {g.value > 0 && <text x={x + bw / 2} y={y - 4} textAnchor="middle" fill="var(--text-2)" fontSize={10.5} style={{ fontVariantNumeric: 'tabular-nums' }}>{format(g.value)}</text>}
             <text x={x + bw / 2} y={height - padB + 14} textAnchor="middle" fill="var(--text-3)" fontSize={10.5}
-              transform={n > 8 ? `rotate(-35 ${x + bw / 2} ${height - padB + 14})` : undefined}>{truncate(g.label[lang], n > 8 ? 9 : 14)}</text>
+              transform={n > 8 ? `rotate(-35 ${x + bw / 2} ${height - padB + 14})` : undefined}>{truncate(L(g.label, lang), n > 8 ? 9 : 14)}</text>
           </g>
         );
       })}
@@ -170,9 +175,9 @@ export function Line({ points, lang = 'he', width = 520, height = 160, title, co
       <path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
       {xy.map(([x, y], j) => (
         <g key={ordered[j].key}>
-          <title>{`${ordered[j].label[lang]}: ${format(ordered[j].value)}`}</title>
+          <title>{`${L(ordered[j].label, lang)}: ${format(ordered[j].value)}`}</title>
           <circle cx={x} cy={y} r={last === xy[j] ? 4 : 2.5} fill={color} />
-          {(n <= 8 || j % 2 === 0) && <text x={x} y={height - 6} textAnchor="middle" fill="var(--text-3)" fontSize={10}>{ordered[j].label[lang]}</text>}
+          {(n <= 8 || j % 2 === 0) && <text x={x} y={height - 6} textAnchor="middle" fill="var(--text-3)" fontSize={10}>{L(ordered[j].label, lang)}</text>}
         </g>
       ))}
       {last && <text x={last[0]} y={last[1] - 8} textAnchor="middle" fill="currentColor" fontSize={11} fontWeight={700}>{format(rtl ? points[points.length - 1].value : points[points.length - 1].value)}</text>}
@@ -215,7 +220,7 @@ export function MultiLine({ series, lang = 'he', width = 760, height = 220, titl
               <path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
               {s.points.map((p, j) => (
                 <circle key={p.key} cx={X(j)} cy={Y(p.value)} r={hover === j ? 4 : 2.5} fill={color}>
-                  <title>{`${s.label[lang]} · ${p.label[lang]}: ${format(p.value)}`}</title>
+                  <title>{`${L(s.label, lang)} · ${L(p.label, lang)}: ${format(p.value)}`}</title>
                 </circle>
               ))}
             </g>
@@ -224,12 +229,12 @@ export function MultiLine({ series, lang = 'he', width = 760, height = 220, titl
         {keys.map((k, j) => (
           <g key={k} onMouseEnter={() => setHover(j)} onMouseLeave={() => setHover(null)}>
             <rect x={X(j) - innerW / n / 2} y={padT} width={innerW / n} height={innerH} fill="transparent" />
-            {(n <= 8 || j % 2 === (n - 1) % 2) && <text x={X(j)} y={height - 8} textAnchor="middle" fill="var(--text-3)" fontSize={10}>{series[0].points[j].label[lang]}</text>}
+            {(n <= 8 || j % 2 === (n - 1) % 2) && <text x={X(j)} y={height - 8} textAnchor="middle" fill="var(--text-3)" fontSize={10}>{L(series[0].points[j].label, lang)}</text>}
           </g>
         ))}
         {hover != null && shown.map((s, k) => (
           <text key={s.id} x={X(hover) + (hover > n / 2 ? -6 : 6)} y={padT + 10 + k * 12} textAnchor={hover > n / 2 ? 'end' : 'start'} fill={s.color || colorAt(series.indexOf(s))} fontSize={10.5} fontWeight={700}>
-            {`${s.label[lang]} ${format(s.points[hover].value)}`}
+            {`${L(s.label, lang)} ${format(s.points[hover].value)}`}
           </text>
         ))}
       </svg>
@@ -237,7 +242,7 @@ export function MultiLine({ series, lang = 'he', width = 760, height = 220, titl
         {series.map((s, i) => (
           <li key={s.id} onClick={() => toggle(s.id)} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer', opacity: hidden.has(s.id) ? 0.4 : 1, textDecoration: hidden.has(s.id) ? 'line-through' : 'none' }}>
             <span style={{ width: 14, height: 3, background: s.color || colorAt(i), flexShrink: 0 }} />
-            <span>{s.label[lang]}</span>
+            <span>{L(s.label, lang)}</span>
             <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-3)', fontVariantNumeric: 'tabular-nums' }}>{format(s.total)}</span>
           </li>
         ))}
@@ -268,9 +273,9 @@ export function Funnel({ steps, lang = 'he', onPick, active, width = 380, rowH =
         const done = s.key === 'Contract Signed';
         return (
           <g key={s.key} style={{ cursor: onPick ? 'pointer' : 'default' }} onClick={() => onPick && onPick(s.key)} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} opacity={dim ? 0.45 : 1}>
-            <title>{`${s.label[lang]}: ${s.at} (${lang === 'he' ? 'הגיעו' : 'reached'} ${s.reached}, ${Math.round(s.share * 100)}%)${s.commission ? ' · ' + money(s.commission) : ''}`}</title>
+            <title>{`${L(s.label, lang)}: ${s.at} (${t('reached')} ${s.reached}, ${Math.round(s.share * 100)}%)${s.commission ? ' · ' + money(s.commission) : ''}`}</title>
             <rect x={0} y={y} width={width} height={rowH - 2} fill={hover === i ? 'var(--gold-dim)' : 'transparent'} />
-            <text x={labelX} y={y + rowH / 2 + 4} textAnchor="start" fill="currentColor" fontSize={12}>{truncate(s.label[lang], 16)}</text>
+            <text x={labelX} y={y + rowH / 2 + 4} textAnchor="start" fill="currentColor" fontSize={12}>{truncate(L(s.label, lang), 16)}</text>
             <rect x={x} y={y + 5} width={w} height={rowH - 12} fill={done ? '#4DBE7A' : PALETTE[0]} opacity={done ? 1 : 0.45 + 0.55 * (1 - i / Math.max(1, steps.length - 1))} />
             {s.at > 0 && <text x={bandX0 + bandW / 2} y={y + rowH / 2 + 4} textAnchor="middle" fill={done || i > steps.length / 2 ? '#0A140D' : '#0A140D'} fontSize={12} fontWeight={700} style={{ fontVariantNumeric: 'tabular-nums' }}>{s.at}</text>}
             <text x={numX} y={y + rowH / 2 + 4} textAnchor={rtl ? 'start' : 'end'} fill="var(--text-2)" fontSize={11} style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -287,7 +292,7 @@ export function Funnel({ steps, lang = 'he', onPick, active, width = 380, rowH =
 export function Heatmap({ m, lang = 'he', onPick, active, width = 380, cellH = 26, title, rtl = true }) {
   const [hover, setHover] = useHover();
   const rows = m.rowsAxis, cols = m.colsAxis;
-  const labelW = Math.min(110, Math.max(56, ...rows.map((a) => a.label[lang].length * 6.5 + 10)));
+  const labelW = Math.min(110, Math.max(56, ...rows.map((a) => L(a.label, lang).length * 6.5 + 10)));
   const headH = 22, gridW = width - labelW - 8;
   const cw = cols.length ? gridW / cols.length : gridW;
   const h = headH + rows.length * cellH + 4;
@@ -300,7 +305,7 @@ export function Heatmap({ m, lang = 'he', onPick, active, width = 380, cellH = 2
     <svg width="100%" viewBox={`0 0 ${width} ${h}`} role="img" aria-label={title} style={{ fontFamily: FONT, color: 'var(--text-1)', maxWidth: width, display: 'block' }} direction={rtl ? 'rtl' : 'ltr'}>
       {cols.map((c, j) => (
         <text key={c.key} x={colX(j) + cw / 2} y={14} textAnchor="middle" fill={active?.col === c.key ? 'var(--gold)' : 'var(--text-3)'} fontSize={10} fontWeight={active?.col === c.key ? 700 : 400}>
-          <title>{`${c.label[lang]}: ${c.total}`}</title>{truncate(c.label[lang], Math.max(3, Math.floor(cw / 6.5)))}
+          <title>{`${L(c.label, lang)}: ${c.total}`}</title>{truncate(L(c.label, lang), Math.max(3, Math.floor(cw / 6.5)))}
         </text>
       ))}
       {rows.map((r, i) => {
@@ -308,7 +313,7 @@ export function Heatmap({ m, lang = 'he', onPick, active, width = 380, cellH = 2
         return (
           <g key={r.key}>
             <text x={labelX} y={y + cellH / 2 + 4} textAnchor="start" fill={active?.row === r.key ? 'var(--gold)' : 'currentColor'} fontSize={11.5} fontWeight={active?.row === r.key ? 700 : 400}>
-              <title>{`${r.label[lang]}: ${r.total}`}</title>{truncate(r.label[lang], Math.floor(labelW / 6.5))}
+              <title>{`${L(r.label, lang)}: ${r.total}`}</title>{truncate(L(r.label, lang), Math.floor(labelW / 6.5))}
             </text>
             {cols.map((c, j) => {
               const cell = m.cells[r.key]?.[c.key];
@@ -317,7 +322,7 @@ export function Heatmap({ m, lang = 'he', onPick, active, width = 380, cellH = 2
               return (
                 <g key={c.key} style={{ cursor: onPick && n ? 'pointer' : 'default' }} onClick={() => n && onPick && onPick(r.key, c.key)}
                   onMouseEnter={() => setHover([i, j])} onMouseLeave={() => setHover(null)}>
-                  <title>{`${r.label[lang]} × ${c.label[lang]}: ${n}`}</title>
+                  <title>{`${L(r.label, lang)} × ${L(c.label, lang)}: ${n}`}</title>
                   <rect x={colX(j) + 1} y={y + 1} width={cw - 2} height={cellH - 2} fill={n ? PALETTE[0] : 'var(--border)'} opacity={n ? shade(n) : 0.35}
                     stroke={hot || isActive(r, c) ? 'var(--gold)' : 'none'} strokeWidth={hot ? 2 : 1} />
                   {n > 0 && <text x={colX(j) + cw / 2} y={y + cellH / 2 + 4} textAnchor="middle" fill={shade(n) > 0.5 ? '#0A140D' : 'currentColor'} fontSize={11} fontWeight={600} style={{ fontVariantNumeric: 'tabular-nums', pointerEvents: 'none' }}>{n}</text>}
@@ -374,12 +379,12 @@ export function Timeline({ items, lang = 'he', now, months = 24, width = 760, ro
         const dim = hover != null && hover !== i;
         return (
           <g key={it.id} style={{ cursor: onPick ? 'pointer' : 'default' }} onClick={() => onPick && onPick(it)} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} opacity={dim ? 0.5 : 1}>
-            <title>{`${it.name} · ${it.club} · ${it.end} (${it.daysLeft} ${lang === 'he' ? 'ימים' : 'days'})`}</title>
+            <title>{`${it.name} · ${it.club} · ${it.end} (${t('{n} days', { n: it.daysLeft })})`}</title>
             <rect x={0} y={y} width={width} height={rowH - 1} fill={hover === i ? 'var(--gold-dim)' : 'transparent'} />
             <text x={labelX} y={y + rowH / 2 + 4} textAnchor="start" fill="currentColor" fontSize={11.5}>{truncate(`${it.name}${it.club ? ' · ' + it.club : ''}`, narrow ? 17 : 26)}</text>
             <rect x={x0} y={y + 6} width={Math.max(3, x1 - x0)} height={rowH - 12} fill={URGENCY[it.urgency]} rx={2} />
             <text x={dayX} y={y + rowH / 2 + 4} textAnchor={rtl ? 'start' : 'end'} fill={URGENCY[it.urgency]} fontSize={11} fontWeight={700} style={{ fontVariantNumeric: 'tabular-nums' }}>
-              {it.daysLeft < 0 ? (lang === 'he' ? 'פג' : 'expired') : `${it.daysLeft}${lang === 'he' ? ' י׳' : 'd'}`}
+              {it.daysLeft < 0 ? t('expired') : t('{n}d', { n: it.daysLeft })}
             </text>
           </g>
         );

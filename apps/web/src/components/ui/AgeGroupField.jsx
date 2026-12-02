@@ -1,6 +1,6 @@
 import React from 'react';
 import { AGE_GROUPS, ageGroupFor, isYouthAge, seasonLabel, seasonStartYear } from '@goldas/domain';
-import { t, getLang } from 'lib/i18n';
+import { t, tl } from 'lib/i18n';
 import { Field } from 'components/ui/UI';
 
 // The youth age-group field of the player form (represented and candidates
@@ -10,7 +10,6 @@ import { Field } from 'components/ui/UI';
 // is ignored by resolveAgeGroup, so the default takes over again next season.
 // Hidden for players who are not of youth age this season.
 export default function AgeGroupField({ dob, value, onChange }) {
-  const he = getLang() === 'he';
   if (!dob || !isYouthAge(dob)) return null;
   const def = ageGroupFor(dob);
   const season = seasonStartYear();
@@ -19,8 +18,8 @@ export default function AgeGroupField({ dob, value, onChange }) {
     <Field label={`${t('Age group')} ${seasonLabel()}`}
       hint={current ? t('manual override') : t('by cohort')}>
       <select value={current} onChange={(e) => onChange(e.target.value ? { id: e.target.value, season } : null)}>
-        <option value="">{def ? `${def[he ? 'he' : 'en']} · ${t('by cohort')}` : t('by cohort')}</option>
-        {AGE_GROUPS.filter((x) => x.id !== def?.id).map((x) => <option key={x.id} value={x.id}>{x[he ? 'he' : 'en']}</option>)}
+        <option value="">{def ? `${tl(def)} · ${t('by cohort')}` : t('by cohort')}</option>
+        {AGE_GROUPS.filter((x) => x.id !== def?.id).map((x) => <option key={x.id} value={x.id}>{tl(x)}</option>)}
       </select>
     </Field>
   );

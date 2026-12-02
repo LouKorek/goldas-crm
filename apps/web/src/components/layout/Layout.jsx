@@ -7,7 +7,8 @@ import { useRole, useCan, roleLabel } from 'lib/roleContext';
 import GlobalSearch from 'components/ui/GlobalSearch';
 import MoreScreen from 'components/layout/MoreScreen';
 import { AREAS, BOTTOM, DESTINATIONS, areaOf, visibleItems } from 'lib/nav';
-import { t, getLang, setLang } from 'lib/i18n';
+import { t } from 'lib/i18n';
+import LangPicker from 'components/layout/LangPicker';
 import { useTheme } from 'lib/theme';
 import { useAlertCount } from 'lib/useAlertCount';
 import { ShellContext } from 'lib/shellContext';
@@ -31,7 +32,6 @@ export default function Layout({ user }) {
   const alertCount = useAlertCount(email || user?.email, { money });
   const info = { name: name || user?.email || '', role: roleLabel(role) };
   const area = areaOf(location.pathname);
-  const lang = getLang();
   const menuRef = useRef(null);
 
   // Ctrl+K / Cmd+K opens the search anywhere.
@@ -60,7 +60,6 @@ export default function Layout({ user }) {
     return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
   }, [menuOpen]);
 
-  const toggleLang = () => setLang(lang === 'he' ? 'en' : 'he');
   const initials = (info.name || '?').trim().slice(0, 2);
   const areaDef = AREAS.find((a) => a.key === area);
   const here = DESTINATIONS.find((d) => d.path === location.pathname)
@@ -84,7 +83,6 @@ export default function Layout({ user }) {
             onClose={() => setMoreOpen(false)}
             onSearch={() => { setMoreOpen(false); setSearchOpen(true); }}
             theme={theme} onToggleTheme={toggleTheme}
-            lang={lang} onToggleLang={toggleLang}
             alertCount={alertCount}
             user={info}
             onSignOut={() => signOut(auth)}
@@ -120,7 +118,10 @@ export default function Layout({ user }) {
                 <div className="pop-head"><b>{info.name}</b><span>{t(info.role)}</span></div>
                 <div className="sep" />
                 <button type="button" role="menuitem" onClick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />{themeLabel}</button>
-                <button type="button" role="menuitem" onClick={toggleLang}><Icon name="external" size={16} />{t('Language')}<span className="meta">{lang === 'he' ? 'English' : 'עברית'}</span></button>
+                <div className="pop-lang">
+                  <span className="pop-lang-head"><Icon name="globe" size={16} />{t('Language')}</span>
+                  <LangPicker />
+                </div>
                 <Link role="menuitem" to="/notifications" onClick={() => setMenuOpen(false)}><Icon name="bell" size={16} />{t('Notifications')}{alertCount > 0 && <span className="meta">{alertCount}</span>}</Link>
                 <div className="sep" />
                 <button type="button" role="menuitem" className="danger" onClick={() => signOut(auth)}><Icon name="logout" size={16} />{t('Sign out')}</button>
