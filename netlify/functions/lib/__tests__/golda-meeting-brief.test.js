@@ -333,10 +333,10 @@ test('the brief expires at the meeting\'s start, carries a one-line preview and 
     assert.ok(notes.includes('meeting: window closed, queued'));
     assert.match(db.read('wa_sessions/972500000001/threads', 'main').history[0].text, /\*עם מי:\*/);
   } finally { outbox.deliver = orig; }
-  // an injected sender gets the preview too
+  // an injected sender gets the preview and the expiry too (lib/golda-nudge.js passes { expiresAt })
   const seen = [];
-  await runMeetingBriefs(seed4(), NOW, { libs: stubLibs(), send: async (u, body, kind, buttons, ref, preview) => { seen.push(preview); return { state: 'sent' }; }, job: { note() {} } });
-  assert.deepEqual(seen, ['תדריך לפגישה "Apollon Test – Nikos" ב-11:00 עם Nikos Papas']);
+  await runMeetingBriefs(seed4(), NOW, { libs: stubLibs(), send: async (u, body, kind, buttons, ref, preview, opts = {}) => { seen.push([preview, opts.expiresAt]); return { state: 'sent' }; }, job: { note() {} } });
+  assert.deepEqual(seen, [['תדריך לפגישה "Apollon Test – Nikos" ב-11:00 עם Nikos Papas', Date.parse('2026-11-25T09:00:00Z')]]);
 });
 
 test('a meeting moved 30 minutes or more the same day is briefed again; 10 minutes is not; old numeric keys still count', async () => {
@@ -433,11 +433,13 @@ test('meeting_brief: a manager gets no deal mail and no offers; a viewer gets no
   assert.deepEqual(viewer.missing, ['no_mail_for_this_role']);
 });
 
-test('the tool stays hidden until the merge step flips BRIEF_TOOL_READY, and is well formed for then', () => {
-  assert.equal(brief.BRIEF_TOOL_READY, false);
-  assert.deepEqual([brief.TOOL_DEFS, brief.READ, brief.ACTIONS], [[], [], {}]);
-  assert.deepEqual(brief.tools({ db: fakeDb(), role: 'admin', identity: ADMIN_ID }), {});
-  assert.equal(brief.section('admin'), '');
+test('the tool is switched on (BRIEF_TOOL_READY) and well formed', () => {
+  assert.equal(brief.BRIEF_TOOL_READY, true);
+  assert.deepEqual([brief.TOOL_DEFS, brief.READ, brief.ACTIONS], [BRIEF_DEFS, ['meeting_brief'], {}]);
+  assert.deepEqual(Object.keys(brief.tools({ db: fakeDb(), role: 'admin', identity: ADMIN_ID })), ['meeting_brief']);
+  assert.equal(brief.section('admin'), briefSection('admin'));
+  assert.equal(brief.section('manager'), briefSection('manager'));
+  assert.equal(brief.section('player'), '');
   assert.deepEqual(BRIEF_DEFS.map((t) => [t.name, t.input_schema.type, Object.keys(t.input_schema.properties)]), [['meeting_brief', 'object', ['meetingId', 'when', 'about']]]);
   assert.match(briefSection('admin'), /meeting_brief/);
   assert.ok(!/admin/.test(briefSection('admin')), 'an admin gets no money caveat');

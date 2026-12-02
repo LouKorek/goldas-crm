@@ -282,7 +282,7 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
         const projects = await projectRun.forBriefing({ db, user: u, now })
           .then((list) => (Array.isArray(list) ? list : []))
           .catch((e) => { job.note(`projects ${u.email} failed (${(e && (e.code || e.name)) || 'error'})`); return []; });
-        // Wave 4, each its own section only when it has rows (none while the stubs answer []); offers only for 'money'.
+        // Wave 4, each its own section only when it has rows; offers only for 'money' (the lib checks it again).
         const rowsOf = (list) => (Array.isArray(list) ? list : []);
         const skip = (what) => (e) => { job.note(`${what} ${u.email} failed (${(e && (e.code || e.name)) || 'error'})`); return []; };
         const offers = can(u.role, 'money')
@@ -362,7 +362,7 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
     const capped = await tellCap(db, owner, now, { send, job });
     // A step that threw may have sent its message before it failed, so a failure counts as having spoken for the rest of the chain.
     const failed = (what) => (e) => { job.note(`${what} failed (${(e && (e.status || e.code || e.name)) || 'error'})`); return { failed: true }; };
-    // Wave 4: an offer from mail goes first in the hour's order (lib/golda-offers.js; nothing while the stub answers {}).
+    // Wave 4: an offer from mail goes first in the hour's order (lib/golda-offers.js; {} when there is nothing to propose).
     const mailOffer = capped.sent ? {} : await Promise.resolve().then(() => offersLib.offerCard(db, owner, now, { hour, send, job })).then((x) => x || {}).catch(failed('mail offer'));
     const mailSpoke = !!(mailOffer.sent || mailOffer.failed);
     const site = capped.sent || mailSpoke ? {} : await followSite(db, owner, data.players, now, { admin, send, job, site: siteClient }).catch((e) => { job.note(`site follow failed: ${e.message}`); return {}; });

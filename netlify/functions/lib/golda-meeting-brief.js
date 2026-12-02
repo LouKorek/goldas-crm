@@ -477,7 +477,7 @@ const startMs = (m, now) => Math.floor(now.getTime() / 60000) * 60000 + Number(m
 /**
  * Sends the briefs that are due. Returns { sent, failed, meetings }; a brief
  * that failed is tried again at the next check, while its meeting is still ahead.
- *   send  tests inject the sender: (u, body, kind, buttons, ref, preview) → { state }
+ *   send  tests inject the sender: (u, body, kind, buttons, ref, preview, { expiresAt }) → { state }
  *   libs  tests inject { media, offers, mail } (their stub contracts)
  */
 async function runMeetingBriefs(db, now = new Date(), { send = null, job = { note: () => {} }, libs = {} } = {}) {
@@ -517,7 +517,7 @@ async function runMeetingBriefs(db, now = new Date(), { send = null, job = { not
 // { TOOL_DEFS, READ, ACTIONS, tools(ctx), section(role, channel) }, hidden while
 // BRIEF_TOOL_READY is false (the registry is on, so the module hides its own tool):
 // no definition, no permission, no implementation, no prompt line. The merge step flips it.
-const BRIEF_TOOL_READY = false;
+const BRIEF_TOOL_READY = true;
 const BRIEF_DEFS = [
   { name: 'meeting_brief',
     description: "The brief for one meeting in the agency calendar, from the records (no web): who it is with (the guests that are contacts: role, club, last touch, last mail), the players (age, position, club, contract / representation / passport dates, open deals, open tasks), the clubs (open deals, open requirements), the last talks, what was agreed at the previous meeting, the player's project, media mentions, mail offers waiting. Pick the meeting by meetingId, by when (\"next\", \"today\", \"tomorrow\", \"YYYY-MM-DD\", \"YYYY-MM-DD HH:MM\" or \"HH:MM\" today) and/or by about (a person, player or club it is with). With none it takes the next meeting. Returns facts and codes: phrase them in the writer's language.",

@@ -52,19 +52,18 @@
 // dropped and listed. Nothing here sends anything to anyone outside the
 // agency: Golda never answers the club.
 //
-// OFFERS_READY hides the package: lib/golda-work.js is switched on (WORK_READY),
-// so this module hides its own tools. While it is false TOOL_DEFS, READ and
-// ACTIONS are empty, tools() gives none, section() adds no prompt line and the
-// other exports answer as the scaffold's stub did (signalFor null, the lists
-// [], offerCard {}, http 404). The merge step flips it. The tests switch the
-// module on with _internal.flags.on.
+// OFFERS_READY switches the package on (the wave 4 merge flipped it). Were it
+// false, TOOL_DEFS, READ and ACTIONS would be empty, tools() would give none,
+// section() no prompt line, and the other exports would answer as the
+// scaffold's stub did (signalFor null, the lists [], offerCard {}, http 404).
+// The tests switch the runtime part off and on with _internal.flags.on.
 const { can, offerSignal, cutQuoted, OFFER_LIMITS, playerName, stageOfPlayer, categoryFromPlayer, israelDate, clubKey,
   CATEGORIES, DEAL_STAGES, isDealStage, isClosedStage, canTransition, applyTransition, dealSchema } = require('@goldas/domain');
 const store = require('./mail-store.js');
 const gmailAuth = require('./gmail-auth.js');
 const taps = require('./golda-taps.js');
 
-const OFFERS_READY = false;
+const OFFERS_READY = true;
 const flags = { on: OFFERS_READY };
 const on = () => flags.on === true;
 
@@ -227,10 +226,16 @@ async function waitingFor(db, { playerIds = [], clubIds = [], role = '', now = D
   return (await waitingRows(db, now, { filter: (m) => (m.offer.playerIds || []).some((p) => ps.has(p)) || cs.has(String(m.offer.clubId || '')) })).map(brief);
 }
 
-/** A link that opens the thread in Gmail, in the agency's mailbox. */
-async function gmailLink(db, threadId) {
+/** The connected mailbox's address, or '' (not connected, or the status could not be read). */
+async function mailboxAddress(db) {
   const pub = await gmailAuth.publicStatus(db).catch(() => ({}));
-  const account = pub && pub.address ? `?authuser=${encodeURIComponent(pub.address)}` : '';
+  return pub && typeof pub.address === 'string' ? pub.address : '';
+}
+
+/** A link that opens the thread in Gmail, in the agency's mailbox. */
+async function gmailLink(db, threadId, address) {
+  const addr = address === undefined ? await mailboxAddress(db) : address;
+  const account = addr ? `?authuser=${encodeURIComponent(addr)}` : '';
   return (id) => `https://mail.google.com/mail/${account}#all/${id || threadId}`;
 }
 
@@ -720,8 +725,9 @@ function section(role, channel = 'whatsapp', { ready = on() } = {}) {
 // ── the app (golda-feed ?kind=offers) ─────────────────────────────────────────
 
 /**
- * GET → { offers: [{ id, club, clubId, from, players: [{ id, name }], subject, date, at, state, gmail }] }
- *   ('money'; anyone else gets an empty list, not 403, so the strip does not show)
+ * GET → { offers: [{ id, club, clubId, from, players: [{ id, name }], subject, date, at, state, threadId, gmail }], address }
+ *   ('money'; anyone else gets an empty list and no address, not 403, so the strip does not show).
+ *   address is the connected mailbox ('' when none), for the app's own Gmail links (authuser).
  * POST { id, action: 'dismiss' } → { offer: { id, state } } ('money'), audited via 'app'.
  * ctx.db / ctx.admin replace the database and firebase-admin (tests).
  */
@@ -733,9 +739,10 @@ async function http(event = {}, ctx = {}) {
   const db = ctx.db || fs().getDb();
   if (event.httpMethod === 'GET') {
     if (!money) return json(200, { offers: [] });
-    const link = await gmailLink(db);
+    const address = await mailboxAddress(db);
+    const link = await gmailLink(db, '', address);
     const list = await waitingRows(db, ctx.now || Date.now());
-    return json(200, { offers: list.map((r) => ({ id: r.id, club: r.club, clubId: r.clubId, from: r.from, players: r.players, subject: r.subject, date: r.date, at: r.at, state: r.state, gmail: link(r.threadId) })) });
+    return json(200, { offers: list.map((r) => ({ id: r.id, club: r.club, clubId: r.clubId, from: r.from, players: r.players, subject: r.subject, date: r.date, at: r.at, state: r.state, threadId: r.threadId, gmail: link(r.threadId) })), address });
   }
   if (event.httpMethod !== 'POST') return json(405, { error: 'method not allowed' });
   let body;

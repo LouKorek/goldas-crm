@@ -814,7 +814,7 @@ function radarTools({ db, identity = {}, role = 'viewer' }) {
 }
 
 module.exports = {
-  watchlistOf, pickClubs, runRadar, scanWeb, writeCards, parseFindings, parseAnswer, seenHosts, seenUrls, normUrl, cleanWebText, sameLeague, roomFor, relate, radarKey, rankFindings, buildRadarCard, offerRadar, markFinding, onRadarTap, registerTaps,
+  watchlistOf, pickClubs, runRadar, scanWeb, writeCards, parseFindings, parseAnswer, seenHosts, seenUrls, normUrl, hostOf, cleanWebText, sameLeague, roomFor, relate, radarKey, rankFindings, buildRadarCard, offerRadar, markFinding, onRadarTap, registerTaps,
   radarTools, radarSection, RADAR_TOOL_DEFS, isScanHour, lockScan, unlockScan, leagueOf,
   WEB_TEXT_NOTE, BUTTONS, KINDS, CARDS_PER_DAY, SNOOZE_DAYS, FRESH_DAYS, MIN_RANK, CLUBS_PER_SCAN, RADAR_SHARE, SCAN_FROM_HOUR, SCAN_TO_HOUR, COLLECTION, META,
 };

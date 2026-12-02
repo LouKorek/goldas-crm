@@ -408,6 +408,14 @@ test('http: a reader gets a player\'s newest 20, not hidden, and whether he may 
   assert.ok(!body.mentions.some((m) => m.id === 'hid'));
   assert.deepEqual(Object.keys(body.mentions[0]).sort(), ['date', 'foundAt', 'host', 'id', 'kind', 'lang', 'player', 'playerId', 'summary', 'title', 'tone', 'url']);
   assert.ok(body.mentions.every((m, i, a) => i === 0 || a[i - 1].date >= m.date), 'newest first');
+  assert.deepEqual([body.lastRunDay, body.lastRunAt], [null, null], 'no pass yet');
+  // The card's footer: when the last pass ran (app_meta/goldaMedia), for every reader.
+  await db.collection('app_meta').doc('goldaMedia').set({ lastRunDay: TODAY, lastRunAt: AT, scanned: { p1: AT }, lockUntil: 0 });
+  const after = JSON.parse((await media.http(get('p1'), ctxOf(VIEWER), { db, ...ON })).body);
+  assert.deepEqual([after.lastRunDay, after.lastRunAt], [TODAY, AT]);
+  assert.equal('scanned' in after || 'lockUntil' in after, false, 'only the two times');
+  // golda-feed passes only ctx: the database may come from there too.
+  assert.equal(JSON.parse((await media.http(get('p1'), { ...ctxOf(VIEWER), db }, ON)).body).lastRunAt, AT);
   assert.equal(JSON.parse((await media.http(get('p1'), ctxOf(OWNER), { db, ...ON })).body).canEdit, true);
   assert.equal((await media.http(get('../x'), ctxOf(OWNER), { db, ...ON })).statusCode, 400);
   assert.equal((await media.http(get('p1'), ctxOf({ ...VIEWER, role: 'player' }), { db, ...ON })).statusCode, 403);
@@ -514,9 +522,12 @@ test('text from the web carries no link, markup or amount of money', () => {
 });
 
 test('the radar helpers it reuses are the radar\'s own', () => {
-  // seenUrls, normUrl, cleanWebText and the represented-player rule come from lib/golda-radar.js, not a copy.
+  // seenUrls, normUrl, hostOf, cleanWebText and the represented-player rule come from lib/golda-radar.js, not a copy.
   assert.equal(typeof radar.seenUrls, 'function');
+  assert.equal(typeof radar.hostOf, 'function');
+  assert.equal(media._internal.hostOf, radar.hostOf);
   const src = require('fs').readFileSync(require.resolve('../golda-media.js'), 'utf8');
-  assert.match(src, /const \{ seenUrls, normUrl, cleanWebText, watchlistOf, WEB_TEXT_NOTE \} = radar;/);
-  assert.doesNotMatch(src, /function (seenUrls|normUrl|cleanWebText|watchlistOf)\b/);
+  assert.match(src, /const \{ seenUrls, normUrl, cleanWebText, watchlistOf, hostOf, WEB_TEXT_NOTE \} = radar;/);
+  assert.doesNotMatch(src, /function (seenUrls|normUrl|cleanWebText|watchlistOf|hostOf)\b/);
+  assert.doesNotMatch(src, /const hostOf =/);
 });

@@ -40,20 +40,20 @@
 //       foundAt, hidden, hiddenBy, hiddenAt }
 //   app_meta/goldaMedia = { lastRunDay, lastRunAt, scanned: { [playerId]: ms }, lockUntil (the background's) }
 //
-// MEDIA_READY hides the package: lib/golda-work.js is switched on (WORK_READY),
-// so this module hides its own tools. While it is false TOOL_DEFS, READ and
-// ACTIONS are empty, tools() gives none, section() adds no prompt line, the
-// pass records itself as off, the readers answer empty and http answers 404.
-// Each of them takes { ready } for the tests. The merge step flips it.
+// MEDIA_READY switches the package on (the wave 4 merge flipped it). Were it
+// false, TOOL_DEFS, READ and ACTIONS would be empty, tools() would give none,
+// section() no prompt line, the pass would record itself as off, the readers
+// would answer empty and http 404. Each of them takes { ready } for the tests.
 const crypto = require('crypto');
 const { can, playerName, israelDate, daysBetween, isClosedStage } = require('@goldas/domain');
 const { effortForTask } = require('./golda-effort.js');
 const cost = require('./golda-cost.js');
 const radar = require('./golda-radar.js');
 
-const { seenUrls, normUrl, cleanWebText, watchlistOf, WEB_TEXT_NOTE } = radar;
+// hostOf: the site of a page as the radar reads it (www., m., mobile., amp. dropped).
+const { seenUrls, normUrl, cleanWebText, watchlistOf, hostOf, WEB_TEXT_NOTE } = radar;
 
-const MEDIA_READY = false;
+const MEDIA_READY = true;
 
 const SCAN = effortForTask('media_scan');
 const COLLECTION = 'player_media';
@@ -91,9 +91,6 @@ const noJob = { note: () => {} };
 
 // ── pages ─────────────────────────────────────────────────────────────────────
 
-// The site of a page, as lib/golda-radar.js reads it (www., m., mobile., amp. dropped).
-// TODO(merge): lib/golda-radar.js has the same hostOf but does not export it; export it there and import it here.
-const hostOf = (url) => { try { return new URL(url).hostname.toLowerCase().replace(/^(www|m|mobile|amp)\./, ''); } catch { return ''; } };
 
 // Social networks (behind a login, and not news about the player) and Transfermarkt: never a source.
 const BLOCKED_HOSTS = [
@@ -520,22 +517,26 @@ const appView = (s) => ({ id: s.id, ...rowOf(s), summary: webLine(s.summary, 240
 
 /**
  * http(event, ctx, { db, admin, now, ready }) → the answer of golda-feed ?kind=media
- *   GET  ?playerId=<id>          → { mentions: newest 20, not hidden, canEdit }   any signed-in reader
+ *   GET  ?playerId=<id>          → { mentions: newest 20, not hidden, canEdit, lastRunDay, lastRunAt }   any signed-in reader
+ *                                  (lastRunDay YYYY-MM-DD and lastRunAt ms of the last pass, null before the first one)
  *   POST { id, action: 'hide' }  → { mention, changed }   needs the right to edit; one audit row, via 'app'
+ * The database, firebase-admin and the time come from deps, else from ctx (golda-feed passes only ctx), else the real ones.
  */
 async function http(event = {}, ctx = {}, deps = {}) {
   const { ready = MEDIA_READY } = deps;
   if (!ready) return json(404, { error: 'not found' });
   const user = (ctx.auth && ctx.auth.user) || null;
   if (!user || user.role === 'player' || !can(user.role, 'read')) return json(403, { error: 'Forbidden' });
-  const db = deps.db || require('./firestore.js').getDb();
+  const db = deps.db || ctx.db || require('./firestore.js').getDb();
   const editor = can(user.role, 'edit');
 
   if (event.httpMethod === 'GET') {
     const playerId = String((event.queryStringParameters || {}).playerId || '');
     if (!ID.test(playerId)) return json(400, { error: 'bad request' });
     const list = rows(await db.collection(COLLECTION).where('playerId', '==', playerId).get()).filter(shown).sort(newestFirst);
-    return json(200, { mentions: list.slice(0, APP_MAX).map(appView), canEdit: editor });
+    const state = await readState(db);
+    return json(200, { mentions: list.slice(0, APP_MAX).map(appView), canEdit: editor,
+      lastRunDay: /^\d{4}-\d{2}-\d{2}$/.test(String(state.lastRunDay || '')) ? state.lastRunDay : null, lastRunAt: Number(state.lastRunAt) || null });
   }
   if (event.httpMethod !== 'POST') return json(405, { error: 'method not allowed' });
 
@@ -548,11 +549,11 @@ async function http(event = {}, ctx = {}, deps = {}) {
   if (!snap.exists) return json(404, { error: 'not found' });
   const s = { id: snap.id, ...snap.data() };
   if (s.hidden) return json(200, { mention: { ...appView(s), hidden: true }, changed: false });
-  const at = msOf(deps.now || new Date());
+  const at = msOf(deps.now || ctx.now || new Date());
   const before = { hidden: false, hiddenBy: s.hiddenBy || null, hiddenAt: s.hiddenAt || null };
   const after = { hidden: true, hiddenBy: String(user.email || ''), hiddenAt: at };
   await ref.set(after, { merge: true });
-  const FieldValue = (deps.admin || require('./firestore.js').admin).firestore.FieldValue;
+  const FieldValue = (deps.admin || ctx.admin || require('./firestore.js').admin).firestore.FieldValue;
   await db.collection('audit').add({
     action: 'update', collection: COLLECTION, docId: s.id, before, after, fields: Object.keys(after), name: str(s.playerName, 80),
     summary: 'Media mention hidden (not about this player)', by: user.email, byName: user.name || '', via: 'app', at: FieldValue.serverTimestamp(), undone: false,

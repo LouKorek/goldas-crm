@@ -104,10 +104,11 @@ const okBody = async () => ({ ok: true, text: BODY, fields: { subject: 'Offer fo
 
 // ── hidden until the merge ──
 
-test('while OFFERS_READY is false the module answers as the stub did', async () => {
-  assert.equal(offers.OFFERS_READY, false);
-  assert.deepEqual(offers.TOOL_DEFS, []);
-  assert.deepEqual(offers.ACTIONS, {});
+test('OFFERS_READY is on; with the runtime switch off the module answers as the stub did', async () => {
+  assert.equal(offers.OFFERS_READY, true);
+  assert.deepEqual(offers.TOOL_DEFS.map((d) => d.name), ['mail_offers', 'offer_review', 'offer_open']);
+  assert.deepEqual(offers.READ, []);
+  assert.deepEqual(offers.ACTIONS, { mail_offers: 'money', offer_review: 'money', offer_open: 'money' });
   on(false);
   try {
     const db = world();
@@ -530,8 +531,14 @@ test('http: the list for an admin, an empty list for anyone else; dismiss for an
   const get = (user) => offers.http({ httpMethod: 'GET', queryStringParameters: { kind: 'offers' } }, { auth: { user }, db, admin, now: NOW });
   const list = JSON.parse((await get(LOU)).body);
   assert.equal(list.offers.length, 1);
-  assert.deepEqual(Object.keys(list.offers[0]).sort(), ['at', 'club', 'clubId', 'date', 'from', 'gmail', 'id', 'players', 'state', 'subject']);
+  assert.deepEqual(Object.keys(list.offers[0]).sort(), ['at', 'club', 'clubId', 'date', 'from', 'gmail', 'id', 'players', 'state', 'subject', 'threadId']);
   assert.deepEqual(list.offers[0].players, [{ id: 'p1', name: 'Amir Fiktivi' }]);
+  assert.equal(list.address, '', 'no mailbox connected in this world');
+  // With the mailbox connected the answer carries its address (the app's Gmail links), and the links open in it.
+  await db.collection('app_meta').doc('gmail').set({ connected: true, address: 'office@agency.example' }, { merge: true });
+  const withBox = JSON.parse((await get(LOU)).body);
+  assert.equal(withBox.address, 'office@agency.example');
+  assert.match(withBox.offers[0].gmail, /^https:\/\/mail\.google\.com\/mail\/\?authuser=office%40agency\.example#all\//);
   for (const u of [MAYA, VIC]) {
     const r = await get(u);
     assert.equal(r.statusCode, 200);
@@ -550,7 +557,7 @@ test('http: the list for an admin, an empty list for anyone else; dismiss for an
   assert.deepEqual(JSON.parse(ok.body), { offer: { id: 'g1', state: 'dismissed' } });
   const row = db.raw.all('audit')[0];
   assert.deepEqual([row.via, row.collection, row.docId, row.by, row.before.offer.state, row.after.offer.state], ['app', 'mail_messages', 'g1', 'lou@x.com', 'new', 'dismissed']);
-  assert.deepEqual(JSON.parse((await get(LOU)).body), { offers: [] });
+  assert.deepEqual(JSON.parse((await get(LOU)).body), { offers: [], address: 'office@agency.example' });
 });
 
 // ── plan risk 5: the mail's text never leaves its turn ──

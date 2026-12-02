@@ -1,9 +1,10 @@
-// Wave 4's scaffold (plan 3.1): the contracts the packages fill, with nothing
-// visible yet. The three modules are registered and hidden by their own flags;
-// the stubs answer empty; golda-feed routes by kind; the Gmail sync asks for an
-// offer signal without changing what it stores; readBody reads one stored
-// message for the caller only; the briefing is the same as before while the
-// lists are empty; the media pass is kicked and wired but switched off.
+// Wave 4's scaffold (plan 3.1) and its merge: the contracts the packages fill.
+// The three modules are registered and switched on by their own flags (the
+// merge flipped them); with empty data they answer empty; golda-feed routes by
+// kind; the Gmail sync asks for an offer signal and keeps it as a field only;
+// readBody reads one stored message for the caller only; the briefing is the
+// same as before while the lists are empty; the media pass is kicked and wired.
+// The packages working together end to end: lib/__tests__/golda-wave4-merge.test.js.
 // All people, clubs, mail and pages are invented.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,53 +40,80 @@ const WRITER = { name: 'Test Writer', role: 'admin', email: 'writer@test.example
 
 // ── the registry and the stubs ──
 
-test('the three wave 4 modules are registered and hidden by their own flags', () => {
-  assert.equal(offers.OFFERS_READY, false);
-  assert.equal(brief.BRIEF_TOOL_READY, false);
-  assert.equal(media.MEDIA_READY, false);
-  for (const m of [offers, brief, media]) {
+test('the three wave 4 modules are registered and switched on by their own flags', () => {
+  assert.equal(offers.OFFERS_READY, true);
+  assert.equal(brief.BRIEF_TOOL_READY, true);
+  assert.equal(media.MEDIA_READY, true);
+  const want = new Map([
+    [offers, { defs: ['mail_offers', 'offer_review', 'offer_open'], read: [], actions: { mail_offers: 'money', offer_review: 'money', offer_open: 'money' } }],
+    [brief, { defs: ['meeting_brief'], read: ['meeting_brief'], actions: {} }],
+    [media, { defs: ['player_media'], read: ['player_media'], actions: {} }],
+  ]);
+  for (const [m, w] of want) {
     assert.ok(work.MODULES.includes(m));
-    assert.deepEqual(m.TOOL_DEFS, []);
-    assert.deepEqual(m.READ, []);
-    assert.deepEqual(m.ACTIONS, {});
-    assert.deepEqual(m.tools({ db: fakeDb(), role: 'admin', state: { pending: {} }, identity: WRITER, turnId: 1 }), {});
-    for (const role of ['admin', 'manager', 'viewer', 'player']) for (const ch of ['whatsapp', 'app']) assert.equal(m.section(role, ch), '');
+    assert.deepEqual(m.TOOL_DEFS.map((t) => t.name), w.defs);
+    assert.deepEqual(m.READ, w.read);
+    assert.deepEqual(m.ACTIONS, w.actions);
+    assert.deepEqual(Object.keys(m.tools({ db: fakeDb(), role: 'admin', state: { pending: {} }, identity: WRITER, turnId: 1 })), w.defs);
+    for (const ch of ['whatsapp', 'app']) {
+      assert.notEqual(m.section('admin', ch), '', 'an admin hears of every package');
+      assert.equal(m.section('player', ch), '', 'a player never does');
+    }
   }
-  // Nothing new reaches the model: the wave 3 tools only, and no new prompt line.
+  // The money rule in the prompt: the offers' lines are for an admin only.
+  for (const role of ['manager', 'viewer']) for (const ch of ['whatsapp', 'app']) {
+    assert.equal(offers.section(role, ch), '');
+    assert.notEqual(brief.section(role, ch), '');
+    assert.notEqual(media.section(role, ch), '');
+  }
+  // The registry carries the five new tools next to wave 3's six.
   const names = work.WORK_TOOL_DEFS.map((t) => t.name);
-  for (const n of ['mail_offers', 'offer_review', 'offer_open', 'meeting_brief', 'player_media']) {
-    assert.ok(!names.includes(n), n);
-    assert.ok(!work.WORK_READ_TOOLS.includes(n) && !work.WORK_TOOL_ACTION[n], n);
-  }
-  assert.equal(names.length, 6);
+  for (const n of ['mail_offers', 'offer_review', 'offer_open', 'meeting_brief', 'player_media']) assert.ok(names.includes(n), n);
+  assert.equal(names.length, 11);
+  assert.deepEqual(['meeting_brief', 'player_media'].filter((n) => work.WORK_READ_TOOLS.includes(n)), ['meeting_brief', 'player_media']);
+  for (const n of ['mail_offers', 'offer_review', 'offer_open']) assert.equal(work.WORK_TOOL_ACTION[n], 'money', n);
   // The meeting brief keeps every export it had.
   for (const k of ['dueMeetings', 'subjectsOf', 'meetingFacts', 'buildMeetingBrief', 'dueNow', 'runMeetingBriefs', 'israelMinutes']) assert.equal(typeof brief[k], 'function', k);
 });
 
-test('the offers stub answers empty, as plan 3.3 names it', async () => {
+test('the offers, switched on, answer empty with no mail and keep their money rule', async () => {
   const db = fakeDb();
-  assert.equal(offers.signalFor({ fields: {}, scan: 'An offer for our player', rec: {}, players: [], now: NOW }), null);
+  // Not a club's inbound mail: no signal, whatever the words.
+  assert.equal(await offers.signalFor({ db, fields: {}, scan: 'An offer for our player', rec: {}, players: [], now: NOW }), null);
   assert.deepEqual(await offers.forBriefing({ db, user: WRITER, now: new Date(NOW) }), []);
+  assert.deepEqual(await offers.forBriefing({ db, user: { ...WRITER, role: 'manager' }, now: new Date(NOW) }), []);
   assert.deepEqual(await offers.waitingFor(db, { playerIds: ['p1'], clubIds: ['c1'], role: 'admin' }), []);
-  assert.deepEqual(await offers.offerCard(db, WRITER, new Date(NOW), { hour: 14, send: async () => assert.fail('nothing is sent'), job: { note() {} } }), {});
-  const r = await offers.http({ httpMethod: 'GET', queryStringParameters: { kind: 'offers' } }, { auth: { user: WRITER } });
-  assert.equal(r.statusCode, 404);
+  assert.deepEqual(await offers.offerCard(db, WRITER, new Date(NOW), { hour: 14, send: async () => assert.fail('nothing is sent'), job: { note() {} } }), { skipped: 'nothing to offer' });
+  for (const role of ['admin', 'manager', 'viewer']) {
+    const r = await offers.http({ httpMethod: 'GET', queryStringParameters: { kind: 'offers' } }, { auth: { user: { ...WRITER, role } }, db });
+    assert.equal(r.statusCode, 200, role);
+    assert.deepEqual(JSON.parse(r.body).offers, [], role);
+    if (role !== 'admin') assert.equal('address' in JSON.parse(r.body), false, 'no mailbox address without money');
+  }
+  const post = await offers.http({ httpMethod: 'POST', body: JSON.stringify({ id: 'g1', action: 'dismiss' }) }, { auth: { user: { ...WRITER, role: 'manager' } }, db });
+  assert.equal(post.statusCode, 403);
   assert.deepEqual(db.all('mail_messages'), []);
 });
 
-test('the media stub answers empty, as plan 3.3 names it', async () => {
+test('the media, switched on, answer empty with no mentions; the pass with nobody to read writes only its day', async () => {
   const db = fakeDb();
-  assert.deepEqual(await media.runMedia(db, new Date(NOW), { note() {} }, { force: true }), { skipped: 'off' });
+  const r = await media.runMedia(db, new Date(NOW), { note() {} }, { force: true, client: { beta: { messages: { stream: () => assert.fail('no model call without players') } } } });
+  assert.deepEqual(r, { players: 0, searches: 0, found: 0, saved: 0, pruned: 0 });
+  assert.equal(db.read('app_meta', 'goldaMedia').lastRunDay, '2026-11-20');
   assert.deepEqual(await media.forBriefing({ db, user: WRITER, now: new Date(NOW) }), []);
-  assert.deepEqual(await media.forPlayers(db, ['p1', 'p2'], { days: 14, n: 2 }), {});
-  const r = await media.http({ httpMethod: 'GET', queryStringParameters: { kind: 'media', playerId: 'p1' } }, { auth: { user: WRITER } });
-  assert.equal(r.statusCode, 404);
+  assert.deepEqual(await media.forPlayers(db, ['p1', 'p2'], { days: 14, n: 2, now: new Date(NOW) }), {});
+  const got = await media.http({ httpMethod: 'GET', queryStringParameters: { kind: 'media', playerId: 'p1' } }, { auth: { user: WRITER }, db });
+  assert.equal(got.statusCode, 200);
+  assert.deepEqual(JSON.parse(got.body), { mentions: [], canEdit: true, lastRunDay: '2026-11-20', lastRunAt: NOW });
+  assert.equal((await media.http({ httpMethod: 'GET', queryStringParameters: { kind: 'media', playerId: 'p1' } }, { auth: { user: { ...WRITER, role: 'player' } }, db })).statusCode, 403);
   assert.deepEqual(db.all('player_media'), []);
 });
 
-test('the domain engine is there and finds nothing yet; its limits are the contract', () => {
+test('the domain engine finds offer wording; its limits are the contract', () => {
   assert.deepEqual(domain.offerSignal(''), { score: 0, hits: [] });
-  assert.deepEqual(domain.offerSignal('Offer for the player: transfer fee €250k'), { score: 0, hits: [] });
+  const sig = domain.offerSignal('Offer for the player: transfer fee €250k');
+  assert.ok(sig.score >= domain.OFFER_LIMITS.minScore, `score ${sig.score}`);
+  assert.deepEqual(sig.hits, ['offer', 'transfer', 'fee', 'amount']);
   assert.deepEqual({ ...domain.OFFER_LIMITS }, { minScore: 3, maxAgeDays: 14, cardsPerDay: 3, bodyChars: 12000, notesChars: 600, tasks: 3 });
 });
 
@@ -123,9 +151,16 @@ test('golda-feed routes by kind and answers 400 to anything else', async () => {
     assert.equal(r.statusCode, 400, JSON.stringify(event));
   }
   assert.equal(seen.length, 4, 'no lib was called for a bad kind');
-  // With the stubs: both kinds answer 404 until the packages land.
-  assert.equal((await feed._handle({ httpMethod: 'GET', queryStringParameters: { kind: 'media', playerId: 'p1' } }, ctx)).statusCode, 404);
-  assert.equal((await feed._handle({ httpMethod: 'GET', queryStringParameters: { kind: 'offers' } }, ctx)).statusCode, 404);
+  // With the real libs (switched on): both kinds answer from the database.
+  DB = fakeDb();
+  try {
+    const m = await feed._handle({ httpMethod: 'GET', queryStringParameters: { kind: 'media', playerId: 'p1' } }, ctx);
+    assert.equal(m.statusCode, 200);
+    assert.deepEqual(JSON.parse(m.body).mentions, []);
+    const o = await feed._handle({ httpMethod: 'GET', queryStringParameters: { kind: 'offers' } }, ctx);
+    assert.equal(o.statusCode, 200);
+    assert.deepEqual(JSON.parse(o.body).offers, []);
+  } finally { DB = null; }
   assert.equal(typeof feed.handler, 'function');
 });
 
@@ -180,13 +215,24 @@ const sync = (db, google) => { gmailAuth._resetCacheForTests(); return store.syn
 const withSignal = async (fn, body) => { const was = offers.signalFor; offers.signalFor = fn; try { return await body(); } finally { offers.signalFor = was; } };
 const snapshot = (db) => JSON.stringify([...db.data].map(([p, m]) => [p, [...m]]));
 
-test('the sync asks for an offer signal and, with the stub, stores exactly what it stored before', async () => {
-  const plain = mailDb();
-  const outPlain = await sync(plain, fakeGoogle(MAILBOX));
-  const kept = plain.read('mail_messages', 'g1');
+test('the sync asks for an offer signal and keeps it as one field: words and ids, never the text', async () => {
+  // Without a signal (null) the sync stores exactly what it stored before wave 4.
+  const bare = mailDb();
+  const outPlain = await withSignal(() => null, () => sync(bare, fakeGoogle(MAILBOX)));
+  const kept = bare.read('mail_messages', 'g1');
   assert.ok(kept, 'the club mail is kept');
-  assert.equal('offer' in kept, false, 'the stub adds nothing');
-  assert.equal(JSON.stringify(kept).includes('one-year loan'), false, 'the body is not kept');
+  assert.equal('offer' in kept, false, 'no signal, no field');
+  assert.equal(bare.read('mail_messages', 'g2'), undefined);
+
+  // The real signal (OFFERS_READY): the club's mail naming our player with offer words gets the field.
+  const plain = mailDb();
+  assert.deepEqual(await sync(plain, fakeGoogle(MAILBOX)), outPlain, 'the run summary does not change');
+  const real = plain.read('mail_messages', 'g1');
+  assert.deepEqual(real.offer, { score: 4, hits: ['offer', 'loan'], playerIds: ['p1'], clubId: 'fci', contactIds: ['k1'], state: 'new',
+    proposedAt: null, decidedAt: null, decidedBy: null, dealId: null, snoozeUntil: null });
+  assert.equal(JSON.stringify(real).includes('one-year loan'), false, 'the body is not kept');
+  const { offer: _r, ...realRest } = real;
+  assert.deepEqual(realRest, kept, 'everything else is as before');
   assert.equal(plain.read('mail_messages', 'g2'), undefined);
 
   // What signalFor is given, and that a signal is kept as the `offer` field.
@@ -394,16 +440,24 @@ test('the radar worker runs the media pass under its own lock, and only when it 
   const runs = [];
   const run = async (name, fn, meta) => { runs.push([name, meta.trigger]); return fn({ note() {} }); };
   const db = fakeDb();
-  // Switched off: a scheduled kick ends at once and records nothing; "run now" records the run as off.
-  assert.equal((await background._internal.mediaPass(true, day, { db, run })).body, 'media monitoring is off');
-  assert.deepEqual(runs, []);
+  // Were it switched off: a scheduled kick ends at once and records nothing; "run now" records the run as off.
   let got;
-  const off = { ...media, runMedia: async (...a) => { got = await media.runMedia(...a); return got; } };
+  const off = { ...media, MEDIA_READY: false, runMedia: async (d, n, j, opts) => { got = await media.runMedia(d, n, j, { ...opts, ready: false }); return got; } };
+  assert.equal((await background._internal.mediaPass(true, day, { db, run, mediaLib: off })).body, 'media monitoring is off');
+  assert.deepEqual(runs, []);
   assert.equal((await background._internal.mediaPass(false, day, { db, run, mediaLib: off })).body, 'done');
   assert.deepEqual(runs, [['golda-media', 'manual']]);
   assert.deepEqual(got, { skipped: 'off' });
   assert.equal(db.read('app_meta', 'goldaMedia').lockUntil, 0, 'the lock is let go');
-  // Switched on: the scan hours, the day's pass, the lock.
+  // The real lib is on: a scheduled kick in the scan hours runs it (nobody to read here: no model call) and marks the day.
+  runs.length = 0;
+  const realDb = fakeDb();
+  assert.equal((await background._internal.mediaPass(true, day, { db: realDb, run })).body, 'done');
+  assert.deepEqual(runs, [['golda-media', 'schedule']]);
+  assert.equal(realDb.read('app_meta', 'goldaMedia').lastRunDay, '2026-11-25');
+  assert.equal(realDb.read('app_meta', 'goldaMedia').lockUntil, 0);
+  assert.equal((await background._internal.mediaPass(true, day, { db: realDb, run })).body, 'already ran today');
+  // Switched on (a stand-in pass): the scan hours, the day's pass, the lock.
   runs.length = 0;
   const forced = [];
   const on = { ...media, MEDIA_READY: true, runMedia: async (d, now, job, opts) => { forced.push(opts.force); return { scanned: 0 }; } };
