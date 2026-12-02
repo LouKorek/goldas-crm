@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  checklistFor, checklistProgress, dealChecklistInput, associationOfCountry, checklistCountdown, checklistMark, itcFact, TRANSFER_CHECKLIST_ROWS, CHECKLIST_BUFFER_DAYS,
+  checklistFor, checklistProgress, dealChecklistInput, checklistAssociationOf, checklistCountdown, checklistMark, itcFact, TRANSFER_CHECKLIST_ROWS, CHECKLIST_BUFFER_DAYS,
   type ChecklistInput,
 } from '../engines/transferChecklist';
 import { simulateDeal, simulationCard, type SimulationDeps, type SimulationInput, type TotalsCardData, type TrainingCardData, type WindowCardData, type DocumentsCardData, type RegulationsCardData, type CommissionCardData, type SolidarityCardData } from '../engines/dealSimulator';
@@ -348,7 +348,7 @@ describe('dealChecklistInput (the screen and Golda read a deal the same way)', (
     expect(r.assumed).toEqual(['moveType', 'international']);
   });
   it('a country no association lists maps to none (never a guess)', () => {
-    expect(associationOfCountry(ASSOCS, 'Narnia')).toBeNull();
-    expect(associationOfCountry(ASSOCS, 'israel')).toBe('ISR');
+    expect(checklistAssociationOf(ASSOCS, 'Narnia')).toBeNull();
+    expect(checklistAssociationOf(ASSOCS, 'israel')).toBe('ISR');
   });
 });

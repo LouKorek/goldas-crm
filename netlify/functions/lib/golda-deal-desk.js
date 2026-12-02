@@ -20,7 +20,7 @@
 // and status, and every answer ends with DISCLAIMER from lib/regulations.js.
 // Registered through lib/golda-fifa.js.
 const domain = require('@goldas/domain');
-const { can, israelDate, daysBetween, isClosedStage, playerName, associationOfCountry, dealChecklistInput, checklistFor, checklistProgress, checklistCountdown, checklistMark, simulateDeal, formatMoney } = domain;
+const { can, israelDate, daysBetween, isClosedStage, playerName, checklistAssociationOf, dealChecklistInput, checklistFor, checklistProgress, checklistCountdown, checklistMark, simulateDeal, formatMoney } = domain;
 const { DISCLAIMER, regulationFlags } = require('./regulations.js');
 const { loadWindows } = require('./fifa-windows.js');
 const { addFinding } = require('./fifa-findings.js');
@@ -198,7 +198,7 @@ const RULE = 'Show each card as returned. Every number, date and percent comes f
 
 /** The scenario of the simulator from a deal, a player and the tool's input. */
 function scenarioOf(input, { player, deal, club, associations, today, money }) {
-  const association = String(input.association || (deal && deal.transferChecklist && deal.transferChecklist.association) || associationOfCountry(associations, club && club.country) || '').toUpperCase();
+  const association = String(input.association || (deal && deal.transferChecklist && deal.transferChecklist.association) || checklistAssociationOf(associations, club && club.country) || '').toUpperCase();
   const saved = (deal && deal.transferChecklist) || {};
   const currency = input.currency || '';
   return {
@@ -365,4 +365,4 @@ function section(role) {
 - Transfer documents and the window ("מה חסר להעברה של…", "סמני שהחוזה הגיע"): transfer_checklist with the dealId (show; tick / untick an item; setup the move). Ticking or setting up is for those who may edit. Say how many days are left to the window and which source each item comes from; Help Centre items are guidance, agency-practice items cite no rule. Every answer from these two tools ends with the disclaimer line.`;
 }
 
-module.exports = { TOOL_DEFS, READ, ACTIONS, tools, section, openChecklistDeals, checklistFindings, dealChecklist, associationOfCountry, scenarioOf };
+module.exports = { TOOL_DEFS, READ, ACTIONS, tools, section, openChecklistDeals, checklistFindings, dealChecklist, checklistAssociationOf, scenarioOf };

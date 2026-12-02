@@ -190,7 +190,7 @@ const PLAYER_STATUSES: PlayerContractStatus[] = ['amateur', 'professional', 'out
 const ADULT_AGE = 18;
 
 /** The association (FIFA code) whose `countries` hold a country; null when none does (never a guess). */
-export function associationOfCountry(associations: AssocWindows[] | null | undefined, country: unknown): string | null {
+export function checklistAssociationOf(associations: AssocWindows[] | null | undefined, country: unknown): string | null {
   const c = String(country || '').trim().toLowerCase();
   if (!c) return null;
   const hit = (associations || []).find((a) => (a.countries || []).some((n) => String(n).toLowerCase() === c) || String(a.name || '').toLowerCase() === c);
@@ -224,7 +224,7 @@ export interface DealMove {
  */
 export function dealChecklistInput(facts: DealMoveFacts): DealMove {
   const saved = facts.saved || {};
-  const fromClub = associationOfCountry(facts.associations, facts.clubCountry);
+  const fromClub = checklistAssociationOf(facts.associations, facts.clubCountry);
   const association = saved.association || fromClub || null;
   const playerCountry = String(facts.playerCountry || '').trim().toLowerCase();
   const clubCountry = String(facts.clubCountry || '').trim().toLowerCase();
