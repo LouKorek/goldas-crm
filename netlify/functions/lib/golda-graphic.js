@@ -38,6 +38,7 @@ const PHOTO_MAX = 15 * 1024 * 1024;
 
 const HEB = /[֐-׿יִ-ﭏ]/;
 const STRONG_L = /[A-Za-z0-9À-ɏͰ-ϿЀ-ӿ]/;
+const STRONG_L_OR_UNIT = /[A-Za-z0-9À-ɏͰ-ϿЀ-ӿ€$£₪%()[\]]/;   // the edges of an English part (a bracket gets here only when its pair is English)
 const hasHebrew = (s) => HEB.test(String(s || ''));
 const clean = (s) => noEmoji(String(s ?? '')).replace(/\s+/g, ' ').trim();
 
@@ -52,13 +53,47 @@ function lineRuns(text, base = hasHebrew(text) ? 'R' : 'L') {
   const chars = [...String(text || '')];
   const cls = chars.map((ch) => (HEB.test(ch) ? 'R' : STRONG_L.test(ch) ? 'L' : 'N'));
   // A neutral between two runs of the same direction takes it; otherwise the line's.
+  // In a Hebrew line a list separator between two English parts (", ", " · ",
+  // " - ", " / ") ends the English part instead: "מתוך ה-CRM, 2.12.2026" reads
+  // CRM, then the date, right to left like the Hebrew around them, and is not
+  // one English block "CRM, 2.12.2026" glued to the Hebrew. Joiners inside a
+  // name or a number (a space, "Ben-David", "Modi'in", "2.12.2026", "(U17)")
+  // keep the English part whole.
+  const SEP = /[,;·•|–—]\s|\s[·•|–—\-/]/;
+  const LATIN = /[A-Za-zÀ-ɏ]/, SCORE = /^\d{1,2} ?[-–:] ?\d{1,2}(?!\d)/;
+  // A currency or percent sign stays with its number ("€1,000", "50%").
+  const DIGIT = /[0-9]/, UNIT = /[€$£₪%]/;
+  for (let i = 0; i < cls.length; i++) {
+    if (!UNIT.test(chars[i])) continue;
+    if (DIGIT.test(chars[i - 1] || '') || DIGIT.test(chars[i + 1] || '')) cls[i] = 'L';
+  }
+  // A pair of brackets takes the direction of what is inside it, so
+  // "(U17)" after an English club stays "(U17)" and never "(U17(".
+  const OPEN = { ')': '(', ']': '[' }, stack = [];
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i] === '(' || chars[i] === '[') stack.push(i);
+    else if (OPEN[chars[i]]) {
+      let k = stack.length - 1;
+      while (k >= 0 && chars[stack[k]] !== OPEN[chars[i]]) k--;
+      if (k < 0) continue;
+      const o = stack[k];
+      stack.length = k;
+      const inside = cls.slice(o + 1, i).find((c) => c !== 'N');
+      if (inside) cls[o] = cls[i] = inside;
+    }
+  }
   for (let i = 0; i < cls.length; i++) {
     if (cls[i] !== 'N') continue;
     let j = i;
     while (j < cls.length && cls[j] === 'N') j++;
     const prev = i > 0 ? cls[i - 1] : base;
     const next = j < cls.length ? cls[j] : base;
-    for (let k = i; k < j; k++) cls[k] = prev === next ? prev : base;
+    const gap = chars.slice(i, j).join('');
+    // A score after an English name ("Hapoel 2-1") is its own part too, so it
+    // never reads as part of the team's name; "Under 19" or "U17" stay whole.
+    const scoreSplit = /^ +$/.test(gap) && LATIN.test(chars[i - 1] || '') && SCORE.test(chars.slice(j, j + 6).join(''));
+    const breaks = base === 'R' && prev === 'L' && next === 'L' && (SEP.test(gap) || scoreSplit);
+    for (let k = i; k < j; k++) cls[k] = prev === next && !breaks ? prev : base;
     i = j - 1;
   }
   const runs = [];
@@ -73,7 +108,7 @@ function lineRuns(text, base = hasHebrew(text) ? 'R' : 'L') {
   const out = [];
   const push = (t, dir) => { if (!t) return; if (/^ +$/.test(t)) out.push({ t: t.length, dir: 'S' }); else out.push({ t, dir }); };
   for (const r of runs) {
-    const strong = r.dir === 'R' ? HEB : STRONG_L;
+    const strong = r.dir === 'R' ? HEB : STRONG_L_OR_UNIT;
     const chars2 = [...r.t];
     const a = chars2.findIndex((ch) => strong.test(ch));
     if (a < 0) { splitSpaces(r.t).forEach((p) => push(p, 'N')); continue; }
@@ -170,12 +205,32 @@ const stepOf = (line) => Math.round(line.size * (line.runs.some((r) => r.family 
 
 // ── the words ────────────────────────────────────────────────────────────────
 
+/**
+ * A match result said so nobody wonders whose it is: the word (win, loss,
+ * draw), our side's goals first, and the opponent when given.
+ * he: "ניצחון 2-1 על הפועל" / "הפסד 1-2 ל-Hapoel" / "תיקו 1-1 מול …";
+ * en: "Won 2-1 vs …" / "Lost 1-2 to …" / "Drew 1-1 with …". '' when a number is missing.
+ */
+function resultText({ ours, theirs, opponent = '', lang = 'he' } = {}) {
+  const num = (v) => (v === '' || v == null ? NaN : Number(v));
+  const a = num(ours), b = num(theirs);
+  if (![a, b].every((n) => Number.isInteger(n) && n >= 0 && n < 100)) return '';
+  const opp = clean(opponent);
+  const score = `${a}-${b}`;
+  const k = a > b ? 0 : a < b ? 1 : 2;
+  if (lang === 'en') return `${['Won', 'Lost', 'Drew'][k]} ${score}${opp ? ` ${['vs', 'to', 'with'][k]} ${opp}` : ''}`;
+  if (!opp) return `${['ניצחון', 'הפסד', 'תיקו'][k]} ${score}`;
+  if (k === 1) return `הפסד ${score} ל${hasHebrew(opp) ? '' : '-'}${opp}`;
+  return `${k === 0 ? 'ניצחון' : 'תיקו'} ${score} ${k === 0 ? 'על' : 'מול'} ${opp}`;
+}
+
 const GOAL_WORD = { he: ['גול!', 'צמד!', 'שלושער!'], en: ['GOAL', 'BRACE', 'HAT-TRICK'] };
 const goalWord = (lang, goals) => GOAL_WORD[lang][Math.max(1, Math.min(3, Number(goals) || 1)) - 1];
 
 /**
  * What the picture says, from the facts: { kicker, name, hero, details: [] }.
- * facts: { kind, lang, name, club, opponent, score, minute, competition, goals, age, female, headline, today }
+ * facts: { kind, lang, name, club, opponent, teamGoals, opponentGoals, minute, competition, goals, age, female, headline, today }
+ * (teamGoals: the goals of the player's team; the result is always said as a win, loss or draw)
  */
 function graphicTexts(f) {
   const he = f.lang !== 'en';
@@ -192,7 +247,8 @@ function graphicTexts(f) {
     out.kicker = goalWord(L, f.goals);
     out.hero = out.kicker;
     if (f.opponent) out.details.push({ text: he ? `נגד ${clean(f.opponent)}` : `vs ${clean(f.opponent)}`, strong: true });
-    const bits = [clean(f.score), f.minute ? (he ? `דקה ${clean(f.minute)}` : `${clean(f.minute)}'`) : '', clean(f.competition)].filter(Boolean);
+    const result = resultText({ ours: f.teamGoals, theirs: f.opponentGoals, lang: L });
+    const bits = [result, f.minute ? (he ? `דקה ${clean(f.minute)}` : `${clean(f.minute)}'`) : '', clean(f.competition)].filter(Boolean);
     if (bits.length) out.details.push({ text: bits.join(' · ') });
   } else if (f.kind === 'birthday') {
     out.kicker = he ? 'יום הולדת שמח' : 'HAPPY BIRTHDAY';
@@ -437,7 +493,8 @@ function buildCaption(f) {
     if (opp) bits.push(he ? `נגד ${opp}` : `against ${opp}`);
     if (f.minute) bits.push(he ? `בדקה ה-${clean(f.minute)}` : `in the ${ordinal(f.minute)} minute`);
     lines.push(he ? `${name} ${what}${bits.length ? ` ${bits.join(' ')}` : ''}!` : `${name} ${what}${bits.length ? ` ${bits.join(' ')}` : ''}!`);
-    const more = [f.score ? (he ? `תוצאה: ${clean(f.score)}` : `Final score: ${clean(f.score)}`) : '', clean(f.competition)].filter(Boolean);
+    const result = resultText({ ours: f.teamGoals, theirs: f.opponentGoals, lang: L });   // the line above names the opponent
+    const more = [result ? (he ? `התוצאה: ${result}` : `Result: ${result}`) : '', clean(f.competition)].filter(Boolean);
     if (more.length) lines.push(more.join(' · '));
   } else if (f.kind === 'birthday') {
     lines.push(he ? `מזל טוב ל${name} ליום ${f.female ? 'הולדתה' : 'הולדתו'}${f.age ? ` ה-${f.age}` : ''}!` : `Happy ${f.age ? `${ordinal(f.age)} ` : ''}birthday, ${name}!`);
@@ -479,6 +536,6 @@ function isBirthday(dob, today) {
 }
 
 module.exports = {
-  renderGraphic, buildGraphicSvg, layoutGraphic, graphicTexts, buildCaption, lineRuns, shapeLine, fitLine, fitBlock, photoBox, preparePhoto,
+  renderGraphic, buildGraphicSvg, layoutGraphic, graphicTexts, buildCaption, resultText, lineRuns, shapeLine, fitLine, fitBlock, drawLine, hasHebrew, photoBox, preparePhoto,
   ageOn, isBirthday, SIZES, KINDS, HANDLE, COLORS: C, MAX_BYTES,
 };

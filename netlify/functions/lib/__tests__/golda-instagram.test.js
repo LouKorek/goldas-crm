@@ -104,9 +104,16 @@ test('a goal from the CRM match data: the opponent is the other team', async () 
   const r = await make({ playerId: 'p1', kind: 'goal', size: 'story' });
   assert.deepEqual([r.facts.opponent, r.facts.goals, r.size], ['הפועל תל אביב', 2, 'story 1080x1920']);
   assert.match(r.facts.from.match, /2026-11-24/);
-  assert.equal(r.facts.score, '', 'no score that nobody said');
+  assert.equal(r.facts.teamGoals, undefined, 'no score that nobody said');
   assert.match(r.note, /גם פוסט/);
   assert.equal(state.outFiles[0].filename, 'נועם ברזילי - goal - story.jpg');
+});
+
+test('a score is two numbers, his team first; one number alone is asked about, never guessed', async () => {
+  const { make } = tool(fakeDb(seed()));
+  await assert.rejects(make({ playerId: 'p1', kind: 'goal', opponent: 'Hapoel', teamGoals: 2 }), /both numbers/);
+  const r = await make({ playerId: 'p1', kind: 'goal', opponent: 'Hapoel', teamGoals: 1, opponentGoals: 2 });
+  assert.deepEqual([r.facts.teamGoals, r.facts.opponentGoals], [1, 2]);
 });
 
 test('a photo sent with the message comes first; "none" gives the card of words; at most two per answer', async () => {

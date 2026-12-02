@@ -83,3 +83,13 @@ test('a stored graphic keeps its caption, so the app shows it and a later reply 
   const doc = await storeOutFile(db, file, { email: 'lou@x.com' });
   assert.equal(doc.graphic, undefined);
 });
+
+// A visual answer (lib/golda-visual.js): the picture of a schedule or a table goes as an image before her words, with no caption message.
+test('a picture of a schedule goes as an image, then the reply; no caption message, and stored it comes back as an image', async () => {
+  sent.length = 0;
+  const board = { buffer: Buffer.from('JPEG2'), filename: 'schedule-2026-11-29.jpg', mimeType: 'image/jpeg', graphic: true, visual: true };
+  await deliver({ channel: 'whatsapp', from: '972500000001' }, 'הלוח של השבוע', { files: [board] });
+  assert.deepEqual(sent, [['image', 'schedule-2026-11-29.jpg'], ['text', 'הלוח של השבוע']]);
+  const back = await loadOutFile(db, await storeOutFile(db, board, { email: 'lou@x.com' }));
+  assert.deepEqual([back.graphic, back.caption, back.mimeType], [true, '', 'image/jpeg']);
+});
