@@ -38,6 +38,7 @@ const PHOTO_MAX = 15 * 1024 * 1024;
 
 const HEB = /[֐-׿יִ-ﭏ]/;
 const STRONG_L = /[A-Za-z0-9À-ɏͰ-ϿЀ-ӿ]/;
+const STRONG_L_OR_UNIT = /[A-Za-z0-9À-ɏͰ-ϿЀ-ӿ€$£₪%()[\]]/;   // the edges of an English part (a bracket gets here only when its pair is English)
 const hasHebrew = (s) => HEB.test(String(s || ''));
 const clean = (s) => noEmoji(String(s ?? '')).replace(/\s+/g, ' ').trim();
 
@@ -52,13 +53,42 @@ function lineRuns(text, base = hasHebrew(text) ? 'R' : 'L') {
   const chars = [...String(text || '')];
   const cls = chars.map((ch) => (HEB.test(ch) ? 'R' : STRONG_L.test(ch) ? 'L' : 'N'));
   // A neutral between two runs of the same direction takes it; otherwise the line's.
+  // In a Hebrew line a list separator between two English parts (", ", " · ",
+  // " - ", " / ") ends the English part instead: "מתוך ה-CRM, 2.12.2026" reads
+  // CRM, then the date, right to left like the Hebrew around them, and is not
+  // one English block "CRM, 2.12.2026" glued to the Hebrew. Joiners inside a
+  // name or a number (a space, "Ben-David", "Modi'in", "2.12.2026", "(U17)")
+  // keep the English part whole.
+  const SEP = /[,;·•|–—]\s|\s[·•|–—\-/]/;
+  // A currency or percent sign stays with its number ("€1,000", "50%").
+  const DIGIT = /[0-9]/, UNIT = /[€$£₪%]/;
+  for (let i = 0; i < cls.length; i++) {
+    if (!UNIT.test(chars[i])) continue;
+    if (DIGIT.test(chars[i - 1] || '') || DIGIT.test(chars[i + 1] || '')) cls[i] = 'L';
+  }
+  // A pair of brackets takes the direction of what is inside it, so
+  // "(U17)" after an English club stays "(U17)" and never "(U17(".
+  const OPEN = { ')': '(', ']': '[' }, stack = [];
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i] === '(' || chars[i] === '[') stack.push(i);
+    else if (OPEN[chars[i]]) {
+      let k = stack.length - 1;
+      while (k >= 0 && chars[stack[k]] !== OPEN[chars[i]]) k--;
+      if (k < 0) continue;
+      const o = stack[k];
+      stack.length = k;
+      const inside = cls.slice(o + 1, i).find((c) => c !== 'N');
+      if (inside) cls[o] = cls[i] = inside;
+    }
+  }
   for (let i = 0; i < cls.length; i++) {
     if (cls[i] !== 'N') continue;
     let j = i;
     while (j < cls.length && cls[j] === 'N') j++;
     const prev = i > 0 ? cls[i - 1] : base;
     const next = j < cls.length ? cls[j] : base;
-    for (let k = i; k < j; k++) cls[k] = prev === next ? prev : base;
+    const breaks = base === 'R' && prev === 'L' && next === 'L' && SEP.test(chars.slice(i, j).join(''));
+    for (let k = i; k < j; k++) cls[k] = prev === next && !breaks ? prev : base;
     i = j - 1;
   }
   const runs = [];
@@ -73,7 +103,7 @@ function lineRuns(text, base = hasHebrew(text) ? 'R' : 'L') {
   const out = [];
   const push = (t, dir) => { if (!t) return; if (/^ +$/.test(t)) out.push({ t: t.length, dir: 'S' }); else out.push({ t, dir }); };
   for (const r of runs) {
-    const strong = r.dir === 'R' ? HEB : STRONG_L;
+    const strong = r.dir === 'R' ? HEB : STRONG_L_OR_UNIT;
     const chars2 = [...r.t];
     const a = chars2.findIndex((ch) => strong.test(ch));
     if (a < 0) { splitSpaces(r.t).forEach((p) => push(p, 'N')); continue; }

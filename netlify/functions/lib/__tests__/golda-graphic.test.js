@@ -63,6 +63,21 @@ test('a Hebrew line with an English club reads right to left, the club in one pi
   assert.deepEqual(g.lineRuns('vs מכבי חיפה', 'ltr'), [{ t: 'vs', dir: 'L' }, { t: 1, dir: 'S' }, { t: 'מכבי חיפה', dir: 'R' }]);
 });
 
+test('Hebrew mixed with English and numbers: a list separator ends the English part, a number keeps its sign', () => {
+  const show = (s) => g.lineRuns(s).map((r) => `${r.dir}:${r.t}`);
+  // "CRM, 2.12.2026" is two parts read right to left, not one English block glued to the Hebrew
+  assert.deepEqual(show('מתוך ה-CRM, 2.12.2026'), ['R:מתוך ה', 'N:-', 'L:CRM', 'N:,', 'S:1', 'L:2.12.2026']);
+  assert.deepEqual(show('בית · Omri Ben-David · Teddy'), ['R:בית', 'S:1', 'N:·', 'S:1', 'L:Omri Ben-David', 'S:1', 'N:·', 'S:1', 'L:Teddy']);
+  // joiners inside a name or a number keep it whole
+  assert.deepEqual(show("שחקן ב-Ironi Modi'in (U17)"), ['R:שחקן ב', 'N:-', "L:Ironi Modi'in (U17)"]);
+  assert.deepEqual(show('מכבי חיפה (נוער) נגד Hapoel'), ['R:מכבי חיפה (נוער) נגד', 'S:1', 'L:Hapoel']);
+  assert.deepEqual(show('אימון נערים (Kfar Saba)'), ['R:אימון נערים', 'S:1', 'L:(Kfar Saba)']);
+  assert.deepEqual(show('אופציה ל-2028, €1,000 לחודש'), ['R:אופציה ל', 'N:-', 'L:2028', 'N:,', 'S:1', 'L:€1,000', 'S:1', 'R:לחודש']);
+  assert.deepEqual(show('עלייה של 50% בדקות'), ['R:עלייה של', 'S:1', 'L:50%', 'S:1', 'R:בדקות']);
+  // an English line is untouched
+  assert.deepEqual(show('Maccabi Haifa, Hapoel 2-1'), ['L:Maccabi Haifa, Hapoel 2-1']);
+});
+
 test('the caption: two lines of facts, the fixed tags and the handle; in Hebrew no Latin tag inside a Hebrew line', () => {
   const he = g.buildCaption(NOAM).split('\n');
   assert.equal(he[0], 'ברכות לנועם ברזילי על החתימה במכבי נתניה!');
