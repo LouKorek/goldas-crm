@@ -223,4 +223,26 @@ async function runMeetingBriefs(db, now = new Date(), { send = null, job = { not
   return { sent: done.length, failed, meetings: done };
 }
 
-module.exports = { dueMeetings, subjectsOf, meetingFacts, buildMeetingBrief, dueNow, runMeetingBriefs, israelMinutes, FROM_MIN, TO_MIN };
+// ── wave 4 (package B): the brief on request, as a module of lib/golda-work.js ──
+// { TOOL_DEFS, READ, ACTIONS, tools(ctx), section(role, channel) }, hidden while
+// BRIEF_TOOL_READY is false (the registry is on, so the module hides its own tool):
+// no definition, no permission, no implementation, no prompt line. The merge step flips it.
+const BRIEF_TOOL_READY = false;
+// Package B: meeting_brief (read).
+const BRIEF_DEFS = [];
+const TOOL_DEFS = BRIEF_TOOL_READY ? BRIEF_DEFS : [];
+const READ = [];
+const ACTIONS = {};
+/** The tool implementations ({} while hidden). */
+function tools(ctx) {
+  return {};
+}
+/** The prompt lines of this package ('' while hidden). */
+function section(role, channel = 'whatsapp') {
+  return '';
+}
+
+module.exports = {
+  dueMeetings, subjectsOf, meetingFacts, buildMeetingBrief, dueNow, runMeetingBriefs, israelMinutes, FROM_MIN, TO_MIN,
+  TOOL_DEFS, READ, ACTIONS, tools, section, BRIEF_TOOL_READY,
+};

@@ -36,6 +36,7 @@ export const JOBS = [
   { name: 'golda-player-sends', he: 'הודעות של גולדה לשחקנים', when: 'נבדק כל 10 דקות, 08:00–22:00', run: null },
   { name: 'gmail-sync', he: 'מיילים מ-Gmail לרשומות', when: 'כל 15 דקות, כשהתיבה מחוברת', run: 'gmail-sync' },
   { name: 'golda-radar', he: 'רדאר השוק של גולדה (חדשות, פציעות, מאמנים)', when: 'כל 3 שעות, 07:00–22:00', run: 'golda-radar' },
+  { name: 'golda-media', he: 'מעקב התקשורת של גולדה (השחקנים שלנו בחדשות)', when: 'פעם ביום, בבוקר', run: 'golda-media' },
   { name: 'migrate', he: 'מיגרציות נתונים', when: 'אחרי כל פריסה', run: null },
   { name: 'golda-research', he: 'תחקיר עומק של גולדה (PDF)', when: 'לפי בקשה; תחקיר שנתקע נבדק כל 10 דקות', run: 'golda-research' },
   { name: 'fifa-windows', he: 'בדיקת חלונות ההעברות של FIFA', when: 'שבועי, יום שני 04:00 UTC', run: 'fifa-windows' },

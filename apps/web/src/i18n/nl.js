@@ -1489,6 +1489,7 @@ const NL = {
   'Other work': 'Ander werk',
   'Projects': 'Projecten',
   'Call recordings': 'Gespreksopnamen',
+  'Media monitoring': 'Mediamonitoring',
   'Daily ceiling, in dollars': 'Dagelijks plafond, in dollars',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Van 0 tot {max}. Bij 0 start Golda zelf geen werk.',
   'Enter a number from 0 to {max}.': 'Voer een getal van 0 tot {max} in.',
@@ -2133,6 +2134,8 @@ const NL = {
   'FIFA updates': 'FIFA-updates',
   'Transfer checklists before a window closes': 'Transferchecklists voordat een transferperiode sluit',
   'Daily, 04:15 UTC': 'Dagelijks, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Mediamonitoring van Golda (onze spelers in het nieuws)',
+  'Once a day, in the morning': 'Eén keer per dag, ’s ochtends',
   'Type country name...': 'Typ een landnaam…',
   'Select countries...': 'Kies landen…',
 
@@ -2593,6 +2596,9 @@ const NL = {
   "Golda reads PDF, Word, photo and call recording files.": "Golda leest pdf-, Word-, foto- en gespreksopnamebestanden.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "De opname is te groot: tot 14 MB (ongeveer 90 minuten). Stuur hem in delen.",
   "Attach a file (PDF, Word, photo or call recording)": "Bestand bijvoegen (pdf, Word, foto of gespreksopname)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
 };
 
 export default NL;

@@ -1488,6 +1488,7 @@ const FA = {
   'Other work': 'کارهای دیگر',
   'Projects': 'پروژه‌ها',
   'Call recordings': 'ضبط تماس‌ها',
+  'Media monitoring': 'پایش رسانه‌ها',
   'Daily ceiling, in dollars': 'سقف روزانه، به دلار',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'از 0 تا {max}. در 0 گلدا خودش هیچ کاری آغاز نمی‌کند.',
   'Enter a number from 0 to {max}.': 'عددی از 0 تا {max} وارد کنید.',
@@ -2132,6 +2133,8 @@ const FA = {
   'FIFA updates': 'به‌روزرسانی‌های FIFA',
   'Transfer checklists before a window closes': 'فهرست‌های بررسی انتقال پیش از بسته شدن پنجره',
   'Daily, 04:15 UTC': 'روزانه، 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'پایش رسانه‌ای گلدا (بازیکنان ما در خبرها)',
+  'Once a day, in the morning': 'روزی یک بار، صبح',
   'Type country name...': 'نام کشور را بنویسید…',
   'Select countries...': 'کشورها را انتخاب کنید…',
 
@@ -2592,6 +2595,9 @@ const FA = {
   "Golda reads PDF, Word, photo and call recording files.": "گلدا فایل‌های PDF، Word، عکس و ضبط تماس را می‌خواند.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "ضبط بیش از حد بزرگ است: تا 14 MB (حدود 90 دقیقه). آن را در چند بخش بفرستید.",
   "Attach a file (PDF, Word, photo or call recording)": "پیوست فایل (PDF، Word، عکس یا ضبط تماس)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
 };
 
 export default FA;

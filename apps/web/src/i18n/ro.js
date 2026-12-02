@@ -1489,6 +1489,7 @@ const RO = {
   'Other work': 'Altă muncă',
   'Projects': 'Proiecte',
   'Call recordings': 'Înregistrări ale apelurilor',
+  'Media monitoring': 'Monitorizarea presei',
   'Daily ceiling, in dollars': 'Plafon zilnic, în dolari',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Între 0 și {max}. La 0, Golda nu începe nicio muncă singură.',
   'Enter a number from 0 to {max}.': 'Introduceți un număr între 0 și {max}.',
@@ -2133,6 +2134,8 @@ const RO = {
   'FIFA updates': 'Noutăți FIFA',
   'Transfer checklists before a window closes': 'Listele de verificare ale transferurilor înainte de închiderea perioadei',
   'Daily, 04:15 UTC': 'Zilnic, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Monitorizarea presei de către Golda (jucătorii noștri în știri)',
+  'Once a day, in the morning': 'O dată pe zi, dimineața',
   'Type country name...': 'Scrieți numele țării…',
   'Select countries...': 'Alegeți țările…',
 
@@ -2593,6 +2596,9 @@ const RO = {
   "Golda reads PDF, Word, photo and call recording files.": "Golda citește fișiere PDF, Word, fotografii și înregistrări de apeluri.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Înregistrarea este prea mare: până la 14 MB (circa 90 de minute). Trimite-o în părți.",
   "Attach a file (PDF, Word, photo or call recording)": "Atașează un fișier (PDF, Word, fotografie sau înregistrare de apel)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
 };
 
 export default RO;

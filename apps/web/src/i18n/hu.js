@@ -1427,6 +1427,7 @@ const HU = {
   'Other work': 'Egyéb munka',
   'Projects': 'Projektek',
   'Call recordings': 'Hívásfelvételek',
+  'Media monitoring': 'Médiafigyelés',
   'Daily ceiling, in dollars': 'Napi plafon, dollárban',
   'From 0 to {max}. At 0 Golda starts no work by herself.': '0 és {max} között. 0 esetén Golda magától nem kezd munkába.',
   'Enter a number from 0 to {max}.': 'Adjon meg egy számot 0 és {max} között.',
@@ -2062,6 +2063,8 @@ const HU = {
   'FIFA updates': 'FIFA-frissítések',
   'Transfer checklists before a window closes': 'Átigazolási ellenőrzőlisták az átigazolási időszak vége előtt',
   'Daily, 04:15 UTC': 'Naponta, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Golda médiafigyelése (játékosaink a hírekben)',
+  'Once a day, in the morning': 'Naponta egyszer, reggel',
   'Type country name...': 'Írja be az ország nevét…',
   'Select countries...': 'Válasszon országokat…',
 
@@ -2522,6 +2525,9 @@ const HU = {
   "Golda reads PDF, Word, photo and call recording files.": "Golda PDF-, Word-, fotó- és hívásfelvétel-fájlokat olvas.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "A felvétel túl nagy: legfeljebb 14 MB (kb. 90 perc). Küldd el részletekben.",
   "Attach a file (PDF, Word, photo or call recording)": "Fájl csatolása (PDF, Word, fotó vagy hívásfelvétel)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
 };
 
 export default HU;

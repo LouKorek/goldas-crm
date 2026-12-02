@@ -1460,6 +1460,7 @@ const RU = {
   'Other work': 'Другая работа',
   'Projects': 'Проекты',
   'Call recordings': 'Записи звонков',
+  'Media monitoring': 'Мониторинг СМИ',
   'Daily ceiling, in dollars': 'Дневной лимит, в долларах',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'От 0 до {max}. При 0 Голда ничего не начинает сама.',
   'Enter a number from 0 to {max}.': 'Введите число от 0 до {max}.',
@@ -2101,6 +2102,8 @@ const RU = {
   'FIFA updates': 'Обновления FIFA',
   'Transfer checklists before a window closes': 'Чек-листы трансферов перед закрытием окна',
   'Daily, 04:15 UTC': 'Ежедневно, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Мониторинг СМИ Голды (наши игроки в новостях)',
+  'Once a day, in the morning': 'Раз в день, утром',
   'Type country name...': 'Введите название страны…',
   'Select countries...': 'Выберите страны…',
 
@@ -2561,6 +2564,9 @@ const RU = {
   "Golda reads PDF, Word, photo and call recording files.": "Голда читает PDF, Word, фото и записи звонков.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Запись слишком большая: до 14 MB (около 90 минут). Отправьте её частями.",
   "Attach a file (PDF, Word, photo or call recording)": "Прикрепить файл (PDF, Word, фото или запись звонка)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
 };
 
 export default RU;

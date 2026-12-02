@@ -109,6 +109,7 @@ const MODEL = 'claude-opus-5-5';
 //   factcheck    the second look at the facts of an answer before it goes out (lib/golda-factcheck.js)
 //   eval_grade   grading one answer of the nightly quality test (lib/golda-eval.js)
 //   project      a project's web pass for clubs, sources required (lib/golda-project-run.js)
+//   media_scan   the daily pass for mentions of our players on the web, sources required (lib/golda-media.js)
 const TASK_EFFORT = {
   briefing: 'high',
   scouting: 'high',
@@ -122,6 +123,7 @@ const TASK_EFFORT = {
   factcheck: 'low',
   eval_grade: 'low',
   project: 'medium',
+  media_scan: 'low',
 };
 
 /**

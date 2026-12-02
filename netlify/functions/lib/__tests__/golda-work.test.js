@@ -28,7 +28,8 @@ const TRANSCRIPT = 'Noam Barzilai (fictional) spoke with the sports director of 
 
 test('the registry is checked on load and switched on: the six tools, their permissions, implementations and prompt lines', () => {
   assert.equal(work.WORK_READY, true);
-  assert.deepEqual(work.MODULES, [projects, calls]);
+  // Wave 4's three modules are registered and hidden by their own flags (lib/__tests__/golda-wave4.test.js).
+  assert.deepEqual(work.MODULES, [projects, calls, require('../golda-offers.js'), require('../golda-meeting-brief.js'), require('../golda-media.js')]);
   for (const m of work.MODULES) {
     assert.ok(Array.isArray(m.TOOL_DEFS) && Array.isArray(m.READ) && m.ACTIONS && typeof m.tools === 'function' && typeof m.section === 'function');
   }

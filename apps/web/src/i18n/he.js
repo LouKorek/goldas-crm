@@ -1487,6 +1487,7 @@ const HE = {
   'Other work': 'עבודה אחרת',
   'Projects': 'פרויקטים',
   'Call recordings': 'הקלטות שיחה',
+  'Media monitoring': 'מעקב תקשורת',
   'Daily ceiling, in dollars': 'תקרה יומית, בדולרים',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'בין 0 ל-{max}. ב-0 גולדה לא מתחילה שום עבודה לבד.',
   'Enter a number from 0 to {max}.': 'יש להזין מספר בין 0 ל-{max}.',
@@ -2131,6 +2132,8 @@ const HE = {
   'FIFA updates': 'עדכוני FIFA',
   'Transfer checklists before a window closes': 'רשימות ההעברה מול סגירת החלון',
   'Daily, 04:15 UTC': 'יומי, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'מעקב התקשורת של גולדה (השחקנים שלנו בחדשות)',
+  'Once a day, in the morning': 'פעם ביום, בבוקר',
   'Type country name...': 'הקלידו שם מדינה…',
   'Select countries...': 'בחירת מדינות…',
 
@@ -2591,6 +2594,9 @@ const HE = {
   "Golda reads PDF, Word, photo and call recording files.": "גולדה קוראת קובצי PDF, Word, תמונות והקלטות שיחה.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "ההקלטה גדולה מדי: עד 14 MB (כ-90 דקות). אפשר לשלוח אותה בחלקים.",
   "Attach a file (PDF, Word, photo or call recording)": "צירוף קובץ (PDF, Word, תמונה או הקלטת שיחה)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
 };
 
 export default HE;

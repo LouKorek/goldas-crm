@@ -1427,6 +1427,7 @@ const KO = {
   "Other work": "기타 작업",
   "Projects": "프로젝트",
   "Call recordings": "통화 녹음",
+  "Media monitoring": "미디어 모니터링",
   "Daily ceiling, in dollars": "일일 한도(달러)",
   "From 0 to {max}. At 0 Golda starts no work by herself.": "0부터 {max}까지. 0이면 골다는 스스로 작업을 시작하지 않습니다.",
   "Enter a number from 0 to {max}.": "0부터 {max} 사이의 숫자를 입력하세요.",
@@ -2062,6 +2063,8 @@ const KO = {
   'FIFA updates': 'FIFA 업데이트',
   'Transfer checklists before a window closes': '이적 기간 마감 전 이적 체크리스트',
   'Daily, 04:15 UTC': '매일 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': '골다의 미디어 모니터링(뉴스 속 우리 선수)',
+  'Once a day, in the morning': '하루 한 번, 아침',
   'Type country name...': '국가 이름 입력…',
   'Select countries...': '국가 선택…',
 
@@ -2522,6 +2525,9 @@ const KO = {
   "Golda reads PDF, Word, photo and call recording files.": "골다는 PDF, Word, 사진, 통화 녹음 파일을 읽습니다.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "녹음이 너무 큽니다: 최대 14 MB(약 90분). 나눠서 보내 주세요.",
   "Attach a file (PDF, Word, photo or call recording)": "파일 첨부(PDF, Word, 사진 또는 통화 녹음)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
 };
 
 export default KO;

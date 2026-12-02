@@ -114,7 +114,8 @@ const READ_ONLY = {
 const ALL = { ...COLLECTIONS, ...READ_ONLY };
 // Written by wave 3's own tools (lib/golda-work.js) through audit(); undo_last may put
 // them back, but the generic tools (search, list, get, create, update, delete) never reach them.
-const UNDO_ONLY = new Set(['interactions', 'golda_projects']);
+// Wave 4: mail_messages, so the mail link offer_open writes is undone with the deal it opened.
+const UNDO_ONLY = new Set(['interactions', 'golda_projects', 'mail_messages']);
 const FILE_FIELDS = ['contractFiles', 'passportFiles', 'reprFiles', 'photoFiles'];
 // Fields a tool may never set directly; the server owns them.
 const PROTECTED = ['createdAt', 'createdBy', 'updatedAt', 'lastEditedAt', 'lastEditedBy', 'lastEditedByName', 'id',

@@ -1427,6 +1427,7 @@ const JA = {
   "Other work": "その他の作業",
   "Projects": "プロジェクト",
   "Call recordings": "通話録音",
+  "Media monitoring": "メディアモニタリング",
   "Daily ceiling, in dollars": "1日の上限（ドル）",
   "From 0 to {max}. At 0 Golda starts no work by herself.": "0から{max}まで。0の場合、ゴルダは自分から作業を始めません。",
   "Enter a number from 0 to {max}.": "0から{max}までの数値を入力してください。",
@@ -2062,6 +2063,8 @@ const JA = {
   'FIFA updates': 'FIFA の更新',
   'Transfer checklists before a window closes': '移籍期間終了前の移籍チェックリスト',
   'Daily, 04:15 UTC': '毎日 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'ゴルダのメディアモニタリング（ニュースに出た所属選手）',
+  'Once a day, in the morning': '1日1回、朝',
   'Type country name...': '国名を入力…',
   'Select countries...': '国を選択…',
 
@@ -2522,6 +2525,9 @@ const JA = {
   "Golda reads PDF, Word, photo and call recording files.": "ゴルダはPDF、Word、写真、通話録音のファイルを読み取ります。",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "録音が大きすぎます: 14 MBまで（約90分）。分けて送ってください。",
   "Attach a file (PDF, Word, photo or call recording)": "ファイルを添付（PDF、Word、写真、通話録音）",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
 };
 
 export default JA;

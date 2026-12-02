@@ -60,6 +60,9 @@ const { followSite, checkSiteCards } = require('./lib/golda-site-follow.js');
 const { askDaily } = require('./lib/golda-daily-question.js');
 // Wave 3: what each person's projects did since the last briefing (a stub until package B).
 const projectRun = require('./lib/golda-project-run.js');
+// Wave 4: offers from mail (admins only) and our players in the media, for the briefing; one offer card in the owner chain.
+const offersLib = require('./lib/golda-offers.js');
+const mediaLib = require('./lib/golda-media.js');
 const { askMatches, askedMatchesOn } = require('./lib/golda-match-report.js');
 const { askMonthlyReports, remindedOn } = require('./lib/golda-monthly-report.js');
 const { offerGraphics } = require('./lib/golda-instagram.js');
@@ -279,13 +282,20 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
         const projects = await projectRun.forBriefing({ db, user: u, now })
           .then((list) => (Array.isArray(list) ? list : []))
           .catch((e) => { job.note(`projects ${u.email} failed (${(e && (e.code || e.name)) || 'error'})`); return []; });
-        const fallbackText = buildBriefing({ name: first, alerts: r.alerts, games, goldaActions, projects, now });
+        // Wave 4, each its own section only when it has rows (none while the stubs answer []); offers only for 'money'.
+        const rowsOf = (list) => (Array.isArray(list) ? list : []);
+        const skip = (what) => (e) => { job.note(`${what} ${u.email} failed (${(e && (e.code || e.name)) || 'error'})`); return []; };
+        const offers = can(u.role, 'money')
+          ? await Promise.resolve().then(() => offersLib.forBriefing({ db, user: u, now })).then(rowsOf).catch(skip('mail offers'))
+          : [];
+        const media = await Promise.resolve().then(() => mediaLib.forBriefing({ db, user: u, now })).then(rowsOf).catch(skip('media'));
+        const fallbackText = buildBriefing({ name: first, alerts: r.alerts, games, goldaActions, projects, offers, media, now });
         const changes24h = changesFrom(data.recent || [], { since: '24h', limit: 150 }, {}, now.getTime()).changes;
         const b = await (write || writeBriefing)({
           name: first, today, games, alerts: r.alerts, changes24h, deals: data.deals, requirements: data.requirements,
           opportunities: safeOpportunities(data, now),
           weekAhead: pro.israelClock(now).weekday === 0 ? safe(() => pro.weekAhead(data, now), []) : [],
-          transferWindows: windowsNow, projects,
+          transferWindows: windowsNow, projects, offers, media,
           memories: visibleMemories(data.memories || [], { email: u.email, phone: u.phone }), fallbackText, db,
         });
         if (!b.ai) job.note(`briefing ${u.email}: template (${b.reason})`);
@@ -350,20 +360,23 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
   if (owner && !quiet && sent.briefings[owner.email] === today) {
     // The day's ceiling on what she spends on her own was reached: said once, and it takes this hour's turn.
     const capped = await tellCap(db, owner, now, { send, job });
-    const site = capped.sent ? {} : await followSite(db, owner, data.players, now, { admin, send, job, site: siteClient }).catch((e) => { job.note(`site follow failed: ${e.message}`); return {}; });
-    const games = site.sent ? {} : await askMatches(db, owner, { matches: data.matches, players: data.players, users: data.users }, now, { hour, send, job }).catch((e) => { job.note(`match question failed: ${e.message}`); return {}; });
-    const matchDay = !!games.sent || await askedMatchesOn(db, today).catch(() => false);
-    const reports = site.sent || matchDay ? {} : await askMonthlyReports(db, owner, { players: data.players }, now, { hour, send, job }).catch((e) => { job.note(`monthly reports reminder failed: ${e.message}`); return {}; });
-    const reportDay = !!reports.sent || await remindedOn(db, today).catch(() => false);
-    const asked = site.sent || matchDay || reportDay ? {} : await askDaily(db, owner, data.players, now, { hour, send, job }).catch((e) => { job.note(`daily question failed: ${e.message}`); return {}; });
-    // An Instagram graphic for a birthday or yesterday's goal: only in an hour when nothing else of hers went out.
-    const offer = site.sent || games.sent || reports.sent || asked.sent ? {} : await offerGraphics(db, owner, { players: data.players, matches: data.matches }, now, { hour, send, job }).catch((e) => { job.note(`graphic offer failed: ${e.message}`); return {}; });
-    count += (capped.sent || 0) + (site.sent || 0) + (games.sent || 0) + (reports.sent || 0) + (asked.sent || 0) + (offer.sent || 0);
-    // Golda 3.0, the market radar: one opportunity card, else one cold-contact nudge, only in an hour when nothing else of hers went out.
-    // Both tell their state in the job's notes and never a name, so a failure is noted by its kind, not its text.
-    const spoke = capped.sent || site.sent || games.sent || reports.sent || asked.sent || offer.sent;
     // A step that threw may have sent its message before it failed, so a failure counts as having spoken for the rest of the chain.
     const failed = (what) => (e) => { job.note(`${what} failed (${(e && (e.status || e.code || e.name)) || 'error'})`); return { failed: true }; };
+    // Wave 4: an offer from mail goes first in the hour's order (lib/golda-offers.js; nothing while the stub answers {}).
+    const mailOffer = capped.sent ? {} : await Promise.resolve().then(() => offersLib.offerCard(db, owner, now, { hour, send, job })).then((x) => x || {}).catch(failed('mail offer'));
+    const mailSpoke = !!(mailOffer.sent || mailOffer.failed);
+    const site = capped.sent || mailSpoke ? {} : await followSite(db, owner, data.players, now, { admin, send, job, site: siteClient }).catch((e) => { job.note(`site follow failed: ${e.message}`); return {}; });
+    const games = site.sent || mailSpoke ? {} : await askMatches(db, owner, { matches: data.matches, players: data.players, users: data.users }, now, { hour, send, job }).catch((e) => { job.note(`match question failed: ${e.message}`); return {}; });
+    const matchDay = !!games.sent || await askedMatchesOn(db, today).catch(() => false);
+    const reports = site.sent || matchDay || mailSpoke ? {} : await askMonthlyReports(db, owner, { players: data.players }, now, { hour, send, job }).catch((e) => { job.note(`monthly reports reminder failed: ${e.message}`); return {}; });
+    const reportDay = !!reports.sent || await remindedOn(db, today).catch(() => false);
+    const asked = site.sent || matchDay || reportDay || mailSpoke ? {} : await askDaily(db, owner, data.players, now, { hour, send, job }).catch((e) => { job.note(`daily question failed: ${e.message}`); return {}; });
+    // An Instagram graphic for a birthday or yesterday's goal: only in an hour when nothing else of hers went out.
+    const offer = site.sent || games.sent || reports.sent || asked.sent || mailSpoke ? {} : await offerGraphics(db, owner, { players: data.players, matches: data.matches }, now, { hour, send, job }).catch((e) => { job.note(`graphic offer failed: ${e.message}`); return {}; });
+    count += (capped.sent || 0) + (mailOffer.sent || 0) + (site.sent || 0) + (games.sent || 0) + (reports.sent || 0) + (asked.sent || 0) + (offer.sent || 0);
+    // Golda 3.0, the market radar: one opportunity card, else one cold-contact nudge, only in an hour when nothing else of hers went out.
+    // Both tell their state in the job's notes and never a name, so a failure is noted by its kind, not its text.
+    const spoke = capped.sent || mailSpoke || site.sent || games.sent || reports.sent || asked.sent || offer.sent;
     const card = spoke ? {} : await require('./lib/golda-radar.js').offerRadar(db, owner, now, { hour, send, job }).catch(failed('radar card'));
     const cardSpoke = card.sent || card.failed;
     const cold = spoke || cardSpoke ? {} : await require('./lib/golda-network.js').coldNudge(db, owner, data, now, { hour, send, job }).catch(failed('cold-contact nudge'));

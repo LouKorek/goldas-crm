@@ -1489,6 +1489,7 @@ const DE = {
   'Other work': 'Sonstige Arbeit',
   'Projects': 'Projekte',
   'Call recordings': 'Anrufaufnahmen',
+  'Media monitoring': 'Medienbeobachtung',
   'Daily ceiling, in dollars': 'Tägliche Obergrenze, in Dollar',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Von 0 bis {max}. Bei 0 startet Golda keine Arbeit von selbst.',
   'Enter a number from 0 to {max}.': 'Geben Sie eine Zahl von 0 bis {max} ein.',
@@ -2133,6 +2134,8 @@ const DE = {
   'FIFA updates': 'FIFA-Neuigkeiten',
   'Transfer checklists before a window closes': 'Transfer-Checklisten vor dem Ende eines Fensters',
   'Daily, 04:15 UTC': 'Täglich, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Goldas Medienbeobachtung (unsere Spieler in den Nachrichten)',
+  'Once a day, in the morning': 'Einmal täglich, morgens',
   'Type country name...': 'Ländername eingeben…',
   'Select countries...': 'Länder auswählen…',
 
@@ -2593,6 +2596,9 @@ const DE = {
   "Golda reads PDF, Word, photo and call recording files.": "Golda liest PDF-, Word-, Foto- und Anrufaufnahme-Dateien.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Die Aufnahme ist zu groß: bis 14 MB (etwa 90 Minuten). Sende sie in Teilen.",
   "Attach a file (PDF, Word, photo or call recording)": "Datei anhängen (PDF, Word, Foto oder Anrufaufnahme)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
 };
 
 export default DE;

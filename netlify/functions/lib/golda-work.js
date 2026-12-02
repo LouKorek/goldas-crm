@@ -1,5 +1,7 @@
 // The registry of Golda's long work (wave 3): projects that run over days
-// (lib/golda-projects.js) and the notes of a call recording (lib/golda-calls.js).
+// (lib/golda-projects.js) and the notes of a call recording (lib/golda-calls.js);
+// wave 4 adds offers from mail (lib/golda-offers.js), the meeting brief on
+// request (lib/golda-meeting-brief.js) and media monitoring (lib/golda-media.js).
 // Each package keeps its tools in its own module, of the same shape as the
 // FIFA wave's (lib/golda-fifa.js) and wave 2's (lib/golda-files.js):
 //
@@ -11,7 +13,8 @@
 //   tools(ctx) the implementations, ctx =
 //              { db, admin, identity, role, can, channel, session, state, media, lang, audit, turnId }
 //                state.pending   the shared drafts bag of this conversation (wa_sessions/{key}.pending):
-//                                { project?: { draft, armedInTurn, at }, call?: { draft, armedInTurn, at } };
+//                                { project?: { draft, armedInTurn, at }, call?: { draft, armedInTurn, at },
+//                                  offer?: { draft, armedInTurn, at } };
 //                                change it in place, the worker saves it after the turn. An entry
 //                                older than 24 hours is expired: the tool that finds it deletes it.
 //                                A saving tool refuses while armedInTurn === turnId (the yes comes
@@ -30,8 +33,10 @@
 // module, never this file or wa-agent.js. WORK_READY switches the tools on
 // (on since the wave 3 merge): with it false they are checked on load but
 // hidden, so no definition reaches the model, no implementation can be run
-// and no prompt line is added. The player's own Golda (lib/golda-player.js)
-// gets none of these tools.
+// and no prompt line is added. Since it is on, a package that is not ready
+// hides itself with its own flag (wave 4: OFFERS_READY, BRIEF_TOOL_READY,
+// MEDIA_READY): empty TOOL_DEFS, READ and ACTIONS, no tools, no section.
+// The player's own Golda (lib/golda-player.js) gets none of these tools.
 const { ACTIONS: PERMISSION_ACTIONS } = require('@goldas/domain');
 
 const WORK_READY = true;
@@ -39,6 +44,9 @@ const WORK_READY = true;
 const MODULES = [
   require('./golda-projects.js'),   // A: projects, plan and tools (B: their follow-up, lib/golda-project-run.js)
   require('./golda-calls.js'),      // C: call recordings
+  require('./golda-offers.js'),     // wave 4 A: offers from mail (OFFERS_READY)
+  require('./golda-meeting-brief.js'), // wave 4 B: the meeting brief on request (BRIEF_TOOL_READY)
+  require('./golda-media.js'),      // wave 4 C: media monitoring (MEDIA_READY)
 ];
 
 const ALL_DEFS = MODULES.flatMap((m) => m.TOOL_DEFS);

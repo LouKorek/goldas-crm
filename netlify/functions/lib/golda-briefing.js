@@ -44,8 +44,12 @@ function projectLines(p, lang) {
  *                 puts facts { moved[], waiting[] } in the writer's language (factText), and falls
  *                 back to the lines only for a project that carries no facts.
  *   lang          the writer's language for those facts (he, en, ar; English for any other); 'he' by default
+ *   offers        (wave 4) [{ id, club, players[], subject, date }] offers from mail waiting for an admin
+ *                 (lib/golda-offers.js forBriefing); no section when empty
+ *   media         (wave 4) [{ playerId, player, title, host, url, kind, tone, date }] mentions found in the
+ *                 last day (lib/golda-media.js forBriefing); no section when empty
  */
-function buildBriefing({ name = 'לו', alerts = [], games = [], goldaActions = 0, projects = [], now = new Date(), lang = 'he' }) {
+function buildBriefing({ name = 'לו', alerts = [], games = [], goldaActions = 0, projects = [], offers = [], media = [], now = new Date(), lang = 'he' }) {
   const today = israelDate(now);
   const out = [`*בוקר טוב, ${name}* ☀️ ${fmtDate(today)}`];
   const todays = games.filter((g) => g.date === today);
@@ -74,6 +78,19 @@ function buildBriefing({ name = 'לו', alerts = [], games = [], goldaActions = 
       for (const l of projectLines(p, lang).slice(0, 6)) out.push(`• ${l}`);
       if (p.quiet && !(p.moved || []).length && !(p.waiting || []).length) out.push(`• ${quietText(lang)}`);
     }
+  }
+  const waiting = (Array.isArray(offers) ? offers : []).filter((o) => o && (o.club || o.subject));
+  if (waiting.length) {
+    out.push('', '*הצעות ממייל שמחכות לך:*');
+    for (const o of waiting.slice(0, 5)) {
+      const who = (Array.isArray(o.players) ? o.players : []).filter(Boolean).join(', ');
+      out.push(`• ${[o.club, who, o.subject, o.date ? fmtDate(o.date) : ''].filter(Boolean).join(' · ')}`);
+    }
+  }
+  const mentions = (Array.isArray(media) ? media : []).filter((m) => m && m.title && m.url);
+  if (mentions.length) {
+    out.push('', '*בתקשורת:*');
+    for (const m of mentions.slice(0, 5)) out.push(`• ${m.player ? `${m.player}: ` : ''}${m.kind === 'rumour' ? 'שמועה: ' : ''}${m.title}${m.host ? ` (${m.host})` : ''} ${m.url}`);
   }
   out.push('', goldaActions ? `ב-24 השעות האחרונות ביצעתי ${goldaActions === 1 ? 'שינוי אחד' : `${goldaActions} שינויים`} במערכת.` : 'ב-24 השעות האחרונות לא ביצעתי שינויים במערכת.');
   out.push(`הכל בבית: ${APP}/home/today`);

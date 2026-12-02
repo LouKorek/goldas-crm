@@ -1427,6 +1427,7 @@ const CS = {
   'Other work': 'Jiná práce',
   'Projects': 'Projekty',
   'Call recordings': 'Nahrávky hovorů',
+  'Media monitoring': 'Sledování médií',
   'Daily ceiling, in dollars': 'Denní strop, v dolarech',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Od 0 do {max}. Při 0 Golda sama nezahajuje žádnou práci.',
   'Enter a number from 0 to {max}.': 'Zadejte číslo od 0 do {max}.',
@@ -2062,6 +2063,8 @@ const CS = {
   'FIFA updates': 'Novinky FIFA',
   'Transfer checklists before a window closes': 'Kontrolní seznamy přestupů před uzavřením okna',
   'Daily, 04:15 UTC': 'Denně 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Sledování médií Goldy (naši hráči ve zprávách)',
+  'Once a day, in the morning': 'Jednou denně, ráno',
   'Type country name...': 'Napište název země…',
   'Select countries...': 'Vyberte země…',
 
@@ -2522,6 +2525,9 @@ const CS = {
   "Golda reads PDF, Word, photo and call recording files.": "Golda čte soubory PDF, Word, fotky a nahrávky hovorů.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Nahrávka je příliš velká: nejvýše 14 MB (asi 90 minut). Pošlete ji po částech.",
   "Attach a file (PDF, Word, photo or call recording)": "Přiložit soubor (PDF, Word, fotka nebo nahrávka hovoru)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
 };
 
 export default CS;

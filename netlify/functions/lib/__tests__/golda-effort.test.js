@@ -122,7 +122,7 @@ test('every task has its model and effort, and the callers that existed before r
   assert.equal(MODEL, 'claude-opus-5-5');
   const want = {
     chat: 'xhigh', briefing: 'high', scouting: 'high', radar_scan: 'low', radar_card: 'medium', research: 'high', review: 'medium', deal: 'high',
-    player: 'medium', style: 'high', factcheck: 'low', eval_grade: 'low', project: 'medium',
+    player: 'medium', style: 'high', factcheck: 'low', eval_grade: 'low', project: 'medium', media_scan: 'low',
   };
   for (const [task, effort] of Object.entries(want)) assert.deepEqual(effortForTask(task), { model: 'claude-opus-5-5', effort }, task);
   assert.deepEqual([...TASKS].sort(), Object.keys(want).sort(), 'no task without a test');

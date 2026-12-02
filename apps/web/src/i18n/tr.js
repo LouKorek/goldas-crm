@@ -1488,6 +1488,7 @@ const TR = {
   'Other work': 'Diğer işler',
   'Projects': 'Projeler',
   'Call recordings': 'Arama kayıtları',
+  'Media monitoring': 'Medya takibi',
   'Daily ceiling, in dollars': 'Günlük tavan (dolar)',
   'From 0 to {max}. At 0 Golda starts no work by herself.': '0 ile {max} arası. 0\'da Golda kendiliğinden hiçbir iş başlatmaz.',
   'Enter a number from 0 to {max}.': '0 ile {max} arasında bir sayı girin.',
@@ -2132,6 +2133,8 @@ const TR = {
   'FIFA updates': 'FIFA güncellemeleri',
   'Transfer checklists before a window closes': 'Transfer dönemi kapanmadan önce transfer kontrol listeleri',
   'Daily, 04:15 UTC': 'Her gün, 04:15 UTC',
+  'Golda’s media monitoring (our players in the news)': 'Golda\'nın medya takibi (haberlerdeki oyuncularımız)',
+  'Once a day, in the morning': 'Günde bir kez, sabah',
   'Type country name...': 'Ülke adını yazın…',
   'Select countries...': 'Ülkeleri seçin…',
 
@@ -2592,6 +2595,9 @@ const TR = {
   "Golda reads PDF, Word, photo and call recording files.": "Golda PDF, Word, fotoğraf ve arama kaydı dosyalarını okur.",
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Kayıt çok büyük: en fazla 14 MB (yaklaşık 90 dakika). Parçalar halinde gönderin.",
   "Attach a file (PDF, Word, photo or call recording)": "Dosya ekle (PDF, Word, fotoğraf veya arama kaydı)",
+  // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
+  // wave4:media: the media monitoring keys (package D) go below this line.
 };
 
 export default TR;
