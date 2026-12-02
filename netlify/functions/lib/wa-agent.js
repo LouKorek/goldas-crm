@@ -47,6 +47,7 @@ const { dealTools, dealSection, DEAL_TOOL_DEFS } = require('./golda-deal.js');
 const { regulationTools, regulationSection, REGULATION_TOOL_DEF } = require('./regulations.js');
 const { reviewTools, reviewSection, approvedRules, rulesSection, PROMPT_RULES_TOOL_DEF } = require('./golda-review.js');
 const { checkDraft } = require('./golda-factcheck.js');
+const { hebrewScores } = require('./golda-graphic.js');
 
 // Since the model unification every person lives in `players` with a stage
 // and a category. Golda keeps speaking in the old collection names (the
@@ -1081,6 +1082,7 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
     usage.factCheck = fc.outcome;
   }
   if (!reply) reply = `${sender}, משהו השתבש באמצע ולא סיימתי. אפשר לנסח שוב?`;
+  reply = hebrewScores(reply);   // "ניצחון 2-1": our 2 shows on the right, as Hebrew reads
   return { reply, pendingDeletes: tools.state.pendingDeletes, changed: tools.state.changed, userText: currentText, usage, files: tools.state.outFiles,
     pendingOutreach: tools.state.pendingOutreach, links: tools.state.outLinks, voice: tools.state.outVoice };
 }

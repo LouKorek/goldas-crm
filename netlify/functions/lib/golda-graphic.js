@@ -49,9 +49,20 @@ const clean = (s) => noEmoji(String(s ?? '')).replace(/\s+/g, ' ').trim();
  * [{ t, dir: 'R' | 'L' | 'N' | 'S' }]. 'S' is a run of spaces (t = its length).
  * base is the line's own direction ('R' for a Hebrew line).
  */
+// In Hebrew a result reads right to left like the words around it: in "ניצחון 2-1"
+// our 2 stands on the right and their 1 on the left (in a loss the smaller number
+// is on the right). A right-to-left mark on each side of the dash does that in
+// any app that shows the text (WhatsApp, the CRM chat, an Instagram caption) and
+// in our pictures; the text itself stays "2-1", our goals first. English keeps
+// "Won 2-1" left to right, our goals on the left.
+const RLM = '\u200F';
+const HE_RESULT = /(ניצחון|הפסד|תיקו|ניצחה|ניצח|הפסידה|הפסיד|סיימה|סיים)(\s+)(\d{1,2}) ?([-–:]) ?(\d{1,2})(?![\d.:/-])/g;
+const hebrewScores = (text) => String(text ?? '').replace(HE_RESULT, (m, w, sp, a, sep, b) => `${w}${sp}${a}${RLM}${sep}${RLM}${b}`);
+
 function lineRuns(text, base = hasHebrew(text) ? 'R' : 'L') {
-  const chars = [...String(text || '')];
-  const cls = chars.map((ch) => (HEB.test(ch) ? 'R' : STRONG_L.test(ch) ? 'L' : 'N'));
+  // A result in Hebrew reads right to left: our goals on the right (see hebrewScores).
+  const chars = [...(base === 'R' ? hebrewScores(text) : String(text || ''))];
+  const cls = chars.map((ch) => (ch === RLM || HEB.test(ch) ? 'R' : STRONG_L.test(ch) ? 'L' : 'N'));
   // A neutral between two runs of the same direction takes it; otherwise the line's.
   // In a Hebrew line a list separator between two English parts (", ", " · ",
   // " - ", " / ") ends the English part instead: "מתוך ה-CRM, 2.12.2026" reads
@@ -106,7 +117,7 @@ function lineRuns(text, base = hasHebrew(text) ? 'R' : 'L') {
   // resvg draws each run alone, so a run keeps no spaces or marks at its edges:
   // they become runs of their own, placed by the line's direction.
   const out = [];
-  const push = (t, dir) => { if (!t) return; if (/^ +$/.test(t)) out.push({ t: t.length, dir: 'S' }); else out.push({ t, dir }); };
+  const push = (t, dir) => { t = typeof t === 'string' ? t.split(RLM).join('') : t; if (!t) return; if (/^ +$/.test(t)) out.push({ t: t.length, dir: 'S' }); else out.push({ t, dir }); };
   for (const r of runs) {
     const strong = r.dir === 'R' ? HEB : STRONG_L_OR_UNIT;
     const chars2 = [...r.t];
@@ -216,7 +227,7 @@ function resultText({ ours, theirs, opponent = '', lang = 'he' } = {}) {
   const a = num(ours), b = num(theirs);
   if (![a, b].every((n) => Number.isInteger(n) && n >= 0 && n < 100)) return '';
   const opp = clean(opponent);
-  const score = `${a}-${b}`;
+  const score = lang === 'en' ? `${a}-${b}` : `${a}${RLM}-${RLM}${b}`;
   const k = a > b ? 0 : a < b ? 1 : 2;
   if (lang === 'en') return `${['Won', 'Lost', 'Drew'][k]} ${score}${opp ? ` ${['vs', 'to', 'with'][k]} ${opp}` : ''}`;
   if (!opp) return `${['ניצחון', 'הפסד', 'תיקו'][k]} ${score}`;
@@ -536,6 +547,6 @@ function isBirthday(dob, today) {
 }
 
 module.exports = {
-  renderGraphic, buildGraphicSvg, layoutGraphic, graphicTexts, buildCaption, resultText, lineRuns, shapeLine, fitLine, fitBlock, drawLine, hasHebrew, photoBox, preparePhoto,
+  renderGraphic, buildGraphicSvg, layoutGraphic, graphicTexts, buildCaption, resultText, hebrewScores, lineRuns, shapeLine, fitLine, fitBlock, drawLine, hasHebrew, photoBox, preparePhoto,
   ageOn, isBirthday, SIZES, KINDS, HANDLE, COLORS: C, MAX_BYTES,
 };

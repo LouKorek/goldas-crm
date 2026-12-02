@@ -303,7 +303,7 @@ test('the prompt: pictures by her own judgement, a single fact stays text, "no p
 });
 
 test('a long cell goes on two lines broken after the score, not cut; a short one stays one line', () => {
-  const txt = (l) => l.runs.filter((r) => r.dir !== 'S').map((r) => r.t).join(' ');
+  const txt = (l) => l.runs.map((r) => (r.dir === 'S' ? ' ' : r.t)).join('');
   const two = v.cellLines('הפסד 1-2 ל-Hapoel Tel Aviv', { maxWidth: 240, weight: 400 });
   assert.equal(two.length, 2);
   assert.ok(!two.some((l) => l.cut), 'nothing cut');

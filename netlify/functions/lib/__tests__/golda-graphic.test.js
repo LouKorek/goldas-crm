@@ -77,20 +77,26 @@ test('Hebrew mixed with English and numbers: a list separator ends the English p
   // a score after an English team is its own part, not part of the team's name; "Under 19" stays whole
   assert.deepEqual(show('נגד Hapoel 2-1'), ['R:נגד', 'S:1', 'L:Hapoel', 'S:1', 'L:2-1']);
   assert.deepEqual(show('מכבי Under 19 בבית'), ['R:מכבי', 'S:1', 'L:Under 19', 'S:1', 'R:בבית']);
-  assert.deepEqual(show('ניצחון 2-1 על Hapoel'), ['R:ניצחון', 'S:1', 'L:2-1', 'S:1', 'R:על', 'S:1', 'L:Hapoel']);
+  // a Hebrew result reads right to left: our 2 on the right in a win, our 1 on the right in a loss; a range stays as typed
+  assert.deepEqual(show('ניצחון 2-1 על Hapoel'), ['R:ניצחון', 'S:1', 'L:2', 'N:-', 'L:1', 'S:1', 'R:על', 'S:1', 'L:Hapoel']);
+  assert.deepEqual(show('הפסד 1-2 ל-Hapoel'), ['R:הפסד', 'S:1', 'L:1', 'N:-', 'L:2', 'S:1', 'R:ל', 'N:-', 'L:Hapoel']);
+  assert.deepEqual(show('גילאי 16-18'), ['R:גילאי', 'S:1', 'L:16-18']);
   // an English line is untouched
   assert.deepEqual(show('Maccabi Haifa, Hapoel 2-1'), ['L:Maccabi Haifa, Hapoel 2-1']);
 });
 
 test('a result says who won: the word, our goals first, the opponent; nothing when a number is missing', () => {
-  assert.equal(g.resultText({ ours: 2, theirs: 1, opponent: 'Hapoel' }), 'ניצחון 2-1 על Hapoel');
-  assert.equal(g.resultText({ ours: 1, theirs: 2, opponent: 'Hapoel' }), 'הפסד 1-2 ל-Hapoel');
-  assert.equal(g.resultText({ ours: 1, theirs: 2, opponent: 'הפועל' }), 'הפסד 1-2 להפועל');
-  assert.equal(g.resultText({ ours: 0, theirs: 0, opponent: 'הפועל' }), 'תיקו 0-0 מול הפועל');
+  assert.equal(g.resultText({ ours: 2, theirs: 1, opponent: 'Hapoel' }), 'ניצחון 2‏-‏1 על Hapoel');   // marks around the dash: our 2 shows on the right
+  assert.equal(g.resultText({ ours: 1, theirs: 2, opponent: 'Hapoel' }), 'הפסד 1‏-‏2 ל-Hapoel');
+  assert.equal(g.resultText({ ours: 1, theirs: 2, opponent: 'הפועל' }), 'הפסד 1‏-‏2 להפועל');
+  assert.equal(g.resultText({ ours: 0, theirs: 0, opponent: 'הפועל' }), 'תיקו 0‏-‏0 מול הפועל');
   assert.equal(g.resultText({ ours: 3, theirs: 1, opponent: 'Hapoel', lang: 'en' }), 'Won 3-1 vs Hapoel');
   assert.equal(g.resultText({ ours: 0, theirs: 1, lang: 'en' }), 'Lost 0-1');
   assert.equal(g.resultText({ ours: 2 }), '');
-  assert.deepEqual(g.graphicTexts({ ...NOAM, kind: 'goal', opponent: 'Hapoel', teamGoals: 1, opponentGoals: 1 }).details.map((d) => d.text), ['נגד Hapoel', 'תיקו 1-1']);
+  assert.deepEqual(g.graphicTexts({ ...NOAM, kind: 'goal', opponent: 'Hapoel', teamGoals: 1, opponentGoals: 1 }).details.map((d) => d.text), ['נגד Hapoel', 'תיקו 1‏-‏1']);
+  // Golda's own Hebrew text gets the same marks, once; ranges, dates and English are left alone
+  assert.equal(g.hebrewScores('ניצחון 3-0 על הפועל, גילאי 16-18, Won 2-1'), 'ניצחון 3‏-‏0 על הפועל, גילאי 16-18, Won 2-1');
+  assert.equal(g.hebrewScores(g.hebrewScores('הפסד 0:2')), 'הפסד 0‏:‏2');
 });
 
 test('the caption: two lines of facts, the fixed tags and the handle; in Hebrew no Latin tag inside a Hebrew line', () => {
