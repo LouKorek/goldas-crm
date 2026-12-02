@@ -3,6 +3,11 @@
 // (a test keeps them in step). {name} placeholders are filled by t(); numbers
 // stay in Western digits. Stored values (statuses, roles, positions) are
 // translated here for display only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const AR = {
   // ── Brand & shell ──────────────────────────────────────────────
   'Gold A&S': 'Gold A&S',
@@ -2617,6 +2622,20 @@ const AR = {
   'Hide "{title}"? Golda will not add this page to this player again.': 'إخفاء "{title}"؟ لن تضيف غولدا هذه الصفحة إلى ملف هذا اللاعب مرة أخرى.',
   'Hidden. Golda will not show this page again.': 'تم الإخفاء. لن تعرض غولدا هذه الصفحة مرة أخرى.',
   'Golda\'s last check: {date}': 'آخر مراجعة أجرتها غولدا: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'توقعات العمولات',
+  'Prospect ranking': 'ترتيب المواهب',
+  'Injured': 'مصابون',
+  'Repeat injury': 'إصابة متكررة',
+  'Plan review': 'مراجعة الخطة',
+  'Injuries past the expected return': 'إصابات تجاوزت موعد العودة المتوقع',
+  'Repeated injuries': 'إصابات متكررة',
+  'Development plans to review': 'خطط تطوير للمراجعة',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.ar,
+  ...W5_INJURIES.ar,
+  ...W5_RANK.ar,
+  ...W5_FORECAST.ar,
 };
 
 export default AR;

@@ -6,11 +6,14 @@
 import { daysAway, nextBirthday, toDateStr, israelDate, daysBetween } from './dates.js';
 import { playerName, DEAL_STALE_DAYS } from '../stages.js';
 import { paymentRows, describePayment, PAYMENT_DUE_SOON_DAYS, type Payment } from './finance.js';
+import { injuryAlerts } from './injuries.js';
+import { planAlerts } from './devPlan.js';
 
 export type AlertType =
   | 'contract' | 'repr' | 'passport' | 'birthday' | 'match'
   | 'deal_stale' | 'requirement_expired' | 'task_overdue' | 'job_failed' | 'sync_mismatch'
-  | 'payment_late' | 'payment_due' | 'fifa_update';
+  | 'payment_late' | 'payment_due' | 'fifa_update'
+  | 'injury_return' | 'injury_repeat' | 'plan_review';
 export type Severity = 'critical' | 'warning' | 'info' | 'gold';
 
 export interface AlertSettings {
@@ -46,7 +49,14 @@ export interface Alert {
   };
   /** The fact behind the alert, Hebrew and English. */
   proof: { he: string; en: string };
-  /** The record itself, for screens that render details. */
+  /**
+   * The record itself, for screens that render details. Wave 5 (plan 3.3): for
+   * injury_return / injury_repeat it is the player plus `injuryId` (the injury
+   * the alert is about; for a repeat, the newest one); for plan_review the player
+   * plus `reason` ('review' | 'goal') and, for a goal, `goalId`. dueDate is the
+   * expected return, the review date or the goal's target date. The dedupe key
+   * (netlify/functions/lib/alert-keys.js) is built from these.
+   */
   record: Record<string, unknown>;
   /** Birthday: the age reached. */
   age?: number;
@@ -287,10 +297,16 @@ export function computeAlerts(input: AlertsInput): AlertsResult {
     }
   }
 
+  // Wave 5: injuries (an expected return that passed, a repeat; engines/injuries.ts)
+  // and development plans (a review due, a goal past its date; engines/devPlan.ts).
+  // Health and plan data carry no money, so they are not behind input.money.
+  alerts.push(...injuryAlerts(input.players ?? [], input.matches ?? [], today));
+  alerts.push(...planAlerts(input.players ?? [], today));
+
   const order: Record<Severity, number> = { critical: 0, warning: 1, gold: 2, info: 3 };
   alerts.sort((a, b) => order[a.severity] - order[b.severity] || (a.days ?? 0) - (b.days ?? 0));
 
-  const byType = Object.fromEntries((['contract', 'repr', 'passport', 'birthday', 'match', 'deal_stale', 'requirement_expired', 'task_overdue', 'job_failed', 'sync_mismatch', 'payment_late', 'payment_due', 'fifa_update'] as AlertType[])
+  const byType = Object.fromEntries((['contract', 'repr', 'passport', 'birthday', 'match', 'deal_stale', 'requirement_expired', 'task_overdue', 'job_failed', 'sync_mismatch', 'payment_late', 'payment_due', 'fifa_update', 'injury_return', 'injury_repeat', 'plan_review'] as AlertType[])
     .map((k) => [k, alerts.filter((a) => a.type === k)])) as Record<AlertType, Alert[]>;
   // Matches are information, not action; the total counts what needs doing.
   const total = alerts.filter((a) => a.type !== 'match').length;

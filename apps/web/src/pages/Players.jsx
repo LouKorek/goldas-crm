@@ -13,7 +13,8 @@ import DocViewer from 'components/DocViewer';
 import AgeGroupField from 'components/ui/AgeGroupField';
 import { useRole } from 'lib/roleContext';
 import { t, tv } from 'lib/i18n';
-import { playerCompleteness } from '@goldas/domain';
+import { playerCompleteness, openInjuries } from '@goldas/domain';
+import InjuryChip from 'components/player/InjuryChip';
 import { listenSyncReport, scoreTone, scoreBg } from 'data/completeness';
 
 // ── Country code map ──────────────────────────────────────────────
@@ -320,6 +321,8 @@ export default function Players() {
     } catch(e) { toast.error(e.message||'Upload failed.'); }
   };
 
+  // Wave 5: the "Injured" filter shows only when some player has an open injury.
+  const anyInjured = players.some(p=>openInjuries(p).length>0);
   let data = players.filter(p=>{
     if (search&&!`${p.fullName} ${p.currentClub} ${p.primaryPosition}`.toLowerCase().includes(search.toLowerCase())) return false;
     if (filters.gender&&p.gender!==filters.gender) return false;
@@ -328,6 +331,7 @@ export default function Players() {
     if (filters.youthScope === 'Youth'  && !p.currentClubIsYouth) return false;
     if (filters.youthScope === 'Senior' &&  p.currentClubIsYouth) return false;
     if (filters.file === INCOMPLETE && (scoreOf(p) ?? 100) >= 100) return false;
+    if (filters.injured && !openInjuries(p).length) return false;
     return true;
   }).sort((a,b)=>{
     let av,bv;
@@ -411,6 +415,11 @@ export default function Players() {
             {key:'youthScope',label:t("Group"),values:['Youth','Senior']},
             {key:'file',label:t("File"),values:[INCOMPLETE]},
           ]} />
+          {/* Wave 5: only when some player has an open injury (package B fills openInjuries). */}
+          {anyInjured && (
+            <button type="button" className={`chip${filters.injured?' active':''}`} style={{marginTop:8}}
+              onClick={()=>setFilesFilter(f=>({...f,injured:!f.injured}))}>{t("Injured")}</button>
+          )}
         </div>
       </PageHeader>
 
@@ -433,6 +442,7 @@ export default function Players() {
               <div key={p.id} className="m-card" onClick={()=>setViewPlayer(p)}>
                 <div style={{display:'flex',alignItems:'center',gap:8}}>
                   <Link to={`/players/${p.id}`} style={{fontWeight:600,fontSize:14.5,flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',color:'inherit',textDecoration:'none'}}>{p.fullName}</Link>
+                  <InjuryChip player={p} />
                   <ScoreBadge score={scoreOf(p)} size={9.5} />
                   <span className="badge" style={{background:pIsEU?'var(--blue-bg)':'var(--red-bg)',color:pIsEU?'var(--blue)':'var(--red)',fontSize:9.5,flexShrink:0}}>{t(pIsEU?'EU':'Non-EU')}</span>
                 </div>
@@ -519,7 +529,7 @@ export default function Players() {
                           videoUrl={p.videoLink}
                         />
                       </td>
-                      <td style={{fontWeight:600}}><Link to={`/players/${p.id}`} style={{color:'inherit',textDecoration:'none'}}>{p.fullName}</Link></td>
+                      <td style={{fontWeight:600}}><Link to={`/players/${p.id}`} style={{color:'inherit',textDecoration:'none'}}>{p.fullName}</Link> <InjuryChip player={p} /></td>
                       <td style={{textAlign:'center'}}><ScoreBadge score={scoreOf(p)} /></td>
                       <td style={{textAlign:'center',color:'var(--text-2)'}}>{genderShort}</td>
                       <td style={{fontSize:11,color:'var(--text-2)'}}>{dobDisplay}</td>

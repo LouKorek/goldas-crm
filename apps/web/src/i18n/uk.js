@@ -3,6 +3,11 @@
 // filled by t(); numbers stay in Western digits. Polite 'ви' register; Golda is female.
 // A noun after a number is written in its form for 5 ("{n} днів"); lib/i18n.js puts it in
 // the form its number asks for (COUNT_ROWS). Stored values are translated for display only.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const UK = {
   // ── Brand & shell ──────────────────────────────────────────────
   'Gold A&S': 'Gold A&S',
@@ -2586,6 +2591,20 @@ const UK = {
   'Hide "{title}"? Golda will not add this page to this player again.': 'Приховати «{title}»? Голда більше не додаватиме цю сторінку до цього гравця.',
   'Hidden. Golda will not show this page again.': 'Приховано. Голда більше не показуватиме цю сторінку.',
   'Golda\'s last check: {date}': 'Остання перевірка Голди: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'Прогноз комісійних',
+  'Prospect ranking': 'Рейтинг перспективних гравців',
+  'Injured': 'Травмовані',
+  'Repeat injury': 'Повторна травма',
+  'Plan review': 'Перегляд плану',
+  'Injuries past the expected return': 'Травми з минулою датою повернення',
+  'Repeated injuries': 'Повторні травми',
+  'Development plans to review': 'Плани розвитку до перегляду',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.uk,
+  ...W5_INJURIES.uk,
+  ...W5_RANK.uk,
+  ...W5_FORECAST.uk,
 };
 
 export default UK;

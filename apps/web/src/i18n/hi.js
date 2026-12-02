@@ -3,6 +3,11 @@
 // step). {name} placeholders are filled by t(); numbers stay in Western digits.
 // Stored values (statuses, roles, positions) are translated here for display
 // only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const HI = {
   // ── Brand & shell ──────────────────────────────────────────────
   'Gold A&S': 'Gold A&S',
@@ -2617,6 +2622,20 @@ const HI = {
   'Hide "{title}"? Golda will not add this page to this player again.': '"{title}" छिपाएँ? गोल्डा यह पेज इस खिलाड़ी में दोबारा नहीं जोड़ेगी।',
   'Hidden. Golda will not show this page again.': 'छिपा दिया गया। गोल्डा यह पेज फिर नहीं दिखाएगी।',
   'Golda\'s last check: {date}': 'गोल्डा की आख़िरी जाँच: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'कमीशन पूर्वानुमान',
+  'Prospect ranking': 'प्रतिभा रैंकिंग',
+  'Injured': 'चोटिल',
+  'Repeat injury': 'बार-बार चोट',
+  'Plan review': 'योजना समीक्षा',
+  'Injuries past the expected return': 'अपेक्षित वापसी की तारीख पार कर चुकी चोटें',
+  'Repeated injuries': 'बार-बार की चोटें',
+  'Development plans to review': 'समीक्षा के लिए विकास योजनाएँ',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.hi,
+  ...W5_INJURIES.hi,
+  ...W5_RANK.hi,
+  ...W5_FORECAST.hi,
 };
 
 export default HI;

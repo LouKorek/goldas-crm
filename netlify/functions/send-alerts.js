@@ -36,8 +36,11 @@ const SECTIONS = [
   ['contract', 'סיום חוזה', 'Contract Expiry', '📋'],
   ['repr', 'סיום הסכם ייצוג', 'Representation Expiry', '🤝'],
   ['passport', 'תוקף דרכון', 'Passport Expiry', '🛂'],
+  ['injury_return', 'פציעות: מועד החזרה עבר', 'Injuries past the expected return', '🩹'],
+  ['injury_repeat', 'פציעות חוזרות', 'Repeated injuries', '🩹'],
   ['requirement_expired', 'דרישות מועדון שפגו', 'Expired requirements', '📌'],
   ['task_overdue', 'משימות באיחור', 'Overdue tasks', '✅'],
+  ['plan_review', 'תוכניות פיתוח לסקירה', 'Development plans to review', '🎯'],
   ['birthday', 'ימי הולדת', 'Birthdays', '🎂'],
   ['match', 'משחקים קרובים', 'Upcoming Matches', '⚽'],
 ];

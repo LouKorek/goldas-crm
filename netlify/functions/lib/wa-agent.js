@@ -686,9 +686,9 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
   const readOk = (c) => { if (!ALL[c]) throw new Error(`unknown collection ${c}`); return db.collection(physical(c)); };
   // The documents of a (virtual) collection: live records that belong to it.
   const docsOf = async (c) => (await readOk(c).get()).docs.filter((d) => belongs(c, d.data()));
-  const clean = (data) => { const o = { ...(data || {}) }; for (const k of PROTECTED) delete o[k]; if (!can(role, 'money')) delete o.payments; return o; };
-  // Money is for admins only: a deal read by anyone else comes without its payments.
-  const noMoney = (col, d) => { if (physical(col) === 'deals' && !can(role, 'money')) delete d.payments; return d; };
+  const clean = (data) => { const o = { ...(data || {}) }; for (const k of PROTECTED) delete o[k]; if (!can(role, 'money')) { delete o.payments; delete o.commissionTerms; } return o; };
+  // Money is for admins only: a deal read by anyone else comes without its payments and its commission terms (wave 5).
+  const noMoney = (col, d) => { if (physical(col) === 'deals' && !can(role, 'money')) { delete d.payments; delete d.commissionTerms; } return d; };
   // pending: the drafts of wave 3 waiting for a yes (lib/golda-work.js), saved on the session by the worker.
   const state = { pendingDeletes: normalizePending(session), changed: false, outFiles: [], outLinks: [], outVoice: null,
     pending: { ...((session && session.pending) || {}) } };
@@ -806,6 +806,9 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     for (const f of FILE_FIELDS) delete d[f];
     delete d.monthlyReports;   // written only through monthly_report
     delete d.touches;          // written only through outreach_log (and the Contacts screen)
+    delete d.devPlan;          // wave 5: written only through devplan_review / devplan_save (and the plan card)
+    delete d.injuries;         // wave 5: written only through injury_review / injury_save (and the injuries card)
+    delete d.commissionTerms;  // wave 5: written only through commission_review / commission_save (admin)
     guardGolda(collection, d);
     if (collection === 'tasks') d = { priority: 'Normal', done: false, owner: who.email, ...d };
     if (collection === 'meetings') d = { time: '', endTime: '', allDay: !d.time, location: '', notes: '', linkedPlayers: [], source: 'manual', owner: who.email, ...d };
@@ -836,6 +839,11 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     // The monthly report's text and its approval are written only through monthly_report.
     if (!monthlyReport && Object.keys(data || {}).some((k) => k === 'monthlyReports' || k.startsWith('monthlyReports.'))) throw new Error('the monthly report is changed only with monthly_report');
     if (Object.keys(data || {}).some((k) => k === 'touches' || k.startsWith('touches.'))) throw new Error('a contact\'s touches are recorded only with outreach_log, after the writer confirms');
+    // Wave 5: the plan, the injuries and the commission terms change only through their own tools, after a yes.
+    const owned = (f) => Object.keys(data || {}).some((k) => k === f || k.startsWith(`${f}.`));
+    if (owned('devPlan')) throw new Error('a development plan is changed only with devplan_review and then devplan_save, after the writer confirms');
+    if (owned('injuries')) throw new Error('injuries are changed only with injury_review and then injury_save, after the writer confirms');
+    if (owned('commissionTerms')) throw new Error('commission terms are changed only with commission_review and then commission_save, after the writer confirms (admins only)');
     const ref = colOk(collection).doc(id);
     const s = await ref.get();
     if (!s.exists || !belongs(collection, s.data())) throw new Error('not found');

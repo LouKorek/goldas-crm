@@ -4,6 +4,11 @@
 // digits. The user is addressed in the polite plural; Golda is "Γκόλντα"
 // and female. Stored values (statuses, roles, positions) are translated
 // here for display only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const EL = {
   // ── Brand & shell ──────────────────────────────────────────────
   'Gold A&S': 'Gold A&S',
@@ -2618,6 +2623,20 @@ const EL = {
   'Hide "{title}"? Golda will not add this page to this player again.': 'Απόκρυψη του «{title}»; Η Γκόλντα δεν θα προσθέσει ξανά αυτή τη σελίδα σε αυτόν τον παίκτη.',
   'Hidden. Golda will not show this page again.': 'Αποκρύφτηκε. Η Γκόλντα δεν θα δείξει ξανά αυτή τη σελίδα.',
   'Golda\'s last check: {date}': 'Τελευταίος έλεγχος της Γκόλντα: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'Πρόβλεψη προμηθειών',
+  'Prospect ranking': 'Κατάταξη ταλέντων',
+  'Injured': 'Τραυματίες',
+  'Repeat injury': 'Επαναλαμβανόμενος τραυματισμός',
+  'Plan review': 'Αναθεώρηση πλάνου',
+  'Injuries past the expected return': 'Τραυματισμοί πέρα από την αναμενόμενη επιστροφή',
+  'Repeated injuries': 'Επαναλαμβανόμενοι τραυματισμοί',
+  'Development plans to review': 'Πλάνα εξέλιξης προς αναθεώρηση',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.el,
+  ...W5_INJURIES.el,
+  ...W5_RANK.el,
+  ...W5_FORECAST.el,
 };
 
 export default EL;

@@ -3,6 +3,11 @@
 // filled by t(); numbers stay in Western digits. Polite 'вы' register; Golda is female.
 // A noun after a number is written in its form for 5 ("{n} дней"); lib/i18n.js puts it in
 // the form its number asks for (COUNT_ROWS). Stored values are translated for display only.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const RU = {
   // ── Brand & shell ──────────────────────────────────────────────
   'Gold A&S': 'Gold A&S',
@@ -2586,6 +2591,20 @@ const RU = {
   'Hide "{title}"? Golda will not add this page to this player again.': 'Скрыть «{title}»? Голда больше не добавит эту страницу к этому игроку.',
   'Hidden. Golda will not show this page again.': 'Скрыто. Голда больше не покажет эту страницу.',
   'Golda\'s last check: {date}': 'Последняя проверка Голды: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'Прогноз комиссионных',
+  'Prospect ranking': 'Рейтинг перспективных игроков',
+  'Injured': 'Травмированные',
+  'Repeat injury': 'Повторная травма',
+  'Plan review': 'Пересмотр плана',
+  'Injuries past the expected return': 'Травмы с прошедшей датой возвращения',
+  'Repeated injuries': 'Повторные травмы',
+  'Development plans to review': 'Планы развития к пересмотру',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.ru,
+  ...W5_INJURIES.ru,
+  ...W5_RANK.ru,
+  ...W5_FORECAST.ru,
 };
 
 export default RU;

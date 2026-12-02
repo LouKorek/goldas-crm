@@ -12,6 +12,7 @@ import { DealPayments } from 'components/finance/PaymentBits';
 import RecordMail from 'components/mail/RecordMail';
 import TransferChecklist from 'components/deals/TransferChecklist';
 import MailOffers from 'components/deals/MailOffers';
+import DealCommission from 'components/deals/DealCommission';
 import { PageHeader, Modal, Empty, Skeleton, useConfirm, toast, ChipGroup, Field, SearchInput } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 
@@ -122,6 +123,8 @@ function DealDrawer({ deal, players, clubs = [], deals = [], onClose }) {
         </div>
       )}
       {canEdit && deal.closedAt && <button className="btn btn-secondary" style={{ marginBottom: 14 }} onClick={reopen}>{t('Reopen deal')}</button>}
+      {/* Wave 5: the deal's commission terms, admin only (package D). */}
+      {money && <DealCommission deal={deal} />}
       {money && <DealPayments deal={deal} canEdit={canEdit} />}
       <TransferChecklist deal={deal} player={player} club={clubs.find((c) => c.id === deal.clubId) || null} canEdit={canEdit} />
       {/* Other open deals with this club or this player: where a message can be moved. */}

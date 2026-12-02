@@ -3,6 +3,11 @@
 // step). {name} placeholders are filled by t(); numbers stay in Western
 // digits. Stored values (statuses, roles, positions) are translated here for
 // display only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const KO = {
   "Gold A&S": "Gold A&S",
   "Football Agency": "축구 에이전시",
@@ -2547,6 +2552,20 @@ const KO = {
   "Hide \"{title}\"? Golda will not add this page to this player again.": "\"{title}\"을(를) 숨길까요? 골다는 이 페이지를 이 선수에게 다시 추가하지 않습니다.",
   "Hidden. Golda will not show this page again.": "숨겼습니다. 골다는 이 페이지를 다시 보여 주지 않습니다.",
   "Golda's last check: {date}": "골다의 마지막 확인: {date}",
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': '수수료 예측',
+  'Prospect ranking': '유망주 순위',
+  'Injured': '부상자',
+  'Repeat injury': '재발 부상',
+  'Plan review': '계획 검토',
+  'Injuries past the expected return': '예상 복귀일이 지난 부상',
+  'Repeated injuries': '반복 부상',
+  'Development plans to review': '검토할 성장 계획',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.ko,
+  ...W5_INJURIES.ko,
+  ...W5_RANK.ko,
+  ...W5_FORECAST.ko,
 };
 
 export default KO;

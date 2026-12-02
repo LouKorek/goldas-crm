@@ -28,8 +28,10 @@ const TRANSCRIPT = 'Noam Barzilai (fictional) spoke with the sports director of 
 
 test('the registry is checked on load and switched on: the eleven tools, their permissions, implementations and prompt lines', () => {
   assert.equal(work.WORK_READY, true);
-  // Wave 4's three modules are registered and switched on by their own flags (lib/__tests__/golda-wave4.test.js).
-  assert.deepEqual(work.MODULES, [projects, calls, require('../golda-offers.js'), require('../golda-meeting-brief.js'), require('../golda-media.js')]);
+  // Wave 4's three modules are registered and switched on by their own flags (lib/__tests__/golda-wave4.test.js);
+  // wave 5's four likewise (lib/__tests__/golda-wave5.test.js), each hidden until its package lands.
+  assert.deepEqual(work.MODULES, [projects, calls, require('../golda-offers.js'), require('../golda-meeting-brief.js'), require('../golda-media.js'),
+    require('../golda-devplan.js'), require('../golda-injuries.js'), require('../golda-prospects.js'), require('../golda-forecast.js')]);
   for (const m of work.MODULES) {
     assert.ok(Array.isArray(m.TOOL_DEFS) && Array.isArray(m.READ) && m.ACTIONS && typeof m.tools === 'function' && typeof m.section === 'function');
   }

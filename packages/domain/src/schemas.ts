@@ -7,6 +7,9 @@ import { POSITIONS, FOOT_OPTIONS, CONTRACT_STATUS, CONTACT_ROLES } from './const
 import { AGE_GROUPS } from './ageGroups.js';
 import { CURRENCIES, PAYER_KINDS } from './engines/finance.js';
 import { KNOWS_KINDS } from './engines/network.js';
+import { PLAN_AREAS, GOAL_STATUSES, PLAN_STATUSES, GOAL_PROGRESS, PLAN_LIMITS, PLAN_TEXT } from './engines/devPlan.js';
+import { INJURY_TYPES, BODY_PARTS, INJURY_SIDES, INJURY_STATUSES, INJURY_SOURCES, INJURY_LIMITS, INJURY_NOTE_CHARS } from './engines/injuries.js';
+import { COMMISSION_KINDS, COMMISSION_BASES, FORECAST_LIMITS } from './engines/commissionForecast.js';
 
 const str = z.string().trim();
 const optStr = str.optional().default('');
@@ -33,6 +36,56 @@ export const monthlyReportEntrySchema = z.object({
   status: z.enum(['draft', 'approved']).optional().default('draft'),
   by: optStr,
   at: optStr,
+}).passthrough();
+
+// Wave 5 (plan 3.3). Each is written only by its own tools and screens (the
+// generic Golda create / update refuse them); the engines clean them on read.
+// The development plan of a represented player (engines/devPlan.ts).
+const progressStep = z.number().refine((n) => (GOAL_PROGRESS as readonly number[]).includes(n), 'progress is 0, 25, 50, 75 or 100');
+export const planGoalSchema = z.object({
+  id: str.min(1),
+  area: z.enum(PLAN_AREAS),
+  title: str.min(1).max(PLAN_TEXT.title),
+  measure: str.max(PLAN_TEXT.measure).optional().default(''),
+  targetDate: dateStr,
+  status: z.enum(GOAL_STATUSES).optional().default('open'),
+  progress: progressStep.optional().default(0),
+  doneAt: dateStr.nullable(),
+}).passthrough();
+export const planNoteSchema = z.object({
+  id: str.min(1),
+  at: str.min(1),
+  by: optStr,
+  goalId: str.optional(),
+  text: str.min(1).max(PLAN_TEXT.note),
+  review: z.literal(true).optional(),
+}).passthrough();
+export const devPlanSchema = z.object({
+  status: z.enum(PLAN_STATUSES).optional().default('active'),
+  reviewEveryDays: z.number().int().min(PLAN_LIMITS.minReviewDays).max(PLAN_LIMITS.maxReviewDays).optional().default(PLAN_LIMITS.defaultReviewDays),
+  nextReview: dateStr,
+  lastReviewAt: str.nullable().optional(),
+  goals: z.array(planGoalSchema).max(PLAN_LIMITS.goals).optional().default([]),
+  notes: z.array(planNoteSchema).max(PLAN_LIMITS.notes).optional().default([]),
+  createdAt: optStr, createdBy: optStr, updatedAt: optStr, updatedBy: optStr,
+}).passthrough();
+
+// One injury of a player (engines/injuries.ts); the list is newest first.
+export const injurySchema = z.object({
+  id: str.min(1),
+  type: z.enum(INJURY_TYPES),
+  bodyPart: z.enum(BODY_PARTS),
+  side: z.enum(INJURY_SIDES).optional(),
+  // A calendar day: matches "2026-11-25", rejects "25/11/2026".
+  // https://regex101.com/?regex=%5E%5Cd%7B4%7D-%5Cd%7B2%7D-%5Cd%7B2%7D%24&testString=2026-11-25%0A25%2F11%2F2026
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  expectedReturn: dateStr,
+  status: z.enum(INJURY_STATUSES),
+  returnedAt: dateStr,
+  source: z.enum(INJURY_SOURCES).optional().default('team'),
+  sourceRef: z.object({ mediaId: str.optional(), matchId: str.optional(), url: str.optional() }).passthrough().optional(),
+  note: str.max(INJURY_NOTE_CHARS).optional().default(''),
+  createdAt: optStr, createdBy: optStr, updatedAt: optStr, updatedBy: optStr,
 }).passthrough();
 
 export const playerSchema = z.object({
@@ -67,6 +120,10 @@ export const playerSchema = z.object({
   photoFiles: z.array(fileRefSchema).optional().default([]),
   /** The monthly report for the player and his family, by month ('YYYY-MM'). */
   monthlyReports: z.record(z.string(), monthlyReportEntrySchema).optional(),
+  /** Wave 5: the development plan (devplan tools, the plan card). */
+  devPlan: devPlanSchema.nullable().optional(),
+  /** Wave 5: the injuries, newest first (injury tools, the injuries card). Team only. */
+  injuries: z.array(injurySchema).max(INJURY_LIMITS.perPlayer).optional(),
   deletedAt: z.unknown().nullable().optional(),
 }).passthrough();
 export type Player = z.infer<typeof playerSchema>;
@@ -115,6 +172,20 @@ export const paymentSchema = z.object({
 }).passthrough();
 export type PaymentRecord = z.infer<typeof paymentSchema>;
 
+// Wave 5: the structured commission terms of a deal (admin only; engines/commissionForecast.ts).
+export const commissionTermsSchema = z.object({
+  kind: z.enum(COMMISSION_KINDS),
+  percent: z.number().min(FORECAST_LIMITS.percentMin).max(FORECAST_LIMITS.percentMax).optional(),
+  base: z.enum(COMMISSION_BASES).optional(),
+  amount: z.number().positive().optional(),
+  currency: z.enum(CURRENCIES),
+  years: z.number().int().min(FORECAST_LIMITS.yearsMin).max(FORECAST_LIMITS.yearsMax).optional().default(FORECAST_LIMITS.yearsDefault),
+  expectedClose: dateStr,
+  note: str.max(FORECAST_LIMITS.noteChars).optional().default(''),
+  by: optStr,
+  at: optStr,
+}).passthrough();
+
 export const dealStageEntrySchema = z.object({ stage: z.enum(DEAL_STAGES), at: str, by: optStr, note: optStr });
 
 export const dealSchema = z.object({
@@ -129,6 +200,8 @@ export const dealSchema = z.object({
   transferFee: optStr, salary: optStr, commission: optStr,
   mandateFiles: z.array(fileRefSchema).optional().default([]),
   payments: z.array(paymentSchema).optional().default([]),
+  /** Wave 5: admin only; written with the legacy `commission` text in one write (commission tools, the deal's commission block). */
+  commissionTerms: commissionTermsSchema.nullable().optional(),
   owner: optStr,
   notes: optStr,
   source: z.enum(['manual', 'migration', 'golda']).optional().default('manual'),

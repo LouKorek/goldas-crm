@@ -2,6 +2,11 @@
 // Keep entries short and in the agency's own words; {name} placeholders are
 // filled by t(). Values stored in the database (statuses, roles, positions)
 // are translated here for display only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const HE = {
   // ── Brand & shell ──────────────────────────────────────────────
   'Gold A&S': 'Gold A&S',
@@ -2616,6 +2621,20 @@ const HE = {
   'Hide "{title}"? Golda will not add this page to this player again.': 'להסתיר את "{title}"? גולדה לא תוסיף את הדף הזה לכרטיס השחקן שוב.',
   'Hidden. Golda will not show this page again.': 'הוסתר. גולדה לא תציג את הדף הזה שוב.',
   'Golda\'s last check: {date}': 'גולדה בדקה לאחרונה: {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'תחזית עמלות',
+  'Prospect ranking': 'דירוג פרוספקטים',
+  'Injured': 'פצועים',
+  'Repeat injury': 'פציעה חוזרת',
+  'Plan review': 'סקירת תוכנית',
+  'Injuries past the expected return': 'פציעות שמועד החזרה שלהן עבר',
+  'Repeated injuries': 'פציעות חוזרות',
+  'Development plans to review': 'תוכניות פיתוח לסקירה',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.he,
+  ...W5_INJURIES.he,
+  ...W5_RANK.he,
+  ...W5_FORECAST.he,
 };
 
 export default HE;

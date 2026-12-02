@@ -3,6 +3,11 @@
 // step). {name} placeholders are filled by t(); numbers stay in Western
 // digits. Stored values (statuses, roles, positions) are translated here for
 // display only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const JA = {
   "Gold A&S": "Gold A&S",
   "Football Agency": "サッカーエージェンシー",
@@ -2547,6 +2552,20 @@ const JA = {
   "Hide \"{title}\"? Golda will not add this page to this player again.": "「{title}」を非表示にしますか？ゴルダはこのページをこの選手に再び追加しません。",
   "Hidden. Golda will not show this page again.": "非表示にしました。ゴルダはこのページを再び表示しません。",
   "Golda's last check: {date}": "ゴルダの最終チェック：{date}",
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'コミッション予測',
+  'Prospect ranking': '有望選手ランキング',
+  'Injured': '負傷者',
+  'Repeat injury': '再発した負傷',
+  'Plan review': '計画の見直し',
+  'Injuries past the expected return': '復帰予定日を過ぎた負傷',
+  'Repeated injuries': '再発する負傷',
+  'Development plans to review': '見直しが必要な育成計画',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.ja,
+  ...W5_INJURIES.ja,
+  ...W5_RANK.ja,
+  ...W5_FORECAST.ja,
 };
 
 export default JA;

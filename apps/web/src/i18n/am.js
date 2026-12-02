@@ -3,6 +3,11 @@
 // step). {name} placeholders are filled by t(); numbers stay in Western digits.
 // Stored values (statuses, roles, positions) are translated here for display
 // only; the stored value stays English.
+import W5_PLAN from './wave5/plan.js';
+import W5_INJURIES from './wave5/injuries.js';
+import W5_RANK from './wave5/rank.js';
+import W5_FORECAST from './wave5/forecast.js';
+
 const AM = {
   // ── Brand & shell ──────────────────────────────────────────────
   'Gold A&S': 'Gold A&S',
@@ -2617,6 +2622,20 @@ const AM = {
   'Hide "{title}"? Golda will not add this page to this player again.': '"{title}" ይደበቅ? ጎልዳ ይህን ገጽ ለዚህ ተጫዋች እንደገና አትጨምርም።',
   'Hidden. Golda will not show this page again.': 'ተደብቋል። ጎልዳ ይህን ገጽ እንደገና አታሳይም።',
   'Golda\'s last check: {date}': 'የጎልዳ የመጨረሻ ፍተሻ፦ {date}',
+  // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
+  'Commission forecast': 'የኮሚሽን ትንበያ',
+  'Prospect ranking': 'የተስፋ ሰጪ ተጫዋቾች ደረጃ',
+  'Injured': 'የተጎዱ',
+  'Repeat injury': 'ተደጋጋሚ ጉዳት',
+  'Plan review': 'የእቅድ ግምገማ',
+  'Injuries past the expected return': 'የመመለሻ ቀናቸው ያለፈ ጉዳቶች',
+  'Repeated injuries': 'ተደጋጋሚ ጉዳቶች',
+  'Development plans to review': 'ለግምገማ የደረሱ የእድገት እቅዶች',
+  // wave5: keys live in i18n/wave5/<package>.js
+  ...W5_PLAN.am,
+  ...W5_INJURIES.am,
+  ...W5_RANK.am,
+  ...W5_FORECAST.am,
 };
 
 export default AM;
