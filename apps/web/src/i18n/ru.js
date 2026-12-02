@@ -2565,8 +2565,25 @@ const RU = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Запись слишком большая: до 14 MB (около 90 минут). Отправьте её частями.",
   "Attach a file (PDF, Word, photo or call recording)": "Прикрепить файл (PDF, Word, фото или запись звонка)",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail ({n})': 'Предложения из почты ({n})',
+  'Mail that reads like an offer for one of our players. Nothing is opened until you say so.': 'Письма, похожие на предложение по одному из наших игроков. Ничего не открывается без вашего согласия.',
+  'Not an offer': 'Не предложение',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Прочитай письмо с предложением от {club} по {players} («{subject}», {date}) и подготовь черновик сделки.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Отметить «{subject}» как не предложение? Голда перестанет его предлагать; само письмо останется в Gmail.',
+  'Marked as not an offer.': 'Отмечено как не предложение.',
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'В СМИ',
+  'News': 'Новость',
+  'Interview': 'Интервью',
+  'Match report': 'Отчёт о матче',
+  'Transfer talk': 'Трансферная тема',
+  'Injury': 'Травма',
+  'Rumour': 'Слух',
+  'Not about this player': 'Не об этом игроке',
+  'Hide "{title}" from this player\'s page? Golda will not store this page for him again.': 'Скрыть «{title}» на странице этого игрока? Голда больше не будет сохранять эту страницу для него.',
+  'Hidden. Golda will not show this page again.': 'Скрыто. Голда больше не покажет эту страницу.',
+  'Golda\'s last check: {date}': 'Последняя проверка Голды: {date}',
 };
 
 export default RU;

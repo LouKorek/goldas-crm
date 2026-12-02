@@ -2526,8 +2526,25 @@ const SR = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Snimak je prevelik: do 14 MB (oko 90 minuta). Pošaljite ga u delovima.",
   "Attach a file (PDF, Word, photo or call recording)": "Priloži datoteku (PDF, Word, fotografija ili snimak poziva)",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail ({n})': 'Ponude iz e-pošte ({n})',
+  'Mail that reads like an offer for one of our players. Nothing is opened until you say so.': 'Imejlovi koji izgledaju kao ponuda za nekog od naših igrača. Ništa se ne otvara dok vi ne odobrite.',
+  'Not an offer': 'Nije ponuda',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Pročitaj imejl s ponudom od {club} o {players} („{subject}”, {date}) i pripremi nacrt posla.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Označiti „{subject}” kao da nije ponuda? Golda prestaje da ga predlaže; sam imejl ostaje u Gmailu.',
+  'Marked as not an offer.': 'Označeno da nije ponuda.',
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'U medijima',
+  'News': 'Vest',
+  'Interview': 'Intervju',
+  'Match report': 'Izveštaj sa utakmice',
+  'Transfer talk': 'Priča o transferu',
+  'Injury': 'Povreda',
+  'Rumour': 'Glasina',
+  'Not about this player': 'Nije o ovom igraču',
+  'Hide "{title}" from this player\'s page? Golda will not store this page for him again.': 'Sakriti „{title}” sa stranice ovog igrača? Golda ovu stranicu za njega više neće čuvati.',
+  'Hidden. Golda will not show this page again.': 'Sakriveno. Golda ovu stranicu više neće prikazivati.',
+  'Golda\'s last check: {date}': 'Goldina poslednja provera: {date}',
 };
 
 export default SR;

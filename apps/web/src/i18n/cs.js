@@ -2526,8 +2526,25 @@ const CS = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Nahrávka je příliš velká: nejvýše 14 MB (asi 90 minut). Pošlete ji po částech.",
   "Attach a file (PDF, Word, photo or call recording)": "Přiložit soubor (PDF, Word, fotka nebo nahrávka hovoru)",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail ({n})': 'Nabídky z e-mailu ({n})',
+  'Mail that reads like an offer for one of our players. Nothing is opened until you say so.': 'E-maily, které vypadají jako nabídka pro některého z našich hráčů. Nic se neotevře, dokud to neschválíte.',
+  'Not an offer': 'Není nabídka',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Přečti e-mail s nabídkou od {club} ohledně {players} („{subject}“, {date}) a připrav návrh obchodu.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Označit „{subject}“ jako nenabídku? Golda ho přestane navrhovat; samotný e-mail zůstane v Gmailu.',
+  'Marked as not an offer.': 'Označeno: není nabídka.',
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'V médiích',
+  'News': 'Zprávy',
+  'Interview': 'Rozhovor',
+  'Match report': 'Zápasová zpráva',
+  'Transfer talk': 'Řeč o přestupu',
+  'Injury': 'Zranění',
+  'Rumour': 'Fáma',
+  'Not about this player': 'Netýká se tohoto hráče',
+  'Hide "{title}" from this player\'s page? Golda will not store this page for him again.': 'Skrýt „{title}“ ze stránky tohoto hráče? Golda tuto stránku pro něj už znovu neuloží.',
+  'Hidden. Golda will not show this page again.': 'Skryto. Golda tuto stránku už nezobrazí.',
+  'Golda\'s last check: {date}': 'Poslední kontrola Goldy: {date}',
 };
 
 export default CS;

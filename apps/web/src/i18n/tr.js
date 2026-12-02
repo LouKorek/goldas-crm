@@ -2596,8 +2596,25 @@ const TR = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Kayıt çok büyük: en fazla 14 MB (yaklaşık 90 dakika). Parçalar halinde gönderin.",
   "Attach a file (PDF, Word, photo or call recording)": "Dosya ekle (PDF, Word, fotoğraf veya arama kaydı)",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail ({n})': 'E-postadan gelen teklifler ({n})',
+  'Mail that reads like an offer for one of our players. Nothing is opened until you say so.': 'Oyuncularımızdan biri için teklif gibi görünen e-postalar. Siz onaylamadan hiçbir şey açılmaz.',
+  'Not an offer': 'Teklif değil',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': '{club} kulübünün {players} hakkındaki teklif e-postasını ("{subject}", {date}) oku ve bir anlaşma taslağı hazırla.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': '"{subject}" teklif değil olarak işaretlensin mi? Golda bunu önermeyi bırakır; e-postanın kendisi Gmail\'de kalır.',
+  'Marked as not an offer.': 'Teklif değil olarak işaretlendi.',
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'Medyada',
+  'News': 'Haber',
+  'Interview': 'Röportaj',
+  'Match report': 'Maç raporu',
+  'Transfer talk': 'Transfer konuşması',
+  'Injury': 'Sakatlık',
+  'Rumour': 'Söylenti',
+  'Not about this player': 'Bu oyuncuyla ilgili değil',
+  'Hide "{title}" from this player\'s page? Golda will not store this page for him again.': '"{title}" bu oyuncunun sayfasından gizlensin mi? Golda bu sayfayı onun için bir daha kaydetmez.',
+  'Hidden. Golda will not show this page again.': 'Gizlendi. Golda bu sayfayı bir daha göstermez.',
+  'Golda\'s last check: {date}': 'Golda\'nın son kontrolü: {date}',
 };
 
 export default TR;

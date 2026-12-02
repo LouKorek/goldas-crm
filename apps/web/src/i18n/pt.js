@@ -2597,8 +2597,25 @@ const PT = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "A gravação é grande demais: até 14 MB (cerca de 90 minutos). Envie em partes.",
   "Attach a file (PDF, Word, photo or call recording)": "Anexar um arquivo (PDF, Word, foto ou gravação de chamada)",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail ({n})': 'Propostas por e-mail ({n})',
+  'Mail that reads like an offer for one of our players. Nothing is opened until you say so.': 'E-mails que parecem uma proposta para um dos nossos jogadores. Nada é aberto sem a sua aprovação.',
+  'Not an offer': 'Não é proposta',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Leia o e-mail com a proposta de {club} sobre {players} ("{subject}", {date}) e prepare um rascunho de negócio.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Marcar "{subject}" como não proposta? A Golda deixa de sugeri-lo; o e-mail continua no Gmail.',
+  'Marked as not an offer.': 'Marcado como não proposta.',
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'Na imprensa',
+  'News': 'Notícia',
+  'Interview': 'Entrevista',
+  'Match report': 'Relato de jogo',
+  'Transfer talk': 'Mercado de transferências',
+  'Injury': 'Lesão',
+  'Rumour': 'Boato',
+  'Not about this player': 'Não é sobre este jogador',
+  'Hide "{title}" from this player\'s page? Golda will not store this page for him again.': 'Ocultar "{title}" da página deste jogador? A Golda não vai guardar esta página para ele de novo.',
+  'Hidden. Golda will not show this page again.': 'Oculto. A Golda não vai mostrar esta página de novo.',
+  'Golda\'s last check: {date}': 'Última verificação da Golda: {date}',
 };
 
 export default PT;
