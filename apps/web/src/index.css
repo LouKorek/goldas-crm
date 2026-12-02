@@ -45,7 +45,7 @@
    public/fonts/NotoSansLGC-OFL.txt), cut to the letters of the European
    interface languages (Latin with Extended-A, Greek, Russian / Ukrainian /
    Serbian Cyrillic), 400 and 700, ~25 KB each. Assistant has no Greek or
-   Cyrillic and only part of Latin Extended (no ą ć ń ź ż ě ř ů ő ű), Rubik no
+   Cyrillic and only part of Latin Extended (no ą ć ń ź ż ě ř ů ő ű ș ț ğ ş İ), Rubik no
    Greek; so the body text of those languages is set in this face, named only
    in their font stacks (theme.css), and no other language downloads it. */
 @font-face {

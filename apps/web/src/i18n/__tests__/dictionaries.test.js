@@ -96,7 +96,7 @@ test('the Arabic screen reads the texts the domain builds with numbers and names
   const when = i18n.fmtDateTime(new Date('2026-12-02T10:31:00'));
   assert.doesNotMatch(when, /[\u200e\u200f\u061c]/);
   assert.doesNotMatch(when + i18n.fmtNumber(1234567), NATIVE_DIGIT);
-  assert.equal(i18n.locale(), 'ar-IL-u-nu-latn');
+  assert.equal(i18n.locale(), 'ar-IL-u-ca-gregory-hc-h23-nu-latn');
   // A text no shape fits stays as it is.
   assert.equal(i18n.tx('Maccabi Netanya'), 'Maccabi Netanya');
   // Documents from the Arabic screen go back to English.
@@ -104,4 +104,19 @@ test('the Arabic screen reads the texts the domain builds with numbers and names
   assert.equal(i18n.srcLang(), 'en');
   // A language with no entry for a key shows the English key.
   assert.equal(i18n.t('A key no dictionary has'), 'A key no dictionary has');
+});
+
+test('Persian dates stay Gregorian, and every language has a 24-hour clock', async () => {
+  const i18n = await import('../../lib/i18n.js');
+  for (const code of ['fa', 'hi', 'am']) {
+    await i18n.loadLanguage(code);
+    i18n.setLang(code);
+    const s = i18n.fmtDateTime(new Date('2026-12-02T15:31:00'));
+    assert.match(s, /26/, `${code}: ${s}`);
+    assert.match(s, /15:31/, `${code}: ${s}`);
+    assert.doesNotMatch(s, /\b(AM|PM)\b|अपराह्न|ከሰዓት/, `${code}: ${s}`);
+  }
+  i18n.setLang('fa');
+  assert.equal(i18n.listSep(), '، ');
+  i18n.setLang('he');
 });

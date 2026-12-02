@@ -289,11 +289,11 @@ export const unitFor = (n, key) => {
 };
 
 /**
- * The comma between the items of a list of interface words: "، " in Arabic,
+ * The comma between the items of a list of interface words: "، " in Arabic and Persian,
  * the ideographic comma "、" (no space after it) in Chinese and Japanese,
  * ", " everywhere else (Korean included).
  */
-const LIST_SEP = { ar: '، ', zh: '、', ja: '、' };
+const LIST_SEP = { ar: '، ', fa: '، ', zh: '、', ja: '、' };
 export const listSep = (code = lang) => LIST_SEP[code] ?? ', ';
 
 /** Translate a stored value (status, role, position…) for display only. */
@@ -368,9 +368,12 @@ export const docText = (s) => {
 /** Israeli formats: 12/10/26, ₪ / €; Arabic keeps Western digits and a 24-hour clock. */
 /**
  * The Intl locale of the interface language, always with Western digits
- * (-u-nu-latn): Israeli formats (12/10/26, ₪ / €) in every language.
+ * (nu-latn), the Gregorian calendar (ca-gregory: Persian would otherwise get
+ * the Persian calendar) and a 24-hour clock (hc-h23: Hindi and Amharic would
+ * otherwise get AM/PM), so every language shows the same dates and hours.
  */
-export const locale = () => `${BY_CODE[lang]?.locale || 'en-GB'}-u-nu-latn`;
+export const LOCALE_EXT = '-u-ca-gregory-hc-h23-nu-latn';
+export const locale = () => `${BY_CODE[lang]?.locale || 'en-GB'}${LOCALE_EXT}`;
 
 /**
  * Some formats (Arabic) put right-to-left marks between the parts of a date
@@ -382,7 +385,7 @@ export const plainMarks = (s) => String(s).replace(/[\u200e\u200f\u061c]/g, '');
 
 export const fmtNumber = (n) => (n === null || n === undefined || n === '' ? '' : plainMarks(Number(n).toLocaleString(locale())));
 
-export const fmtLongDate = (d, opts = { weekday: 'long', day: '2-digit', month: 'long' }) => {
+export const fmtLongDate = (d, opts = { weekday: 'long', day: 'numeric', month: 'long' }) => {
   const dt = d instanceof Date ? d : new Date(d);
   return isNaN(dt) ? String(d || '') : plainMarks(dt.toLocaleDateString(locale(), opts));
 };

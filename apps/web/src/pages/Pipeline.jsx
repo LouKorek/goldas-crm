@@ -849,7 +849,7 @@ export default function Pipeline({ category = null }) {
                       {p.status && (() => {
                         const c = PIPELINE_STATUS_COLORS[p.status] || { bg:'var(--surface-3)', text:'var(--text-2)' };
                         return (
-                          <span style={{display:'inline-block',background:c.bg,color:c.text,borderRadius: 6,fontSize:10,fontWeight:600,lineHeight:1.2,padding:'3px 7px',whiteSpace:'normal',textAlign:'center',maxWidth:72}}>
+                          <span style={{display:'inline-block',background:c.bg,color:c.text,borderRadius: 6,fontSize:10,fontWeight:600,lineHeight:1.2,padding:'3px 7px',whiteSpace:'normal',wordBreak:'keep-all',textAlign:'center',maxWidth:72}}>
                             {stageLabel(p.status)}
                           </span>
                         );
