@@ -1,7 +1,7 @@
 // Golda's morning briefing and her urgent alerts, as WhatsApp text. Built
 // from the same alerts engine the Home screen, Notifications and the daily
 // email use, so everyone reads the same facts; no model call is needed.
-const { israelDate } = require('@goldas/domain');
+const { israelDate, addDays } = require('@goldas/domain');
 
 const fmtDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? `${m[3]}/${m[2]}` : String(s || ''); };
 const APP = 'https://goldas-crm.netlify.app';
@@ -92,14 +92,21 @@ function buildUrgent(name, alerts) {
  *   - the ScraperAPI quota at 80% or more;
  *   - the Israeli fixtures sync silent too long (quietHours);
  *   - a team page whose only readable copy is stale;
- *   - no good backup for more than a week.
+ *   - no good backup for more than a week;
+ *   - last night's quality test fell sharply (lib/golda-eval.js), to the owner
+ *     only (ownerOnly) and once for that night's run.
  * Each has a key that repeats once a day at most.
  */
 const IFA_QUIET_HOURS = require('./ifa-exa.js').quietHours();
 
-function opsAlerts({ jobs = [], ifaSync = null, scraper = null, backups = null, now = new Date() }) {
+function opsAlerts({ jobs = [], ifaSync = null, scraper = null, backups = null, qualityTest = null, now = new Date() }) {
   const out = [];
   const today = israelDate(now);
+  // Last night's quality test fell sharply (lib/golda-eval.js dropOf): once, to the owner only.
+  const drop = qualityTest ? require('./golda-eval.js').dropOf(qualityTest) : null;
+  if (drop && drop.date === addDays(today, -1)) {
+    out.push({ key: `evaldrop|${drop.date}`, ownerOnly: true, text: `• הבדיקה הלילית של גולדה ירדה מ-${drop.from}% ל-${drop.to}% (${drop.failed} שאלות נכשלו). פרטים במסך הניהול ← מכסות.` });
+  }
   // No good, checked backup for more than a week (the schedule is weekly).
   if (backups) {
     const h = require('./backup.js').backupHealth(backups, now.getTime());

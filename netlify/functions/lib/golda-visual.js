@@ -460,7 +460,7 @@ function cellLines(text, { maxWidth, weight, measure = roughMeasure, hasDisplay 
     const a = w(0, k), b = w(k);
     if (a > maxWidth) break;
     let cost = Math.abs(a - b) + (b > maxWidth ? 10000 : 0);
-    if (/^\d{1,2}-\d{1,2}$/.test(words[k - 1])) cost -= 5000;
+    if (/^\d{1,2}\u200F?[-–:]\u200F?\d{1,2}$/.test(words[k - 1])) cost -= 5000;
     if (JOIN.test(words[k - 1])) cost += 5000;
     if (!best || cost < best.cost) best = { k, cost };
   }

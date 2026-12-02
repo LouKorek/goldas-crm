@@ -106,6 +106,8 @@ const MODEL = 'claude-opus-5-5';
 //   deal         thinking a deal through: fit, terms, next step
 //   player       an answer to a represented player (lib/golda-player.js)
 //   style        learning the YouTube channel's style (lib/youtube-style.js)
+//   factcheck    the second look at the facts of an answer before it goes out (lib/golda-factcheck.js)
+//   eval_grade   grading one answer of the nightly quality test (lib/golda-eval.js)
 const TASK_EFFORT = {
   briefing: 'high',
   scouting: 'high',
@@ -116,6 +118,8 @@ const TASK_EFFORT = {
   deal: 'high',
   player: 'medium',
   style: 'high',
+  factcheck: 'low',
+  eval_grade: 'low',
 };
 
 /**

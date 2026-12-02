@@ -43,9 +43,11 @@ const PRICES = {
 // One web search, whatever the model: $10 per 1,000 searches (same source).
 const WEB_SEARCH_USD = 10 / 1000;
 
-const KINDS = ['chat', 'briefing', 'scouting', 'radar', 'research', 'review', 'deal', 'other'];
+// factcheck: the second look at an answer's facts (lib/golda-factcheck.js), part of a conversation.
+// eval: the nightly quality test (lib/golda-eval.js), background like the others.
+const KINDS = ['chat', 'factcheck', 'briefing', 'scouting', 'radar', 'research', 'review', 'deal', 'eval', 'other'];
 // Never blocked: a person is waiting for the answer.
-const FOREGROUND = new Set(['chat', 'briefing']);
+const FOREGROUND = new Set(['chat', 'factcheck', 'briefing']);
 const isBackground = (kind) => !FOREGROUND.has(kind);
 
 const LEDGER = 'golda_cost';

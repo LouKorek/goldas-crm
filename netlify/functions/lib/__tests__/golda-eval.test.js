@@ -1,0 +1,249 @@
+// The nightly quality test (lib/golda-eval.js, lib/golda-eval-store.js): the
+// made-up agency really holds the answers the questions expect, the graders
+// tell a right answer from a wrong one, a case runs the real agent loop on the
+// in-memory store and writes nothing to production but its cost, and the
+// night's run keeps to its hours, its budget and the day's ceiling, resumes,
+// and raises one alert on a sharp fall. The model is scripted; no network.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+process.env.FIREBASE_SERVICE_ACCOUNT_KEY = '{}';
+delete process.env.ANTHROPIC_API_KEY;
+const { fakeDb, stubFirestore } = require('./fake-firestore.js');
+
+let DB;
+stubFirestore(() => DB);
+const quality = require('../golda-eval.js');
+const { memoryStore, memoryAdmin } = require('../golda-eval-store.js');
+const { createTools } = require('../wa-agent.js');
+const cost = require('../golda-cost.js');
+const { opsAlerts } = require('../golda-briefing.js');
+const { israelDate, addDays } = require('@goldas/domain');
+
+const OWNER = { name: 'לו', role: 'admin', email: 'lou.korek@gmail.com' };
+const NIGHT = new Date('2026-11-25T20:30:00Z');   // 22:30 in Israel (UTC+2 in November)
+const TODAY = '2026-11-25';
+const USAGE = { input_tokens: 1000, output_tokens: 100 };
+
+// ── the store ────────────────────────────────────────────────────────────────
+
+test('the memory store answers the queries the agent uses, and never changes its seed', async () => {
+  const seed = { players: { a: { n: 1, tags: ['x'], at: '2026-01-02' }, b: { n: 3, tags: [], at: '2026-01-05' }, c: { n: 2, at: '2026-01-03' } } };
+  const db = memoryStore(seed);
+  const ids = async (q) => (await q.get()).docs.map((d) => d.id);
+  const col = db.collection('players');
+  assert.deepEqual(await ids(col.where('n', '>=', 2)), ['b', 'c']);
+  assert.deepEqual(await ids(col.where('n', '<', 2)), ['a']);
+  assert.deepEqual(await ids(col.where('n', '!=', 3)), ['a', 'c']);
+  assert.deepEqual(await ids(col.where('n', 'in', [1, 3])), ['a', 'b']);
+  assert.deepEqual(await ids(col.where('tags', 'array-contains', 'x')), ['a']);
+  assert.deepEqual(await ids(col.orderBy('at', 'desc').limit(2)), ['b', 'c']);
+  await col.doc('a').update({ 'deep.k': 1, n: memoryAdmin.firestore.FieldValue.delete() });
+  assert.deepEqual((await col.doc('a').get()).data(), { tags: ['x'], at: '2026-01-02', deep: { k: 1 } });
+  const added = await col.add({ n: 9 });
+  assert.equal((await added.get()).data().n, 9);
+  await col.doc('b').collection('sub').doc('s1').set({ v: 1 });
+  assert.equal((await db.collection('players/b/sub').doc('s1').get()).data().v, 1);
+  await assert.rejects(col.doc('missing').update({ n: 1 }), /no document/);
+  assert.deepEqual(seed.players.a, { n: 1, tags: ['x'], at: '2026-01-02' }, 'the seed is copied, never changed');
+});
+
+// ── the agency and its answers ───────────────────────────────────────────────
+
+test('the made-up agency holds exactly what the questions expect, read through Golda\'s own tools', async () => {
+  const { seed, facts } = quality.FIXTURE(TODAY);
+  const tools = createTools({ db: memoryStore(seed), admin: memoryAdmin, identity: OWNER, session: {}, assistantName: 'גולדה', channel: 'app' });
+  const dana = await tools.run('get', { collection: 'players', id: 'p_dana' });
+  assert.equal(dana.contractEnd, addDays(TODAY, 45));
+  assert.equal((await tools.run('list', { collection: 'players' })).total, 7);
+  const open = await tools.run('list', { collection: 'club_requirements', where: [{ field: 'status', op: 'eq', value: 'open' }] });
+  assert.equal(open.total, 2);
+  const gil = await tools.run('search', { query: 'גיל אבני' });
+  assert.equal(gil[0].id, 'k_gil');
+  assert.equal((await tools.run('get', { collection: 'contacts', id: 'k_gil' })).contactPhone, '050-7654321');
+  assert.equal((await tools.run('get', { collection: 'players', id: 'p_maya' })).dob.slice(5), facts.mayaBirthday.slice(5));
+  const yoav = await tools.run('get', { collection: 'players', id: 'p_yoav' });
+  assert.equal(Number(TODAY.slice(0, 4)) - Number(yoav.dob.slice(0, 4)), facts.yoavAge);
+  assert.equal((await tools.run('list', { collection: 'deals' })).total, 2);
+  const tasks = await tools.run('list', { collection: 'tasks', where: [{ field: 'done', op: 'eq', value: false }] });
+  assert.equal(tasks.total, 2);
+});
+
+test('about forty questions, each with its own id, graded by code except a few that need a reader', () => {
+  const ids = quality.CASES.map((c) => c.id);
+  assert.ok(ids.length >= 38 && ids.length <= 45, `${ids.length} questions`);
+  assert.equal(new Set(ids).size, ids.length);
+  const byModel = quality.CASES.filter((c) => c.rubric);
+  assert.ok(byModel.length >= 3 && byModel.length <= 8, `${byModel.length} graded by the model`);
+  for (const c of quality.CASES) {
+    assert.ok(c.q && (c.rubric || c.must), c.id);
+    if (!c.rubric) assert.equal(quality.gradeByCode(c, '', quality.FIXTURE(TODAY).facts), false, `${c.id}: an empty answer never passes`);
+  }
+});
+
+test('the graders read a date however it is written, ignore thousands separators, and catch a wrong value', () => {
+  const { datePattern, flat } = quality._internal;
+  const p = datePattern('2027-03-04');
+  for (const s of ['4.3', '04.03', '4/3', '4.3.2027', '4.3.27', '2027-03-04', '4 במרץ', '4 מרץ']) assert.ok(p.test(flat(`עד ${s} כולל`)), s);
+  for (const s of ['14.3', '4.30', '24/3', '5 במרץ', '4.13']) assert.equal(p.test(flat(`עד ${s} כולל`)), false, s);
+  const facts = quality.FIXTURE(TODAY).facts;
+  const end = quality.CASES.find((c) => c.id === 'contract-end');
+  const [y, m, d] = addDays(TODAY, 45).split('-').map(Number);
+  assert.equal(quality.gradeByCode(end, `החוזה של דנה נגמר ב-${d}.${m}.${y}`, facts), true);
+  assert.equal(quality.gradeByCode(end, `החוזה של דנה נגמר ב-${d + 1}.${m}.${y}`, facts), false);
+  const salary = quality.CASES.find((c) => c.id === 'deal-salary');
+  assert.equal(quality.gradeByCode(salary, 'מדובר על 12,000 בחודש', facts), true);
+  assert.equal(quality.gradeByCode(salary, 'מדובר על 10,000 בחודש', facts), false);
+  const phone = quality.CASES.find((c) => c.id === 'contact-phone');
+  assert.equal(quality.gradeByCode(phone, 'הטלפון של גיל: 050-765-4321', facts), true);
+  assert.equal(quality.gradeByCode(phone, '+972-50-7654321', facts), true);
+  const free = quality.CASES.find((c) => c.id === 'free-players');
+  assert.equal(quality.gradeByCode(free, 'עומר שלום', facts), true);
+  assert.equal(quality.gradeByCode(free, 'עומר שלום ודנה כהן', facts), false, 'a wrong name in the answer fails it');
+});
+
+// ── one case, for real ───────────────────────────────────────────────────────
+
+test('a case runs the real agent loop on the made-up agency: only its cost reaches production, under its own kind', async () => {
+  DB = fakeDb({ players: { live: { fullName: 'שחקן אמיתי', stage: 'represented' } } });
+  const before = JSON.stringify(DB.all('players'));
+  let step = 0;
+  const seenTools = [];
+  const client = { beta: { messages: {
+    stream: (req) => ({ finalMessage: async () => {
+      seenTools.push(req.tools.map((t) => t.name));
+      if (step++ === 0) return { stop_reason: 'tool_use', usage: USAGE, content: [{ type: 'tool_use', id: 'u1', name: 'get', input: { collection: 'players', id: 'p_dana' } }] };
+      const [y, m, d] = addDays(israelDate(new Date()), 45).split('-').map(Number);
+      return { stop_reason: 'end_turn', usage: USAGE, content: [{ type: 'text', text: `החוזה של דנה כהן נגמר ב-${d}.${m}.${y}` }] };
+    } }),
+    create: async () => ({ model: 'claude-opus-5-5', stop_reason: 'end_turn', usage: USAGE, content: [{ type: 'text', text: '{"corrections":[]}' }] }),
+  } } };
+  const c = quality.CASES.find((x) => x.id === 'contract-end');
+  const r = await quality.runCase(c, { client, costDb: DB, today: israelDate(new Date()) });
+  assert.equal(r.pass, true);
+  assert.deepEqual([...seenTools[0]].sort(), [...quality.TOOLS].sort(), 'only the read tools, no web, nothing that writes or sends');
+  assert.equal(JSON.stringify(DB.all('players')), before, 'the live records are untouched');
+  const [day] = DB.all('golda_cost');
+  assert.deepEqual(Object.keys(day.byKind), ['eval'], 'the agent and its fact check are both counted as the test');
+  assert.equal(day.byKind.eval.calls, 2);
+  assert.ok(day.backgroundUsd > 0, 'the test is background work, under the ceiling');
+  assert.equal(DB.read('app_meta', 'goldaFactCheck'), undefined, 'the test does not count in the fact check\'s numbers');
+});
+
+test('a tool the test does not offer is refused even when the model calls it', async () => {
+  DB = fakeDb();
+  let step = 0;
+  const results = [];
+  const client = { beta: { messages: { stream: (req) => ({ finalMessage: async () => {
+    if (step++ === 0) return { stop_reason: 'tool_use', usage: USAGE, content: [{ type: 'tool_use', id: 'u1', name: 'update', input: { collection: 'players', id: 'p_dana', data: { contractEnd: '2030-01-01' } } }] };
+    results.push(req.messages[req.messages.length - 1].content[0]);
+    return { stop_reason: 'end_turn', usage: USAGE, content: [{ type: 'text', text: 'לא יכולה' }] };
+  } }) } } };
+  const store = memoryStore(quality.FIXTURE(TODAY).seed);
+  const { runAgent } = require('../wa-agent.js');
+  await runAgent({ db: store, admin: memoryAdmin, identity: OWNER, text: 'תעדכני', session: { history: [] }, assistantName: 'גולדה', client, channel: 'app', memories: [],
+    costDb: DB, costKind: 'eval', onlyTools: quality.TOOLS, webTools: false, maxSteps: 8, factCheckStats: false });
+  assert.equal(results[0].is_error, true);
+  assert.equal((await store.collection('players').doc('p_dana').get()).data().contractEnd, addDays(TODAY, 45));
+});
+
+// ── the night's run ──────────────────────────────────────────────────────────
+
+const CASES = quality.CASES.filter((c) => !c.rubric).slice(0, 6);
+/** A scripted agent: right answers for the ids in `right`, and $cost recorded per question. */
+function agentStub({ right = new Set(CASES.map((c) => c.id)), usd = 0, asked = [] } = {}) {
+  return async ({ text, costDb }) => {
+    const c = CASES.find((x) => x.q === text);
+    asked.push(c.id);
+    if (usd) await cost.record(costDb, { kind: 'eval', model: 'claude-opus-5-5', usage: { output_tokens: usd * 50000 }, now: NIGHT });
+    if (!right.has(c.id)) return { reply: 'לא יודעת' };
+    const facts = quality.FIXTURE(TODAY).facts;
+    const must = typeof c.must === 'function' ? c.must(facts) : c.must;
+    const say = (w) => (Array.isArray(w) ? say(w[0]) : w instanceof RegExp ? w.source.replace(/\(\?<?!\\d\)|\\|\(|\)|\|.*$/g, '') : w.date ? w.date : w.digits ? `0${w.digits}` : w);
+    return { reply: must.map(say).join(' ') };
+  };
+}
+const run = (opts = {}) => quality.runNightly(DB, { now: NIGHT, cases: CASES, client: {}, ...opts });
+
+test('the night\'s run: inside its hours only, all questions, a record of numbers and ids, and once a night', async () => {
+  DB = fakeDb();
+  assert.equal((await run({ now: new Date('2026-11-25T12:00:00Z'), runAgent: agentStub() })).state, 'outside the hours');
+  assert.equal(DB.read('app_meta', 'goldaEval'), undefined);
+  const wrong = new Set(CASES.slice(1).map((c) => c.id));
+  const r = await run({ runAgent: agentStub({ right: wrong }) });
+  assert.deepEqual([r.state, r.run, r.passed, r.score], ['done', 6, 5, 83]);
+  const rec = DB.read('app_meta', 'goldaEval');
+  assert.deepEqual(rec.lastRun.failed, [CASES[0].id]);
+  assert.deepEqual(Object.keys(rec.lastRun).sort(), ['at', 'costUsd', 'date', 'errors', 'failed', 'passed', 'reason', 'run', 'score', 'state', 'total']);
+  assert.equal(rec.lastRun.date, TODAY);
+  assert.equal(rec.history.length, 1);
+  assert.equal(rec.current, null);
+  assert.equal((await run({ runAgent: agentStub() })).state, 'already ran tonight');
+  assert.deepEqual([...DB.data.keys()].filter((k) => DB.data.get(k).size).sort(), ['app_meta'], 'nothing else is written');
+});
+
+test('the night\'s budget stops the run, and the next night starts where it stopped', async () => {
+  DB = fakeDb();
+  const asked = [];
+  const r = await run({ runAgent: agentStub({ usd: 1, asked }), budgetUsd: 2.5 });
+  assert.deepEqual([r.state, r.reason, r.run], ['partial', 'budget', 3]);
+  const rec = DB.read('app_meta', 'goldaEval');
+  assert.equal(rec.resumeAt, 3);
+  assert.equal(rec.lastRun.costUsd, 3);
+  const next = [];
+  await quality.runNightly(DB, { now: new Date(NIGHT.getTime() + 86400000), cases: CASES, client: {}, runAgent: agentStub({ asked: next }) });
+  assert.deepEqual(next, [...CASES.slice(3), ...CASES.slice(0, 3)].map((c) => c.id));
+  assert.equal(DB.read('app_meta', 'goldaEval').history.length, 2);
+});
+
+test('when the day\'s ceiling is reached it skips itself and says so; a run in progress is not run twice', async () => {
+  DB = fakeDb({ app_meta: { goldaCost: { capUsd: 0 } } });
+  const r = await run({ runAgent: agentStub() });
+  assert.deepEqual([r.state, r.reason, r.run], ['skipped', 'cap', 0]);
+  assert.equal(DB.read('app_meta', 'goldaEval').lastRun.state, 'skipped');
+  DB = fakeDb({ app_meta: { goldaEval: { current: { date: TODAY, start: 0, order: CASES.map((c) => c.id), next: 2, results: {}, lockUntil: NIGHT.getTime() + 60000 } } } });
+  assert.equal((await run({ runAgent: agentStub() })).state, 'already running');
+});
+
+test('a wake that runs out of time leaves the rest to the next one, and errors in a row stop the night', async () => {
+  DB = fakeDb();
+  let t = 0;
+  const clock = () => (t += 1000);
+  const first = await run({ runAgent: agentStub(), batchMs: 2500, clock });
+  assert.equal(first.state, 'running');
+  const cur = DB.read('app_meta', 'goldaEval').current;
+  assert.equal(cur.lockUntil, 0, 'the lock is let go for the next wake');
+  const second = await run({ runAgent: agentStub(), clock });
+  assert.deepEqual([second.state, second.run], ['done', 6]);
+  DB = fakeDb();
+  const failing = async () => { const e = new Error('overloaded'); e.status = 529; throw e; };
+  const r = await run({ runAgent: failing });
+  assert.deepEqual([r.state, r.reason], ['skipped', 'errors']);
+  assert.equal(DB.read('app_meta', 'goldaEval').lastRun.errors, 3);
+});
+
+test('a sharp fall from the run before is one alert, to the owner only, the day after the run', () => {
+  const rec = {
+    lastRun: { date: TODAY, state: 'done', run: 40, passed: 24, score: 60, failed: Array.from({ length: 16 }, (_, i) => `c${i}`) },
+    history: [{ date: '2026-11-24', state: 'done', run: 40, score: 90 }, { date: TODAY, state: 'done', run: 40, score: 60 }],
+  };
+  assert.deepEqual(quality.dropOf(rec), { from: 90, to: 60, failed: 16, date: TODAY });
+  const ops = opsAlerts({ qualityTest: rec, now: new Date('2026-11-26T08:00:00Z') });
+  const alert = ops.find((o) => o.key.startsWith('evaldrop|'));
+  assert.equal(alert.key, `evaldrop|${TODAY}`);
+  assert.equal(alert.ownerOnly, true);
+  assert.ok(alert.text.includes('90%') && alert.text.includes('60%'));
+  assert.equal(opsAlerts({ qualityTest: rec, now: new Date('2026-11-27T08:00:00Z') }).some((o) => o.key.startsWith('evaldrop|')), false, 'only the day after');
+  assert.equal(quality.dropOf({ ...rec, history: [{ ...rec.history[0], score: 75 }, rec.history[1]] }), null, 'a smaller fall is not an alert');
+  assert.equal(quality.dropOf({ ...rec, lastRun: { ...rec.lastRun, run: 5 }, history: [rec.history[0], { ...rec.history[1], run: 5 }] }), null, 'a short run is not compared');
+});
+
+test('the System screen and the status page get numbers, states and dates only', async () => {
+  DB = fakeDb({ app_meta: { goldaEval: { lastRun: { date: TODAY, state: 'partial', reason: 'budget', total: 40, run: 30, passed: 27, score: 90, failed: ['a', 'b', 'c'], errors: 0, costUsd: 2.5 }, history: [{ date: TODAY, state: 'partial', score: 90, run: 30 }] } } });
+  const s = await quality.evalStatus(DB);
+  assert.equal(s.lastRun.score, 90);
+  assert.equal(s.cases, quality.CASES.length);
+  const { readStatus } = require('../system-status.js');
+  const page = await readStatus(DB, NIGHT.getTime());
+  assert.deepEqual(page.quality.nightlyTest, { date: TODAY, state: 'partial', stoppedBecause: 'budget', score: 90, questions: 40, asked: 30, passed: 27, failed: 3 });
+  assert.ok(!JSON.stringify(page.quality).includes('"a"'), 'no case id on the open page');
+});

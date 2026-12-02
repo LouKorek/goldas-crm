@@ -46,6 +46,8 @@ const { researchTools, RESEARCH_TOOL_DEFS, researchSection } = require('./golda-
 const { dealTools, dealSection, DEAL_TOOL_DEFS } = require('./golda-deal.js');
 const { regulationTools, regulationSection, REGULATION_TOOL_DEF } = require('./regulations.js');
 const { reviewTools, reviewSection, approvedRules, rulesSection, PROMPT_RULES_TOOL_DEF } = require('./golda-review.js');
+const { checkDraft } = require('./golda-factcheck.js');
+const { hebrewScores } = require('./golda-graphic.js');
 
 // Since the model unification every person lives in `players` with a stage
 // and a category. Golda keeps speaking in the old collection names (the
@@ -965,7 +967,14 @@ function kickCalendarSync() {
 
 // One WhatsApp message in, one reply out. history is a list of prior
 // {role, text} turns (plain text only, so no thinking blocks are replayed).
-async function runAgent({ db, admin, identity, text, media, session, assistantName, client, topic = null, topics = [], channel = 'whatsapp', memories }) {
+// Before the reply goes out its facts are checked against what the tools
+// returned (lib/golda-factcheck.js). The options after `memories` are for the
+// nightly quality test (lib/golda-eval.js), which runs this same loop on a
+// fixture store: costDb/costKind say where its cost is recorded, onlyTools and
+// webTools narrow what it may call, maxSteps bounds the loop, factCheckStats
+// false keeps it out of the fact-check counters.
+async function runAgent({ db, admin, identity, text, media, session, assistantName, client, topic = null, topics = [], channel = 'whatsapp', memories,
+  costDb = db, costKind = 'chat', onlyTools = null, webTools = true, maxSteps = MAX_STEPS, factCheck = true, factCheckStats = true }) {
   const anthropic = client || new Anthropic();
   const sender = identity.name || 'לו';
   const history = (topic ? topic.history || [] : session.history || []).slice(-HISTORY_TURNS);
@@ -1011,9 +1020,12 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
   usage.effortReason = effortReason;
 
   let reply = '';
+  let refused = false;
   let spent = null;   // every step's usage as the API reported it, for the day's cost ledger
+  const toolLog = []; // what the tools returned this turn, for the fact check
+  const offered = [...toolsFor(identity.role, channel).filter((t) => !onlyTools || onlyTools.includes(t.name)), ...(webTools ? SERVER_TOOLS : [])];
   try {
-    for (let step = 0; step < MAX_STEPS; step++) {
+    for (let step = 0; step < maxSteps; step++) {
       // Streamed, so a long report or a deep analysis never hits an HTTP timeout.
       // The automatic cache breakpoint keeps every step of the loop reading the
       // tools, the system prompt and the conversation so far from the cache.
@@ -1025,7 +1037,7 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
         output_config: { effort },
         cache_control: { type: 'ephemeral' },
         system,
-        tools: [...toolsFor(identity.role, channel), ...SERVER_TOOLS],
+        tools: offered,
         messages,
       }).finalMessage();
       usage.steps++;
@@ -1035,7 +1047,7 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
       usage.cacheWriteTokens += res.usage?.cache_creation_input_tokens || 0;
       usage.webSearches += res.usage?.server_tool_use?.web_search_requests || 0;
       spent = cost.addUsage(spent, res.usage);
-      if (res.stop_reason === 'refusal') { reply = `מצטערת ${sender}, את זה אני לא יכולה לבצע.`; break; }
+      if (res.stop_reason === 'refusal') { reply = `מצטערת ${sender}, את זה אני לא יכולה לבצע.`; refused = true; break; }
       messages.push({ role: 'assistant', content: res.content });
       // A long web search pauses server-side; resend as-is and it resumes.
       if (res.stop_reason === 'pause_turn') continue;
@@ -1046,9 +1058,11 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
       }
       const results = [];
       for (const u of uses) {
+        if (onlyTools && !onlyTools.includes(u.name)) { results.push({ type: 'tool_result', tool_use_id: u.id, content: 'Error: this tool is not available here', is_error: true }); continue; }
         try {
           const out = await tools.run(u.name, u.input);
           results.push({ type: 'tool_result', tool_use_id: u.id, content: out && out.__content ? out.__content : JSON.stringify(out) });
+          if (!(out && out.__content)) toolLog.push({ name: u.name, output: JSON.stringify(out) });
         } catch (e) {
           results.push({ type: 'tool_result', tool_use_id: u.id, content: `Error: ${e.message}`, is_error: true });
         }
@@ -1058,9 +1072,17 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
   } finally {
     // What the message cost goes to the day's ledger, also when a step failed half way.
     // A conversation is counted and never capped; a ledger that cannot be written never costs the answer.
-    if (spent) await cost.record(db, { kind: 'chat', model: MODEL, usage: spent });
+    if (spent) await cost.record(costDb, { kind: costKind, model: MODEL, usage: spent });
+  }
+  // A second look at the dates, numbers and names against what the tools returned. Never blocks the answer.
+  if (reply && !refused && factCheck) {
+    const fc = await checkDraft({ client: anthropic, draft: reply, toolLog, db, costDb, kind: costKind === 'chat' ? 'factcheck' : costKind, stats: factCheckStats })
+      .catch((e) => { console.warn('[golda] fact check failed:', e && e.message); return { text: reply, outcome: 'failed' }; });
+    reply = fc.text || reply;
+    usage.factCheck = fc.outcome;
   }
   if (!reply) reply = `${sender}, משהו השתבש באמצע ולא סיימתי. אפשר לנסח שוב?`;
+  reply = hebrewScores(reply);   // "ניצחון 2-1": our 2 shows on the right, as Hebrew reads
   return { reply, pendingDeletes: tools.state.pendingDeletes, changed: tools.state.changed, userText: currentText, usage, files: tools.state.outFiles,
     pendingOutreach: tools.state.pendingOutreach, links: tools.state.outLinks, voice: tools.state.outVoice };
 }
