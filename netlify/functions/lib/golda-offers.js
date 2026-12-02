@@ -393,7 +393,8 @@ function tools(ctx) {
   const need = () => {
     if (identity.role === 'player' || !can(role, 'money')) throw new Error(`offers from mail are for an admin only; ${identity.name || 'the writer'} is a ${role || 'guest'}`);
   };
-  const nowMs = () => Date.now();
+  // ctx.now (tests and the eval): a time, or a function giving one; the real clock otherwise.
+  const nowMs = () => (ctx.now ? msOf(typeof ctx.now === 'function' ? ctx.now() : ctx.now) : Date.now());
   if (!state.pending) state.pending = {};
 
   const read = async (col, id) => {

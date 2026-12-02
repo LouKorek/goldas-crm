@@ -469,7 +469,7 @@ async function findPlayer(db, said) {
 function tools(ctx = {}, { ready = MEDIA_READY } = {}) {
   if (!ready) return {};
   const { db, role = 'viewer' } = ctx;
-  const nowOf = () => (ctx.now ? new Date(ctx.now()) : new Date());
+  const nowOf = () => (ctx.now ? new Date(typeof ctx.now === 'function' ? ctx.now() : ctx.now) : new Date());
   return {
     player_media: async ({ player, days } = {}) => {
       if (role === 'player' || !can(role, 'read')) return { ok: false, code: 'not_allowed' };

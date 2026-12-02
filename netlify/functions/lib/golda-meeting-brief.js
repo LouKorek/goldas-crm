@@ -616,7 +616,8 @@ function briefTools(ctx) {
   return {
     meeting_brief: async ({ meetingId, when, about } = {}) => {
       if (!role || role === 'player' || identity.role === 'player' || !can(role, 'read')) throw new Error('the meeting brief is for the agency team only');
-      const now = ctx.now ? new Date(ctx.now) : new Date();
+      // ctx.now (tests and the eval): a time, or a function giving one, as lib/golda-projects.js takes it.
+      const now = ctx.now ? new Date(typeof ctx.now === 'function' ? ctx.now() : ctx.now) : new Date();
       const data = await loadData(db, identity);
       const pick = await pickMeeting(db, { meetingId, when, about }, data, now);
       if (pick.none) return { found: false, code: pick.none, note: 'No matching meeting in the agency calendar (searched today and the next 30 days, or the day asked). Ask which meeting, or offer to look at the calendar.' };
