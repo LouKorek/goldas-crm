@@ -336,7 +336,7 @@ const LOU_GAMES = [
   'לכל שחקן: דקות, גולים, בישולים וציון 1-10, בשורה אחת. למשל: "דני 70 דקות גול 7".',
   'לא שיחק? "לא שיחק". לא ראינו? "דלג".',
 ].join('\n');
-const LOU_GAMES_PREVIEW = '5 שחקנים שלנו שיחקו אתמול. לחצו על הכפתור ואשלח את הרשימה, ועליה תענה בשורה לכל שחקן.';
+const LOU_GAMES_PREVIEW = '5 שחקנים שלנו שיחקו אתמול. לחצו על הכפתור ואשלח את הרשימה, ואפשר לענות בשורה לכל שחקן.';
 
 /** Every run of Latin letters, digits or times inside Hebrew sits between right-to-left marks, with no Hebrew between them. */
 function assertIsolated(s, what) {

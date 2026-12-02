@@ -206,8 +206,8 @@ test('who may: editors record, a viewer cannot; only the admin switches the ques
 test('outside the window the question shows as one line: how many played, and that the button brings the list', async () => {
   const { previewOf } = require('../golda-match-report.js');
   const five = [{ players: [1, 2] }, { players: [3] }, { players: [4, 5] }];
-  assert.equal(previewOf(five), '5 שחקנים שלנו שיחקו אתמול. לחצו על הכפתור ואשלח את הרשימה, ועליה תענה בשורה לכל שחקן.');
-  assert.equal(previewOf([{ players: [1] }]), 'שחקן אחד שלנו שיחק אתמול. לחצו על הכפתור ואשלח את השאלה, ועליה תענה בשורה אחת.');
+  assert.equal(previewOf(five), '5 שחקנים שלנו שיחקו אתמול. לחצו על הכפתור ואשלח את הרשימה, ואפשר לענות בשורה לכל שחקן.');
+  assert.equal(previewOf([{ players: [1] }]), 'שחקן אחד שלנו שיחק אתמול. לחצו על הכפתור ואשלח את השאלה, ואפשר לענות בשורה אחת.');
   const db = fakeDb();
   const sent = [];
   const send = async (u, body, kind, buttons, ref, preview) => { sent.push({ body, preview }); return { state: 'queued' }; };
