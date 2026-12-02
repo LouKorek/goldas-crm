@@ -5,6 +5,7 @@ import { collection, doc, onSnapshot, query, where, updateDoc, deleteField, serv
 import { db } from 'lib/firebase';
 import { SOFT_DELETE, canEditNow, currentUserMeta, PATHS, updateUserPrefs, uploadFile } from 'lib/db';
 import { callFunctionJson } from 'lib/api';
+import { GOLDA_AUDIO_TYPES, GOLDA_AUDIO_EXT } from '@goldas/domain';
 
 // Golda's old collection names map onto where the records live now.
 export const PHYSICAL = { pipeline_men: 'players', pipeline_women: 'players', pipeline_youth: 'players', pipeline_jewish: 'players' };
@@ -51,26 +52,52 @@ export const sendToGolda = async (text, fileId = null) => {
 
 // What can be attached to a message: what Golda reads (lib/wa-agent.js
 // fileBlocks) and the server takes (lib/golda-worker.js APP_FILE_TYPES),
-// up to the CRM's file limit.
+// up to the CRM's file limit. A call recording (wave 3, lib/golda-recording.js
+// AUDIO_TYPES) is transcribed for that one turn and deleted right after, so its
+// limit is the recording's own: 14 MB (about 90 minutes of a WhatsApp call).
 export const GOLDA_FILE_MAX = 15 * 1024 * 1024;
+export const GOLDA_AUDIO_MAX = 14 * 1024 * 1024;
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-export const GOLDA_FILE_TYPES = ['application/pdf', DOCX, 'image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-export const GOLDA_FILE_ACCEPT = [...GOLDA_FILE_TYPES, '.pdf', '.docx'].join(',');
-/** null when the file can go to Golda, else 'type' or 'size'. */
+// The audio types are the domain's one list (GOLDA_AUDIO_TYPES), the same the server takes.
+export const GOLDA_FILE_TYPES = ['application/pdf', DOCX, 'image/jpeg', 'image/png', 'image/webp', 'image/gif', ...GOLDA_AUDIO_TYPES];
+// A phone or a browser may send a recording with no type, or a name only: the type its ending means.
+const BY_EXT = { pdf: 'application/pdf', docx: DOCX, ...GOLDA_AUDIO_EXT };
+export const GOLDA_FILE_ACCEPT = [...GOLDA_FILE_TYPES, ...Object.keys(BY_EXT).map((e) => `.${e}`)].join(',');
+const typeOf = (file) => {
+  const type = String(file?.type || '').toLowerCase();
+  if (GOLDA_FILE_TYPES.includes(type)) return type;
+  const ext = (/\.([a-z0-9]+)$/i.exec(file?.name || '') || [])[1]?.toLowerCase();
+  // A browser may call an .m4a "audio/m4a" or a voice file "video/mp4"/"video/3gpp": the ending decides.
+  return BY_EXT[ext] && (!type || /^(audio|video)\//.test(type) || type === 'application/octet-stream') ? BY_EXT[ext] : type;
+};
+/**
+ * Is this file (or chip) a call recording? Its audio is never kept, so it never opens.
+ * By the type goldaFileProblem takes: an .m4a the browser calls "video/mp4", or gives
+ * no type at all, is a recording by its ending (GOLDA_AUDIO_EXT).
+ */
+export const isGoldaAudio = (file) => typeOf(file).startsWith('audio/');
+/** null when the file can go to Golda, else 'type', 'size' or 'audio_size'. */
 export const goldaFileProblem = (file) => {
-  const type = file?.type || (/\.pdf$/i.test(file?.name || '') ? 'application/pdf' : /\.docx$/i.test(file?.name || '') ? DOCX : '');
+  const type = typeOf(file);
   if (!GOLDA_FILE_TYPES.includes(type)) return 'type';
-  if (!(file.size > 0) || file.size > GOLDA_FILE_MAX) return 'size';
+  if (!(file.size > 0) || file.size > GOLDA_FILE_MAX) return type.startsWith('audio/') ? 'audio_size' : 'size';
+  if (type.startsWith('audio/') && file.size > GOLDA_AUDIO_MAX) return 'audio_size';
   return null;
 };
 
 /**
  * Save a file picked in Golda's chat through the ordinary files path
  * (files/{id} + chunks). Nothing points at it from a record, so the nightly
- * cleanup removes it after a week unless Golda attaches it to a player.
+ * cleanup removes it after a week unless Golda attaches it to a player; a
+ * call recording is deleted by the server as soon as it is transcribed.
+ * The type is the one goldaFileProblem took, so the server's check sees it too.
  * Resolves with its reference ({ fileId, name, type, size, … }).
  */
-export const attachForGolda = (file) => uploadFile(file, 'golda');
+export const attachForGolda = (file) => {
+  const type = typeOf(file);
+  const named = type && type !== file.type && typeof File === 'function' ? new File([file], file.name, { type, lastModified: file.lastModified }) : file;
+  return uploadFile(named, 'golda');
+};
 
 /** My 👍 (1) / 👎 (-1) on one of Golda's answers, or 0 to take it back. */
 export const sendGoldaFeedback = (inboxId, rating) =>

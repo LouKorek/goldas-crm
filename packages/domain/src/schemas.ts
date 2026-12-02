@@ -214,3 +214,77 @@ export const auditSchema = z.object({
   before: z.unknown().optional(),
   after: z.unknown().optional(),
 }).passthrough();
+
+// ── Golda's projects (wave 3): golda_projects/{id} ─────────────────────────────
+// A plan over days for one player (plan 3.3): stages, a club shortlist with a
+// status per club, a short log and a budget. Reminders stay ordinary tasks,
+// outreach stays the outreach drafts and deals stay deals. The engines that
+// build and move a project are engines/projects (A) and engines/projectProgress (B).
+export const PROJECT_KINDS = ['club_search', 'custom'] as const;
+export const PROJECT_STATUSES = ['active', 'paused', 'done', 'cancelled'] as const;
+export const PROJECT_STAGE_STATUSES = ['todo', 'doing', 'done'] as const;
+/** The stages of a club search, in order. */
+export const CLUB_SEARCH_STAGES = ['clubs', 'contacts', 'outreach', 'followup'] as const;
+export const PROJECT_CLUB_SOURCES = ['crm', 'web'] as const;
+export const PROJECT_CLUB_STATUSES = ['candidate', 'contact_found', 'drafted', 'contacted', 'replied', 'interested', 'declined', 'dropped'] as const;
+export const PROJECT_WEB_STATES = ['none', 'queued', 'running', 'done', 'failed'] as const;
+
+export const projectStageSchema = z.object({
+  key: str.min(1),
+  title: str.min(1),
+  status: z.enum(PROJECT_STAGE_STATUSES),
+  doneAt: z.string().nullable().optional().default(null),
+}).passthrough();
+export type ProjectStage = z.infer<typeof projectStageSchema>;
+
+export const projectClubSchema = z.object({
+  name: str.min(1),
+  clubId: optStr,
+  country: optStr,
+  source: z.enum(PROJECT_CLUB_SOURCES),
+  sourceUrl: optStr,
+  why: optStr,
+  status: z.enum(PROJECT_CLUB_STATUSES),
+  contactId: optStr,
+  lastTouchAt: z.string().nullable().optional().default(null),
+  taskId: optStr,
+}).passthrough();
+export type ProjectClub = z.infer<typeof projectClubSchema>;
+
+export const projectLogEntrySchema = z.object({ at: str.min(1), by: optStr, text: str.min(1) }).passthrough();
+export type ProjectLogEntry = z.infer<typeof projectLogEntrySchema>;
+
+export const projectSchema = z.object({
+  kind: z.enum(PROJECT_KINDS),
+  title: str.min(1),
+  owner: str.min(1),                                // the writer's email
+  status: z.enum(PROJECT_STATUSES),
+  playerId: optStr,
+  playerName: optStr,
+  target: z.object({ country: optStr, league: optStr, notes: optStr }).passthrough().optional().default({}),
+  stages: z.array(projectStageSchema).optional().default([]),
+  clubs: z.array(projectClubSchema).max(12).optional().default([]),
+  log: z.array(projectLogEntrySchema).max(50).optional().default([]),   // newest 50
+  budget: z.object({ modelCalls: z.number().min(0).default(0), usd: z.number().min(0).default(0), webPasses: z.number().min(0).default(0) }).passthrough().optional()
+    .default({ modelCalls: 0, usd: 0, webPasses: 0 }),
+  web: z.object({ state: z.enum(PROJECT_WEB_STATES).default('none'), attempts: z.number().min(0).default(0), queuedAt: z.unknown().optional() }).passthrough().optional()
+    .default({ state: 'none', attempts: 0 }),
+  reported: z.object({ hash: optStr, at: z.unknown().optional() }).passthrough().nullable().optional(),
+  lastChangeAt: z.unknown().optional(),
+  lastQuietNoteAt: z.unknown().optional(),
+  createdAt: z.unknown().optional(),
+  createdBy: optStr,
+  expiresAt: z.unknown().optional(),
+  deletedAt: z.unknown().nullable().optional(),
+}).passthrough();
+export type Project = z.infer<typeof projectSchema>;
+/** A project before it is opened (project_plan's draft): no bookkeeping fields yet. */
+export const projectDraftSchema = projectSchema.omit({ createdAt: true, createdBy: true, expiresAt: true, deletedAt: true, reported: true, lastChangeAt: true, lastQuietNoteAt: true });
+export type ProjectDraft = z.infer<typeof projectDraftSchema>;
+
+// The changes applyUpdate (engines/projects) takes; `by` is the writer's email, for the log.
+export interface ClubStatusChange { type: 'club'; club: string; status: typeof PROJECT_CLUB_STATUSES[number]; contactId?: string; taskId?: string; note?: string; by?: string }
+export interface StageChange { type: 'stage'; key: string; status: typeof PROJECT_STAGE_STATUSES[number]; by?: string }
+export interface NoteChange { type: 'note'; text: string; by?: string }
+export interface StatusChange { type: 'status'; status: typeof PROJECT_STATUSES[number]; by?: string }
+export type ProjectChange = ClubStatusChange | StageChange | NoteChange | StatusChange;

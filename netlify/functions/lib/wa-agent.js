@@ -50,6 +50,8 @@ const { regulationTools, regulationSection, REGULATION_TOOL_DEF } = require('./r
 const { FIFA_TOOL_DEFS, FIFA_READ_TOOLS, FIFA_TOOL_ACTION, fifaTools, fifaSection } = require('./golda-fifa.js');
 // Wave 2's file tools (Excel, charts, contract review), one registry; hidden until it says FILES_READY.
 const { FILE_TOOL_DEFS, FILE_READ_TOOLS, FILE_TOOL_ACTION, fileTools, filesSection, writerLang } = require('./golda-files.js');
+// Wave 3's long work (projects over days, call recordings), one registry; hidden until it says WORK_READY.
+const { WORK_TOOL_DEFS, WORK_READ_TOOLS, WORK_TOOL_ACTION, workTools, workSection, MODULES: WORK_MODULES } = require('./golda-work.js');
 // A PDF's text layer, page by page, for a PDF too big to be shown whole.
 const { pdfText } = require('./fifa-library.js');
 const { reviewTools, reviewSection, approvedRules, rulesSection, PROMPT_RULES_TOOL_DEF } = require('./golda-review.js');
@@ -85,6 +87,8 @@ const READ_MAX = 20 * 1024 * 1024;   // largest stored file Golda will read (byt
 const PDF_MAX_BYTES = 20 * 1024 * 1024;
 const PDF_MAX_PAGES = 100;
 const PDF_TEXT_MAX = 200000;
+// A call recording reaches the model as its transcript, for its own turn only, cut like a text file.
+const TRANSCRIPT_MAX = 200000;
 
 const COLLECTIONS = {
   players: { label: 'player', nameField: 'fullName' },
@@ -108,6 +112,9 @@ const READ_ONLY = {
   igPosts: { label: 'Instagram post', nameField: 'caption' },
 };
 const ALL = { ...COLLECTIONS, ...READ_ONLY };
+// Written by wave 3's own tools (lib/golda-work.js) through audit(); undo_last may put
+// them back, but the generic tools (search, list, get, create, update, delete) never reach them.
+const UNDO_ONLY = new Set(['interactions', 'golda_projects']);
 const FILE_FIELDS = ['contractFiles', 'passportFiles', 'reprFiles', 'photoFiles'];
 // Fields a tool may never set directly; the server owns them.
 const PROTECTED = ['createdAt', 'createdBy', 'updatedAt', 'lastEditedAt', 'lastEditedBy', 'lastEditedByName', 'id',
@@ -261,6 +268,26 @@ function fileBlocks(dataUrl, label, name = '') {
   return null;
 }
 
+// A call recording (lib/golda-recording.js) comes as media = { transcript, recording }:
+// no file, only its words, for this turn. They are never stored, logged or returned.
+const isRecordingMedia = (media) => Boolean(media && typeof media.transcript === 'string');
+const TRANSCRIPT_HEAD = 'Call recording transcript — for this turn only, not saved';
+function transcriptBlocks(transcript) {
+  const text = String(transcript || '');
+  if (!text.trim()) return null;
+  const cut = text.length > TRANSCRIPT_MAX ? ` (cut at ${TRANSCRIPT_MAX} characters; the rest of the call is not shown)` : '';
+  return [{ type: 'text', text: `${TRANSCRIPT_HEAD}${cut}:\n${text.slice(0, TRANSCRIPT_MAX)}` }];
+}
+
+// What the model sees of the message's media: the transcript of a recording,
+// or the file itself (fileBlocks); null when there is nothing to show.
+function mediaBlocks(media) {
+  if (!media) return null;
+  if (isRecordingMedia(media)) return transcriptBlocks(media.transcript);
+  if (!media.buffer) return null;
+  return fileBlocks(`data:${media.mimeType};base64,${media.buffer.toString('base64')}`, `The file sent with this message (${media.filename}):`, media.filename);
+}
+
 // The app computes `league` on save (Players.js / Pipeline.js); mirror it so
 // lists and filters keep working for records Golda writes.
 function withLeague(col, data, before = {}) {
@@ -408,7 +435,7 @@ ${researchSection()}
 ${outreachSection(channel)}
 ${networkSection(identity.role)}
 ${radarSection(identity.role)}
-${[dealSection(identity.role), regulationSection(), fifaSection(identity.role), filesSection(identity.role, channel), reviewSection(identity.role)].filter(Boolean).join('\n')}
+${[dealSection(identity.role), regulationSection(), fifaSection(identity.role), filesSection(identity.role, channel), workSection(identity.role, channel), reviewSection(identity.role)].filter(Boolean).join('\n')}
 ${voiceSection(channel) ? `${voiceSection(channel)}\n` : ''}- "מה האחרון שכתבנו עם <מועדון>" / "מה כתבו לנו מ…" / the last e-mails with a club, a contact or about a deal → mail_recent (admins and managers; read-only, from the mail the CRM keeps). Answer with the date, who wrote to whom, the subject and the snippet, newest first, and the Gmail link. You never send or answer mail.
 - "מה השתנה…" / what changed (this week, since yesterday, on a player, by someone) → changes. "מה המצב" / the big picture → overview.
 - "ספרי לי על <שחקן>" / "מה המצב של…" / before a call or meeting about a player → find the player, then player_brief (one call has everything), plus a short web search for recent news when useful. Answer as a briefing: who he is and where he stands, the dates that matter with days left, deals and fits, the next games, what is missing, and "*מה עכשיו:*". The same for a club with club_brief ("מה יש לנו עם מכבי…").
@@ -566,6 +593,15 @@ Object.assign(TOOL_ACTION, FIFA_TOOL_ACTION);
 TOOLS.push(...FILE_TOOL_DEFS);
 FILE_READ_TOOLS.forEach((n) => READ_TOOLS.add(n));
 Object.assign(TOOL_ACTION, FILE_TOOL_ACTION);
+// Wave 3 (lib/golda-work.js): projects and call recordings; nothing while WORK_READY is false.
+// A name one of its packages took from the tools above fails on load, flag on or off.
+{
+  const taken = WORK_MODULES.flatMap((m) => m.TOOL_DEFS.map((t) => t.name)).filter((n) => TOOLS.some((t) => t.name === n));
+  if (taken.length) throw new Error(`golda-work: name already used by Golda's tools: ${taken.join(', ')}`);
+}
+TOOLS.push(...WORK_TOOL_DEFS);
+WORK_READ_TOOLS.forEach((n) => READ_TOOLS.add(n));
+Object.assign(TOOL_ACTION, WORK_TOOL_ACTION);
 // The app has no voice notes, so voice_reply is offered on WhatsApp only.
 const toolsFor = (role, channel = 'whatsapp') => TOOLS.filter((t) => (READ_TOOLS.has(t.name) || can(role, TOOL_ACTION[t.name])) && !(t.name === 'voice_reply' && channel === 'app'));
 // Anthropic-hosted tools; they run server-side, nothing to implement here.
@@ -632,11 +668,18 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
   };
   // Writes are stamped with the person Golda acts for; the name says it was Golda.
   const who = { email: identity.email || OWNER_EMAIL, name: `${sender} (${assistantName})` };
-  const audit = (entry) => db.collection('audit').add({
-    ...entry, fields: Object.keys(entry.after || entry.before || {}).slice(0, 50),
-    by: who.email, byName: who.name, via: 'golda', channel, actor: 'golda', onBehalfOf: identity.email || '',
-    sender, phone: identity.phone || '', at: FieldValue.serverTimestamp(), undone: false,
-  });
+  // batch: rows written with the same id are one change for undo_last, which
+  // takes them all back, newest first (batchSeq keeps their order within the turn).
+  let batchSeq = 0;
+  const audit = (entry, batch) => {
+    const b = batch || entry.batch;
+    return db.collection('audit').add({
+      ...entry, fields: Object.keys(entry.after || entry.before || {}).slice(0, 50),
+      by: who.email, byName: who.name, via: 'golda', channel, actor: 'golda', onBehalfOf: identity.email || '',
+      sender, phone: identity.phone || '', at: FieldValue.serverTimestamp(), undone: false,
+      ...(b ? { batch: String(b), batchSeq: ++batchSeq } : {}),
+    });
+  };
   const need = (action) => { if (!can(role, action)) throw new Error(`${sender} is a ${role} and may not ${action} here`); };
   const colOk = (c) => { if (!COLLECTIONS[c]) throw new Error(READ_ONLY[c] ? `${c} is read-only` : `unknown collection ${c}`); return db.collection(physical(c)); };
   const readOk = (c) => { if (!ALL[c]) throw new Error(`unknown collection ${c}`); return db.collection(physical(c)); };
@@ -645,7 +688,11 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
   const clean = (data) => { const o = { ...(data || {}) }; for (const k of PROTECTED) delete o[k]; if (!can(role, 'money')) delete o.payments; return o; };
   // Money is for admins only: a deal read by anyone else comes without its payments.
   const noMoney = (col, d) => { if (physical(col) === 'deals' && !can(role, 'money')) delete d.payments; return d; };
-  const state = { pendingDeletes: normalizePending(session), changed: false, outFiles: [], outLinks: [], outVoice: null };
+  // pending: the drafts of wave 3 waiting for a yes (lib/golda-work.js), saved on the session by the worker.
+  const state = { pendingDeletes: normalizePending(session), changed: false, outFiles: [], outLinks: [], outVoice: null,
+    pending: { ...((session && session.pending) || {}) } };
+  // A call recording is words for this turn, not a file: the tools that keep or send a file get none.
+  const fileMedia = isRecordingMedia(media) ? null : media;
 
   async function search({ query, collection }) {
     const cols = collection ? [collection] : Object.keys(ALL);
@@ -883,6 +930,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
 
   async function attachFile({ playerId, field, name, mode }) {
     need('edit');
+    if (isRecordingMedia(media)) throw new Error('this message carried a call recording: it is never kept, so there is no file to attach');
     if (!media) throw new Error('no file was sent with this message; ask the writer to send it again');
     if (media.buffer.length > FILE_MAX) throw new Error('file is over 15 MB, the CRM limit');
     const ref = db.collection('players').doc(playerId);
@@ -930,11 +978,37 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
       .sort((a, b) => (b.data().at?.toMillis?.() || 0) - (a.data().at?.toMillis?.() || 0));
     if (!open.length) return { nothingToUndo: true };
     const last = open[0];
+    // One change of wave 3 (a call note with its touch and tasks, a project with its tasks)
+    // is several rows with one batch id: all of them go back, newest first.
+    const batch = last.data().batch;
+    if (batch) {
+      const rows = open.filter((d) => d.data().batch === batch)
+        .sort((a, b) => (b.data().batchSeq || 0) - (a.data().batchSeq || 0) || (b.data().at?.toMillis?.() || 0) - (a.data().at?.toMillis?.() || 0));
+      const undone = [];
+      for (const row of rows) {
+        const e = row.data();
+        await reverse(e);
+        await row.ref.update({ undone: true, undoneAt: FieldValue.serverTimestamp(), undoneBy: who.email });
+        undone.push({ undone: e.action, collection: e.collection, id: e.docId });
+      }
+      state.changed = true;
+      return { undone: 'batch', batch, count: undone.length, changes: undone };
+    }
     const e = last.data();
-    const ref = colOk(e.collection).doc(e.docId);
+    await reverse(e);
+    await last.ref.update({ undone: true, undoneAt: FieldValue.serverTimestamp(), undoneBy: who.email });
+    state.changed = true;
+    return { undone: e.action, collection: e.collection, id: e.docId, restored: e.before };
+  }
+
+  // Puts one audited write back. The wave 3 collections (a call note in interactions, a
+  // project in golda_projects) are reachable here only, never through the generic tools.
+  async function reverse(e) {
+    const ref = (UNDO_ONLY.has(e.collection) ? db.collection(e.collection) : colOk(e.collection)).doc(e.docId);
     const stamp = { updatedAt: FieldValue.serverTimestamp(), lastEditedAt: FieldValue.serverTimestamp(), lastEditedBy: who.email, lastEditedByName: who.name };
     if (e.action === 'create') {
-      if (SOFT_DELETE.has(physical(e.collection))) await ref.update({ deletedAt: FieldValue.serverTimestamp(), deletedBy: who.email, ...stamp });
+      // A project goes to the recycle bin like the CRM's records; a call note made by mistake is gone.
+      if (SOFT_DELETE.has(physical(e.collection)) || e.collection === 'golda_projects') await ref.update({ deletedAt: FieldValue.serverTimestamp(), deletedBy: who.email, ...stamp });
       else await ref.delete();
     } else if (e.action === 'delete') {
       const { deletedAt: _a, deletedBy: _b, ...was } = e.before || {};
@@ -945,9 +1019,6 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
       for (const [k, v] of Object.entries(e.before || {})) restore[k] = v === null ? FieldValue.delete() : v;
       await ref.update({ ...restore, ...stamp });
     }
-    await last.ref.update({ undone: true, undoneAt: FieldValue.serverTimestamp(), undoneBy: who.email });
-    state.changed = true;
-    return { undone: e.action, collection: e.collection, id: e.docId, restored: e.before };
   }
 
   async function suggestMatches({ requirementId, n }) {
@@ -983,12 +1054,12 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
   const impl = { search, list, get, read_file: readFile, player_pdf: playerPdf, rename_file: renameFile, create, update, delete: del, attach_file: attachFile, remove_file: removeFile, undo_last: undoLast,
     suggest_matches: suggestMatches, alerts_today: alertsToday, sync_fixtures: syncFixtures,
     ...insightTools({ db }), ...memoryTools({ db, identity }), ...briefTools({ db }), transfer_windows: async (input = {}) => transferWindowsAnswer(db, input, new Date()),
-    ...youtubeTools({ db, admin, identity, media, session, channel, role, writerTexts, resolve: async (c, id) => {
+    ...youtubeTools({ db, admin, identity, media: fileMedia, session, channel, role, writerTexts, resolve: async (c, id) => {
       const s = await readOk(c).doc(id).get();
       if (!s.exists || !belongs(c, s.data())) throw new Error('not found');
       return { id: s.id, ...s.data() };
     } }),
-    ...websiteTools({ db, admin, identity, media, session, channel, role, state }),
+    ...websiteTools({ db, admin, identity, media: fileMedia, session, channel, role, state }),
     ...dailyQuestionTools({ db, admin, identity, role, channel }), ...checklistTools({ db }),
     ...matchReportTools({ db, admin, identity, role, channel, update }),
     ...playerPageTools({ db, admin, identity, role, channel }),
@@ -1000,13 +1071,15 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     ...voiceTools({ identity, channel, turnText, state, db }),
     ...networkTools({ db, identity, role, update }),
     ...mailTools({ db, identity, role }),
-    ...instagramTools({ db, identity, role, media, state }),
+    ...instagramTools({ db, identity, role, media: fileMedia, state }),
     ...visualTools({ db, state }) };
   Object.assign(impl, radarTools({ db, identity, role }));   // Golda 3.0: the market radar
   Object.assign(impl, researchTools({ db, identity, role, channel, state }));
   Object.assign(impl, dealTools({ db, identity, role }), regulationTools({ db, role, can }), reviewTools({ db, identity, role }));
-  Object.assign(impl, fifaTools({ db, identity, role, can, channel, state, media }));
-  Object.assign(impl, fileTools({ db, identity, role, can, channel, state, media, lang: writerLang(turnText) }));
+  Object.assign(impl, fifaTools({ db, identity, role, can, channel, state, media: fileMedia }));
+  Object.assign(impl, fileTools({ db, identity, role, can, channel, state, media: fileMedia, lang: writerLang(turnText) }));
+  // Wave 3 (lib/golda-work.js): the one ctx its packages build on, the recording's transcript included.
+  Object.assign(impl, workTools({ db, admin, identity, role, can, channel, session, state, media, lang: writerLang(turnText), audit, turnId: session.turn }));
   return { state, run: async (name, input) => {
     if (!impl[name]) throw new Error(`unknown tool ${name}`);
     const out = await impl[name](input || {});
@@ -1061,7 +1134,10 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
   }
   const userText = (text || '').trim() || (media ? '(sent a file without text)' : '');
   const isVideo = media && /^video\//.test(media.mimeType || '');
-  const fileNote = !media ? '' : isVideo
+  const recording = isRecordingMedia(media) ? media.recording || {} : null;
+  const fileNote = !media ? '' : recording
+    ? `\n[Call recording${recording.minutes ? ` (${recording.minutes} min)` : ''}: its transcript is shown to you below for this message only and is not kept; the recording itself is not kept either, so there is no file to attach]`
+    : isVideo
     ? `\n[Attached video: ${media.filename} (${media.mimeType}, ${Math.round(media.buffer.length / 104857.6) / 10} MB) — you cannot watch it; youtube_upload (action=draft) in this message can send it to the YouTube channel]`
     : `\n[Attached file: ${media.filename} (${media.mimeType}, ${Math.round(media.buffer.length / 1024)} KB) — available to attach_file in this message${identity.role === 'admin' && /^image\/(jpeg|png|webp)$/.test(media.mimeType || '') ? '; website_edit (photo: "attached") in this message can make it a player\'s card photo on the website' : ''}]`;
   // The words of this turn, kept apart: the file itself is shown to the model below but never goes into the stored history.
@@ -1070,7 +1146,8 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
   const armedNote = pendingNote(tools.state.pendingDeletes);
   const current = { role: 'user', content: currentText + armedNote };
   // A PDF or photo sent with the message is also shown to Claude directly.
-  const seen = media ? fileBlocks(`data:${media.mimeType};base64,${media.buffer.toString('base64')}`, `The file sent with this message (${media.filename}):`, media.filename) : null;
+  // A call recording's transcript, the same way: for this turn only, never in the history.
+  const seen = mediaBlocks(media);
   if (messages.length && messages[messages.length - 1].role === 'user') messages[messages.length - 1].content += `\n${current.content}`;
   else messages.push(current);
   if (seen) {
@@ -1148,7 +1225,7 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
   if (!reply) reply = `${sender}, משהו השתבש באמצע ולא סיימתי. אפשר לנסח שוב?`;
   reply = rtlScores(reply);   // "ניצחון 2-1" / "فوز 2-1": our 2 shows on the right, as Hebrew, Arabic and Persian read
   return { reply, pendingDeletes: tools.state.pendingDeletes, changed: tools.state.changed, userText: currentText, usage, files: tools.state.outFiles,
-    pendingOutreach: tools.state.pendingOutreach, links: tools.state.outLinks, voice: tools.state.outVoice };
+    pendingOutreach: tools.state.pendingOutreach, links: tools.state.outLinks, voice: tools.state.outVoice, pending: tools.state.pending };
 }
 
-module.exports = { runAgent, createTools, TOOLS, toolsFor, COLLECTIONS, MAIN_TOPIC, MODEL, EFFORT, chooseEffort, systemPrompt, _internal: { withLeague, freeAgentRules, validate, cleanContractTerms, norm, matches, fileBlocks, armDeletes, armedFor, normalizePending, cancelDeletes, pendingNote, labelOf, pdfBlocks, pdfPageCount } };
+module.exports = { runAgent, createTools, TOOLS, toolsFor, COLLECTIONS, MAIN_TOPIC, MODEL, EFFORT, chooseEffort, systemPrompt, _internal: { withLeague, freeAgentRules, validate, cleanContractTerms, norm, matches, fileBlocks, armDeletes, armedFor, normalizePending, cancelDeletes, pendingNote, labelOf, pdfBlocks, pdfPageCount, mediaBlocks, transcriptBlocks, isRecordingMedia, TRANSCRIPT_MAX, TRANSCRIPT_HEAD, UNDO_ONLY } };

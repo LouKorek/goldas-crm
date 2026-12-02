@@ -15,3 +15,5 @@ export * from './registrationPeriods.js';
 export * from './eligibility.js';
 export * from './transferChecklist.js';
 export * from './dealSimulator.js';
+export * from './projects.js';
+export * from './projectProgress.js';

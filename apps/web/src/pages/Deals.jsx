@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { listenCollection, PATHS } from 'lib/db';
 import { listenPlayers, promoteToRepresented } from 'data/players';
 import { listenDeals, openDeal, advanceDeal, checkTransition, reopenDeal, withPlayerMarket } from 'data/deals';
-import { listenInteractions, addInteraction } from 'data/interactions';
+import { listenInteractions, addInteraction, kindLabel } from 'data/interactions';
 import { fmtDate } from 'lib/constants';
 import { useRole, useCan } from 'lib/roleContext';
 import { t, tv, fmtDateTime, relDays, tl, getLang, unitFor } from 'lib/i18n';
@@ -100,7 +100,7 @@ function DealDrawer({ deal, players, clubs = [], deals = [], onClose }) {
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
         <span className="badge" style={{ background: 'var(--gold-dim)', color: 'var(--gold)', fontSize: 12 }}>{stageLabel(deal.stage)}</span>
         <Days deal={deal} />
-        {deal.closedAt && <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{t('Closed')} · {fmtDate(deal.closedAt.slice(0, 10))}</span>}
+        {deal.closedAt && <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{t('Closed on {date}', { date: fmtDate(deal.closedAt.slice(0, 10)) })}</span>}
         <span style={{ flex: 1 }} />
         {deal.playerId && <Link to={`/players/${deal.playerId}`} style={{ fontSize: 11, color: 'var(--gold)', textDecoration: 'none' }}>{t('Player 360')} ↗</Link>}
       </div>
@@ -142,7 +142,7 @@ function DealDrawer({ deal, players, clubs = [], deals = [], onClose }) {
           {interactions.length === 0 ? <p style={{ color: 'var(--text-3)', fontSize: 12.5 }}>{t('No interactions yet.')}</p> : interactions.slice(0, 30).map((x) => (
             <div key={x.id} style={{ display: 'flex', gap: 10, padding: '6px 0', borderBottom: '1px solid var(--rule)', fontSize: 12.5 }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)', minWidth: 92 }}>{fmtDateTime(x.at)}</span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--gold)', minWidth: 56, paddingTop: 2 }}>{t(x.kind)}</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--gold)', minWidth: 56, paddingTop: 2 }}>{kindLabel(x.kind)}</span>
               <span style={{ flex: 1, overflowWrap: 'anywhere' }}>{x.text}</span>
             </div>
           ))}

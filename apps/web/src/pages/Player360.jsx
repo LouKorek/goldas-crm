@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { listenCollection, PATHS, renameFile, updateDoc_ } from 'lib/db';
 import { listenPlayers } from 'data/players';
 import { listenDeals } from 'data/deals';
-import { listenInteractions, addInteraction } from 'data/interactions';
+import { listenInteractions, addInteraction, kindLabel } from 'data/interactions';
 import { calcAge, fmtDate } from 'lib/constants';
 import { daysAway } from 'lib/alerts';
 import { useRole } from 'lib/roleContext';
@@ -18,6 +18,7 @@ import PlayerLinks from 'components/player/PlayerLinks';
 import PlayerAgreements from 'components/player/PlayerAgreements';
 import { PlayerCard, StatTile } from 'components/player/PlayerCard';
 import MonthlyReportDialog from 'components/player/MonthlyReportDialog';
+import ProjectsCard from 'components/ProjectsCard';
 
 // One screen for a player: profile, contract and representation countdown,
 // documents, matches, open deals, the interaction timeline, related tasks
@@ -372,6 +373,9 @@ export default function Player360() {
           ))}
         </Card>
 
+        {/* Golda's projects for this player (a club search...), only when he has one. */}
+        <ProjectsCard playerId={p.id} />
+
         <Card title={t('Timeline')}>
           {canEdit && (
             <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
@@ -382,7 +386,7 @@ export default function Player360() {
           {timeline.length === 0 ? <p style={{ color: 'var(--text-3)', fontSize: 12.5 }}>{t('No interactions yet.')}</p> : timeline.slice(0, 30).map((x) => (
             <div key={x.id} style={{ display: 'flex', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--rule)', fontSize: 13 }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)', minWidth: 92, paddingTop: 2 }}>{fmtDateTime(x.at)}</span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--gold)', minWidth: 56, paddingTop: 3 }}>{t(x.kind)}</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--gold)', minWidth: 56, paddingTop: 3 }}>{kindLabel(x.kind)}</span>
               <span style={{ flex: 1, overflowWrap: 'anywhere' }}>{x.text}{x.by ? <span style={{ color: 'var(--text-3)', fontSize: 11 }}> · {x.by.split('@')[0]}</span> : null}</span>
             </div>
           ))}
