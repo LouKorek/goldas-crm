@@ -78,6 +78,9 @@ const JOB_EN = {
   'golda-radar': ['Golda’s market radar (news, injuries, coaches)', 'Every 3 hours, 07:00–22:00'],
   'migrate': ['Data migrations', 'After every deploy'],
   'golda-research': ['Golda’s in-depth research (PDF)', 'On request; a stuck research is checked every 10 minutes'],
+  'fifa-windows': ['FIFA transfer windows check', 'Weekly, Monday 04:00 UTC'],
+  'fifa-watch': ['FIFA library watch', 'Weekly, Monday 04:30 UTC'],
+  'fifa-checklist': ['Transfer checklists before a window closes', 'Daily, 04:15 UTC'],
 };
 const jobLabel = (j) => tl({ he: j.he, en: JOB_EN[j.name]?.[0] || j.name });
 const jobWhen = (j) => (j.when ? tl({ he: j.when, en: JOB_EN[j.name]?.[1] || j.when }) : '');

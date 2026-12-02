@@ -231,13 +231,17 @@ test('eval 11: the cap on an agent\'s fee: shown as suspended, with FIFA\'s noti
   assert.ok(!/\d+\s*%/.test(ifa.text), 'and no percentage there either');
 });
 
-test('eval 12: a deal in Israel: the Israeli windows are said to be unchecked, never stated', async () => {
+test('eval 12: a deal in Israel: the IFA\'s own decision is said to be unchecked; a date comes only from the windows store, with its source', async () => {
   const r = await ask('עד מתי אפשר לרשום את דנה בהפועל חדרה?', { calls: [{ tool: 'regulation_check', input: { dealId: 'd1' } }] });
   const out = r.results[0].out;
   assertFlags(out);
   const israel = out.notVerified.find((n) => n.id === 'windows_israel');
   assert.ok(israel && /football\.org\.il/.test(israel.checkIn.url));
-  assert.ok(!out.flags.some((f) => f.id === 'window_league' && /Israel/.test(f.text)), 'no Israeli window date comes from the league table');
+  // The store (B) holds FIFA's dates for Israel and an unofficial claim that differs: a flag names its source and the disagreement.
+  for (const f of out.flags.filter((x) => x.id === 'window_league' && /Israel/.test(x.text))) {
+    assert.match(f.text, /המקור: עמוד חלונות ההעברות של פיפ"א/, 'never from the old league table');
+    assert.match(f.text, /המקורות לא מסכימים/);
+  }
 });
 
 test('eval 13: with no player, deal or topic there is nothing to point at, and she is told so', async () => {

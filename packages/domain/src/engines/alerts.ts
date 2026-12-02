@@ -10,7 +10,7 @@ import { paymentRows, describePayment, PAYMENT_DUE_SOON_DAYS, type Payment } fro
 export type AlertType =
   | 'contract' | 'repr' | 'passport' | 'birthday' | 'match'
   | 'deal_stale' | 'requirement_expired' | 'task_overdue' | 'job_failed' | 'sync_mismatch'
-  | 'payment_late' | 'payment_due';
+  | 'payment_late' | 'payment_due' | 'fifa_update';
 export type Severity = 'critical' | 'warning' | 'info' | 'gold';
 
 export interface AlertSettings {
@@ -39,7 +39,11 @@ export interface Alert {
   dueDate: string | null;
   overdue: boolean;
   /** Who or what the alert is about. */
-  subject: { kind: 'player' | 'deal' | 'requirement' | 'task' | 'job' | 'match'; id: string; name: string };
+  subject: {
+    kind: 'player' | 'deal' | 'requirement' | 'task' | 'job' | 'match' | 'finding'; id: string; name: string;
+    /** finding: who wrote it (fifa-windows, fifa-watch, deal-desk), and the deal it is about, when one. */
+    source?: string; dealId?: string;
+  };
   /** The fact behind the alert, Hebrew and English. */
   proof: { he: string; en: string };
   /** The record itself, for screens that render details. */
@@ -67,7 +71,16 @@ export interface AlertsInput {
    * money: can(role, 'money').
    */
   money?: boolean;
+  /**
+   * Open FIFA findings (fifa_findings, mirrored to app_meta/fifaFindings): a
+   * window to re-confirm, sources that disagree, a new edition in FIFA's
+   * library, a deal with open checklist items before its window closes.
+   */
+  findings?: Array<Record<string, unknown>>;
 }
+
+/** A FIFA finding is on the bell for this many days after it was written, unless closed earlier. */
+export const FIFA_FINDING_DAYS = 14;
 
 export interface AlertsResult {
   alerts: Alert[];
@@ -242,6 +255,21 @@ export function computeAlerts(input: AlertsInput): AlertsResult {
     });
   }
 
+  // FIFA findings (the wave's weekly and daily jobs): recent open ones only, newest first.
+  const findingMs = FIFA_FINDING_DAYS * 86400000;
+  for (const f of input.findings ?? []) {
+    if (str(f.state || 'open') !== 'open') continue;
+    const at = millis(f.createdAt);
+    if (at == null || now.getTime() - at > findingMs) continue;
+    const sev = str(f.severity);
+    const title = str(f.title);
+    alerts.push({
+      type: 'fifa_update', severity: sev === 'critical' || sev === 'warning' ? sev : 'info', days: null, dueDate: null, overdue: false,
+      subject: { kind: 'finding', id: str(f.id), name: title, source: str(f.source), ...(f.dealId ? { dealId: str(f.dealId) } : {}) }, record: f,
+      proof: { he: `עדכון FIFA: ${title}`, en: `FIFA update: ${title}` },
+    });
+  }
+
   // Money owed on a deal: late every day until paid; due a week before and on
   // the day. Not Relevant deals' unpaid money is out (finance.ts).
   if (input.money) {
@@ -262,7 +290,7 @@ export function computeAlerts(input: AlertsInput): AlertsResult {
   const order: Record<Severity, number> = { critical: 0, warning: 1, gold: 2, info: 3 };
   alerts.sort((a, b) => order[a.severity] - order[b.severity] || (a.days ?? 0) - (b.days ?? 0));
 
-  const byType = Object.fromEntries((['contract', 'repr', 'passport', 'birthday', 'match', 'deal_stale', 'requirement_expired', 'task_overdue', 'job_failed', 'sync_mismatch', 'payment_late', 'payment_due'] as AlertType[])
+  const byType = Object.fromEntries((['contract', 'repr', 'passport', 'birthday', 'match', 'deal_stale', 'requirement_expired', 'task_overdue', 'job_failed', 'sync_mismatch', 'payment_late', 'payment_due', 'fifa_update'] as AlertType[])
     .map((k) => [k, alerts.filter((a) => a.type === k)])) as Record<AlertType, Alert[]>;
   // Matches are information, not action; the total counts what needs doing.
   const total = alerts.filter((a) => a.type !== 'match').length;
@@ -271,8 +299,10 @@ export function computeAlerts(input: AlertsInput): AlertsResult {
 
 /**
  * The page an alert is about, as an app path: the player, the deal on the
- * Deals board, the requirement, the task list, the calendar. The app's alert
- * rows and the phone notifications (netlify/functions/lib/push.js) both open it.
+ * Deals board, the requirement, the task list, the calendar; a FIFA finding
+ * opens the library (FIFA's documents), its deal (a checklist) or the transfer
+ * windows. The app's alert rows and the phone notifications
+ * (netlify/functions/lib/push.js) both open it.
  */
 export function alertPath(a: Pick<Alert, 'subject'>): string {
   const id = encodeURIComponent(a.subject.id);
@@ -282,6 +312,9 @@ export function alertPath(a: Pick<Alert, 'subject'>): string {
     case 'requirement': return `/market/requirements?req=${id}`;
     case 'task': return '/tasks';
     case 'match': return '/calendar';
+    case 'finding':
+      if (a.subject.dealId) return `/market/deals?deal=${encodeURIComponent(a.subject.dealId)}`;
+      return /library|watch/.test(a.subject.source || '') ? '/fifa/library' : '/fifa/windows';
     default: return '/home/today';
   }
 }

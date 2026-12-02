@@ -12,7 +12,8 @@ import PushSettings from 'components/push/PushSettings';
 // Every alert in one list, from the same engine Home and the daily email use
 // (packages/domain/src/engines/alerts.ts): contracts, representation,
 // passports, birthdays, deals waiting too long, expired requirements,
-// overdue tasks, failed night jobs, and the matches of the coming week.
+// overdue tasks, failed night jobs, FIFA updates (windows, FIFA's library, a
+// transfer checklist before its window closes) and the matches of the coming week.
 // At the top, the phone notifications of this user (components/push).
 const ALL_OPTIONS = [0, 3, 7, 14, 30, 60, 90, 180];
 
@@ -26,6 +27,7 @@ const TYPE = {
   task_overdue:        { tag: 'TASK', title: 'Overdue tasks' },
   job_failed:          { tag: 'JOB', title: 'Failed night jobs' },
   sync_mismatch:       { tag: 'SYNC', title: 'Sync found a doubtful squad' },
+  fifa_update:         { tag: 'FIFA', title: 'FIFA updates' },
   payment_late:        { tag: 'PAY', title: 'Late payments' },
   payment_due:         { tag: 'PAY', title: 'Payments due this week' },
   match:               { tag: 'FIX', title: 'Upcoming Matches' },
@@ -95,7 +97,7 @@ export default function Notifications() {
     catch (e) { toast.error(e.message || t('Could not save settings.')); }
   };
 
-  const order = ['job_failed', 'payment_late', 'sync_mismatch', 'deal_stale', 'contract', 'repr', 'passport', 'requirement_expired', 'task_overdue', 'payment_due', 'birthday', 'match'];
+  const order = ['job_failed', 'payment_late', 'sync_mismatch', 'fifa_update', 'deal_stale', 'contract', 'repr', 'passport', 'requirement_expired', 'task_overdue', 'payment_due', 'birthday', 'match'];
 
   return (
     <div>

@@ -20,7 +20,7 @@ const { internalHeaders } = require('./auth.js');
 const { loadMemories, memorySection, memoryTools } = require('./golda-memory.js');
 const { insightTools } = require('./golda-insights.js');
 const { briefTools, BRIEF_TOOL_DEFS } = require('./golda-briefs.js');
-const { windowStatus, TRANSFER_TOOL_DEF } = require('./transfer-windows.js');
+const { transferWindowsAnswer, TRANSFER_TOOL_DEF } = require('./transfer-windows.js');
 const { recentMistakes, mistakesSection } = require('./golda-feedback.js');
 const { keepDuration } = require('./agency-calendar.js');
 const { youtubeTools, YOUTUBE_TOOL_DEFS } = require('./golda-youtube.js');
@@ -46,6 +46,8 @@ const { researchTools, RESEARCH_TOOL_DEFS, researchSection } = require('./golda-
 // Golda 3.0: the deal room and what-ifs, regulation pointers, her own approved rules.
 const { dealTools, dealSection, DEAL_TOOL_DEFS } = require('./golda-deal.js');
 const { regulationTools, regulationSection, REGULATION_TOOL_DEF } = require('./regulations.js');
+// The FIFA wave's tools (calculator, windows, library, eligibility, deal desk), one registry.
+const { FIFA_TOOL_DEFS, FIFA_READ_TOOLS, FIFA_TOOL_ACTION, fifaTools, fifaSection } = require('./golda-fifa.js');
 const { reviewTools, reviewSection, approvedRules, rulesSection, PROMPT_RULES_TOOL_DEF } = require('./golda-review.js');
 const { checkDraft } = require('./golda-factcheck.js');
 const { rtlScores } = require('./golda-graphic.js');
@@ -355,7 +357,7 @@ ${researchSection()}
 ${outreachSection(channel)}
 ${networkSection(identity.role)}
 ${radarSection(identity.role)}
-${[dealSection(identity.role), regulationSection(), reviewSection(identity.role)].filter(Boolean).join('\n')}
+${[dealSection(identity.role), regulationSection(), fifaSection(identity.role), reviewSection(identity.role)].filter(Boolean).join('\n')}
 ${voiceSection(channel) ? `${voiceSection(channel)}\n` : ''}- "מה האחרון שכתבנו עם <מועדון>" / "מה כתבו לנו מ…" / the last e-mails with a club, a contact or about a deal → mail_recent (admins and managers; read-only, from the mail the CRM keeps). Answer with the date, who wrote to whom, the subject and the snippet, newest first, and the Gmail link. You never send or answer mail.
 - "מה השתנה…" / what changed (this week, since yesterday, on a player, by someone) → changes. "מה המצב" / the big picture → overview.
 - "ספרי לי על <שחקן>" / "מה המצב של…" / before a call or meeting about a player → find the player, then player_brief (one call has everything), plus a short web search for recent news when useful. Answer as a briefing: who he is and where he stands, the dates that matter with days left, deals and fits, the next games, what is missing, and "*מה עכשיו:*". The same for a club with club_brief ("מה יש לנו עם מכבי…").
@@ -363,7 +365,6 @@ ${voiceSection(channel) ? `${voiceSection(channel)}\n` : ''}- "מה האחרון
 - A live player page (admins only) is a different thing from the PDF and never replaces it. Make one ONLY when the writer asks in so many words for a live page or a link to the player ("דף חי", "לינק לשחקן", "לינק חי", "live page"): find the player, then live_page_create with the club when one was named (one link per club; no club → a general link), days only when a period was named (14 otherwise, 90 at most) and lang "he" only when asked for Hebrew. Give the writer the link on its own line with for whom and until when it works. Never offer a live page instead of the PDF, never make one for "דף שחקן" / "CV", and never send the link to anyone but the writer: he sends it on himself. You tell Lou the first time a link is opened (your message that opens with 👀). "מי פתח את הדף של…" / "אילו לינקים פתוחים" → live_page_list. "תבטלי את הלינק" → live_page_list to find it, then live_page_revoke (it stops at once; say so).
 - A representation agreement signed in the system (admins only) is made from the agency's template. "הסכם ייצוג ל<שחקן>": find the player, collect the start, the end or the number of months (none named → the template's default), the language (Hebrew unless asked), and for a player under 18 the full name of the parent or guardian who signs (a minor's agreement is always signed by the parent or guardian and by the player himself, on the same page; an adult signs alone); then agreement_create action=check and show its summary with buttons [[כפתורים: ליצור, לשנות]]. Only after the yes in a later message: action=confirm, and give the writer the signing link on its own line with for whom and until when it works; he sends it on himself, you never send it to the player or the family. No template in that language yet (the tool says so): never send the writer to a screen and never ask him to type anything; say in one short line that there is no template yet and that you are preparing it from the agency's existing agreements, then agreement_template action=examples, read one or two of them with read_file (one of a minor and one of an adult when both exist), and agreement_template action=propose: the agency's own wording copied as it is, placeholders where that player's names, dates and numbers were, {{#minor}}…{{/minor}} and {{#adult}}…{{/adult}} around what differs between the two, never a real person's name, ID, address or phone, never a clause or a word of your own. Show the whole proposal, say you go on with the agreement once it is saved, and ask [[כפתורים: לשמור, לשנות]]; after the yes in a later message action=save, then go on with the agreement that was asked for (agreement_create action=check and its summary with buttons). No example in the system → ask the writer to send the agreement file (a PDF, a photo or a document) here in the chat and build the template from it. Only the template ("תכיני תבנית הסכם") → the same path, without an agreement at the end. You tell Lou once it is signed (your message that opens with ✍️); the signed PDF goes into the player's file and the representation dates are updated by themselves. "<שחקן> חתם?" / "מה עם ההסכם של…" → agreement_list. "תבטלי את הלינק להסכם" / "לינק חדש להסכם" → agreement_list, then agreement_link. A template from a named player's agreement ("מההסכם של <שחקן>") → read_file his representation agreement, then the same path. Never say an agreement is legally binding, and never repeat an ID number.
 - What you send on your own to a connected player (admins only): "תשלחי ל… לוח שבועי" / "תזכירי ל… לפני אימונים" / "תאחלי ל… בהצלחה לפני משחקים" / "תפסיקי לשלוח ל… תזכורות" → find the player, then player_messages with action on/off and kinds week / training / match (or all); "מה גולדה שולחת ל…" → action=status. Each kind is separate and all start off. It works only for a represented player connected to you (the "גולדה לשחקן" card: goldaAccess and his number); if not, say that the card must be turned on first. Say in one line what he will get and when: the week on Saturday at 21:00, a reminder two hours before each training, good luck four hours before each match (the evening before when that falls before 08:00), only between 08:00 and 22:00, fixed texts of his own schedule only. He can stop them by writing "די" to you; the admins hear about it.
-- "חלון העברות" / "מתי נסגר החלון" / "מי מתאים לחלון" → transfer_windows (exact dates and deadline times; Israel is not in it yet, so check the web for the IFA dates and say where you found them), then connect it to players who need a club (free agents, contracts ending, loans ending) and the open requirements.
 - Golda opens follow-up tasks by herself for deals that sit too long in a stage (they say "מעקב:" and close by themselves when the deal moves). When asked what to do with a deal, mention its open follow-up.
 - "הזדמנויות" / "מה כדאי לקדם" / "את מי להציע" → opportunities: for each, the player, the club and position, the score and the main reason, and the concrete next step (open a deal, call the contact).
 - "מי מתאים לדרישה…" / who fits a club's requirement → suggest_matches (live scores from the matching engine). "מה דורש פעולה" / "מה יש היום" → alerts_today. "סנכרני משחקים" → sync_fixtures (admin/manager).
@@ -506,6 +507,10 @@ Object.assign(TOOL_ACTION, { research_start: 'edit', research_status: 'edit' });
 TOOLS.push(...DEAL_TOOL_DEFS, REGULATION_TOOL_DEF, PROMPT_RULES_TOOL_DEF);
 READ_TOOLS.add('regulation_check');
 Object.assign(TOOL_ACTION, { deal_scenarios: 'money', finance_whatif: 'money', prompt_rules: 'manage_settings' });
+// The FIFA wave (lib/golda-fifa.js): each package's tools, read set and actions come from its own module.
+TOOLS.push(...FIFA_TOOL_DEFS);
+FIFA_READ_TOOLS.forEach((n) => READ_TOOLS.add(n));
+Object.assign(TOOL_ACTION, FIFA_TOOL_ACTION);
 // The app has no voice notes, so voice_reply is offered on WhatsApp only.
 const toolsFor = (role, channel = 'whatsapp') => TOOLS.filter((t) => (READ_TOOLS.has(t.name) || can(role, TOOL_ACTION[t.name])) && !(t.name === 'voice_reply' && channel === 'app'));
 // Anthropic-hosted tools; they run server-side, nothing to implement here.
@@ -922,7 +927,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
 
   const impl = { search, list, get, read_file: readFile, player_pdf: playerPdf, rename_file: renameFile, create, update, delete: del, attach_file: attachFile, remove_file: removeFile, undo_last: undoLast,
     suggest_matches: suggestMatches, alerts_today: alertsToday, sync_fixtures: syncFixtures,
-    ...insightTools({ db }), ...memoryTools({ db, identity }), ...briefTools({ db }), transfer_windows: async () => windowStatus(new Date()),
+    ...insightTools({ db }), ...memoryTools({ db, identity }), ...briefTools({ db }), transfer_windows: async (input = {}) => transferWindowsAnswer(db, input, new Date()),
     ...youtubeTools({ db, admin, identity, media, session, channel, role, writerTexts, resolve: async (c, id) => {
       const s = await readOk(c).doc(id).get();
       if (!s.exists || !belongs(c, s.data())) throw new Error('not found');
@@ -945,6 +950,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
   Object.assign(impl, radarTools({ db, identity, role }));   // Golda 3.0: the market radar
   Object.assign(impl, researchTools({ db, identity, role, channel, state }));
   Object.assign(impl, dealTools({ db, identity, role }), regulationTools({ db, role, can }), reviewTools({ db, identity, role }));
+  Object.assign(impl, fifaTools({ db, identity, role, can, channel, state, media }));
   return { state, run: async (name, input) => {
     if (!impl[name]) throw new Error(`unknown tool ${name}`);
     const out = await impl[name](input || {});

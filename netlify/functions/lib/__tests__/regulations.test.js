@@ -20,7 +20,7 @@ test('the table: every row is dated and sourced, and an unverified row states no
   assert.ok(RULES.length >= 10);
   for (const r of RULES) {
     assert.ok(['verified', 'unverified'].includes(r.status), r.id);
-    assert.ok(['agents', 'minors', 'windows'].includes(r.area), r.id);
+    assert.ok(['agents', 'minors', 'windows', 'training', 'eligibility'].includes(r.area), r.id);
     if (r.status === 'verified') {
       assert.match(r.readOn, /^\d{4}-\d{2}-\d{2}$/, r.id);
       const s = sourceOf(r);
@@ -157,7 +157,7 @@ test('the RSTP rows follow the edition of the day: July 2025 until the end of 20
   const b = of(before, 'rstp_minor_contract');
   assert.equal(b.source.article, 'art. 18 par. 2');
   assert.match(b.he, /מהדורת יולי 2025.*יותר משלוש שנים.*במהדורת ינואר 2027, שבתוקף מ-1\.1\.2027, נוסף לסעיף חריג של עד חמש שנים/);
-  assert.match(b.he, /חוזר של פיפ"א מספטמבר 2026 עם תיקונים ל-RSTP לא נקרא/);
+  assert.match(b.he, /חוזר פיפ"א מס' 1970 מ-1\.9\.2026, עם התיקונים ל-RSTP, נקרא: הוא לא משנה את הסעיף הזה/);
   assert.match(b.source.url, /July-2025-edition\.pdf$/);
   const a = of(after, 'rstp_minor_contract');
   assert.match(a.he, /מהדורת ינואר 2027.*יותר משלוש שנים.*חריג.*עד חמש שנים/);
@@ -172,8 +172,8 @@ test('the RSTP rows follow the edition of the day: July 2025 until the end of 20
     assert.match(f.why, /בחוזה עד 2027-12-31/);
     assert.match(f.source.url, url);
   }
-  // The unread circular is said on every statement of art. 18, in both editions.
-  for (const out of [before, after]) for (const id of ['rstp_minor_contract', 'rstp_pre_contract']) assert.match(of(out, id).he, /חוזר של פיפ"א מספטמבר 2026 עם תיקונים ל-RSTP לא נקרא/, id);
+  // Circular no. 1970 (September 2026) was read: every statement of art. 18 says it changes nothing beyond what is written, in both editions.
+  for (const out of [before, after]) for (const id of ['rstp_minor_contract', 'rstp_pre_contract']) assert.match(of(out, id).he, /חוזר פיפ"א מס' 1970 מ-1\.9\.2026.*נקרא/, id);
   // Next to a row read before the new edition (art. 19), the "check again" note names that row and not these two.
   const note = of(after, 'rstp_new_2027');
   assert.ok(of(after, 'minor_international_transfer') && note);
@@ -324,4 +324,62 @@ test('regulation_check passes on what could not be checked', async () => {
   const out = await regulationTools({ db, role: 'manager' }).regulation_check({ playerId: 'p1' });
   assert.equal(out.missing.length, 1);
   assert.match(out.missing[0], /לא בדקתי/);
+});
+
+test('training rewards and eligibility: pointer rows read in the library PDFs, shown where they touch', () => {
+  const young = minor({ dob: '2004-05-01', contractStatus: 'Under Contract', contractEnd: '2027-06-30', nationalities: ['Israel', 'France'] });
+  const out = regulationFlags({ player: young, deal: deal(), club: { country: 'Germany' }, today: TODAY });
+  const got = ids(out.flags);
+  for (const id of ['rstp_training_compensation', 'rstp_solidarity', 'rgas_eligibility']) assert.ok(got.includes(id), id);
+  const tc = out.flags.find((f) => f.id === 'rstp_training_compensation');
+  assert.equal(tc.source.article, 'art. 20, Annexe 4');
+  assert.match(tc.why, /ממלא 22 השנה/);
+  assert.ok(tc.line.endsWith(DISCLAIMER));
+  assert.match(out.flags.find((f) => f.id === 'rgas_eligibility').why, /2 אזרחויות/);
+  // Over the calendar year of the 23rd birthday: no training compensation row; at home: none of them.
+  assert.ok(!ids(regulationFlags({ player: adult({ dob: '2000-03-01' }), deal: deal({ playerId: 'p2' }), club: { country: 'Germany' }, today: TODAY }).flags).includes('rstp_training_compensation'));
+  assert.ok(!ids(regulationFlags({ player: young, deal: deal(), club: { country: 'Israel' }, today: TODAY }).flags).includes('rstp_training_compensation'));
+  // A general question on the area lists its rows, the 2027 player's share among them.
+  assert.deepEqual(ids(regulationFlags({ topic: 'training', today: TODAY }).flags).sort(), ['rstp_player_share_2027', 'rstp_solidarity', 'rstp_training_compensation']);
+  assert.deepEqual(ids(regulationFlags({ topic: 'eligibility', today: TODAY }).flags), ['rgas_eligibility']);
+});
+
+test('a row read in an older edition than one the library holds says so', () => {
+  const library = [{ docKey: 'statutes', edition: 'May 2026' }, { docKey: 'rstp', edition: 'July 2025' }];
+  const out = regulationFlags({ topic: 'all', today: TODAY, library });
+  assert.match(out.flags.find((f) => f.id === 'rgas_eligibility').he, /בספריית FIFA יש מהדורה חדשה יותר \(May 2026\); זה נקרא במהדורת May 2024\./);
+  assert.doesNotMatch(out.flags.find((f) => f.id === 'rstp_solidarity').he, /מהדורה חדשה יותר/);
+  const row = RULES.find((r) => r.id === 'rgas_eligibility');
+  assert.equal(row.docKey, 'statutes');
+  assert.equal(row.edition, 'May 2024');
+});
+
+test('regulation_check reads the library: the first documents hold no newer edition than the rows', async () => {
+  const db = fakeDb({});
+  const tools = regulationTools({ db, role: 'viewer' });
+  const out = await tools.regulation_check({ topic: 'eligibility' });
+  assert.equal(out.flags.length, 1);
+  assert.doesNotMatch(out.flags[0].text, /מהדורה חדשה יותר/);
+  await db.collection('fifa_documents').doc('statutes-2026-05').set({ docKey: 'statutes', title: 'FIFA Statutes', edition: 'May 2026', kind: 'regulation', inForceFrom: '2026-07-16', topics: ['eligibility'] });
+  const again = await tools.regulation_check({ topic: 'eligibility' });
+  assert.match(again.flags[0].text, /\(May 2026\)/);
+});
+
+test('with the windows store: the club association\'s window comes from it, and art. 6 points at it while it is closed', async () => {
+  const { loadWindows } = require('../fifa-windows.js');
+  const windows = await loadWindows(fakeDb());   // empty store: the seed (FIFA's CSV)
+  const args = (today) => ({ player: adult(), deal: deal({ playerId: 'p2' }), club: { country: 'Germany' }, today, windows });
+  const closed = regulationFlags(args('2026-11-25'));
+  const w = closed.flags.find((x) => x.id === 'window_league');
+  assert.match(w.line, /חלון ההעברות של Germany סגור היום, ונפתח ב-1\.1\.2027/);
+  assert.match(w.line, /עמוד חלונות ההעברות של פיפ"א/);
+  assert.equal(w.source.url, 'https://inside.fifa.com/transfer-system/player-transfers');
+  assert.match(closed.flags.find((x) => x.id === 'rstp_registration_periods').line, /סגור היום/);
+  const closing = regulationFlags(args('2027-01-28'));
+  assert.match(closing.flags.find((x) => x.id === 'window_league').line, /נסגר ב-1\.2\.2027 בשעה 20:00: נשארו 4 ימים/);
+  assert.ok(!ids(closing.flags).includes('rstp_registration_periods'), 'open window: no art. 6 pointer');
+  assert.match(regulationFlags(args('2027-01-31')).flags.find((x) => x.id === 'window_league').line, /נשאר יום אחד/);
+  assert.ok(!ids(regulationFlags(args('2027-01-01')).flags).includes('window_league'), 'more than a month left: no flag');
+  // No deal: no window flag, whatever the store says.
+  assert.ok(!ids(regulationFlags({ player: adult(), club: { country: 'Germany' }, today: '2026-11-25', windows }).flags).includes('window_league'));
 });

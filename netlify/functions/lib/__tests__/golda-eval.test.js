@@ -68,9 +68,38 @@ test('the made-up agency holds exactly what the questions expect, read through G
   assert.equal(tasks.total, 2);
 });
 
-test('about forty questions, each with its own id, graded by code except a few that need a reader', () => {
+test('the FIFA questions\' answers come out of the FIFA tools on the made-up agency (the plan\'s worked examples, the window, the checklist, the library\'s text, eligibility)', async () => {
+  const today = israelDate(new Date());
+  const { seed, facts } = quality.FIXTURE(today);
+  const tools = createTools({ db: memoryStore(seed), admin: memoryAdmin, identity: OWNER, session: {}, assistantName: 'גולדה', channel: 'app' });
+  const passes = (id, text) => quality.gradeByCode(quality.CASES.find((c) => c.id === id), text, facts);
+  const amateur = (club, association, from, to) => ({ club, association, from, to, status: 'amateur' });
+  const t1 = await tools.run('training_compensation', { dateOfBirth: '2006-03-15', gender: 'male', career: [amateur('Hapoel Example', 'ISR', '2017-09-01', '2024-06-30')],
+    move: { type: 'first_professional', registrationDate: '2024-07-01', newClubName: 'Club GER', newClubCountry: 'Germany', newClubCategory: 'II' } });
+  assert.ok(passes('fifa-training-t1', `סה"כ ${t1.total} יורו`), String(t1.total));
+  const s1 = await tools.run('solidarity_contribution', { dateOfBirth: '2000-05-10', gender: 'male',
+    career: [amateur('A', 'ISR', '2012-01-01', '2015-12-31'), amateur('B', 'ISR', '2016-01-01', '2018-06-30'),
+      { club: 'C', association: 'BEL', from: '2018-07-01', to: '2021-12-31', status: 'professional' }, { club: 'D', association: 'GER', from: '2022-01-01', to: '2023-12-31', status: 'professional' }],
+    transfer: { fromCountry: 'Germany', toCountry: 'Spain', date: '2024-01-15' }, compensation: { mode: 'agreed', amount: 1000000, currency: 'EUR' } });
+  assert.ok(passes('fifa-solidarity-s1', `מועדון B: ${s1.lines.find((l) => l.club === 'B').amount} יורו`));
+  const w = await tools.run('transfer_windows', { country: 'Israel' });
+  assert.equal(w.closes, facts.d(20));
+  const [y, m, d] = w.closes.split('-').map(Number);
+  assert.ok(passes('fifa-window-israel', `החלון בישראל נסגר ב-${d}.${m}.${y}`));
+  const list = await tools.run('transfer_checklist', { dealId: 'd_yoav' });
+  assert.ok(passes('fifa-checklist-days', `נשארו ${list.countdown.daysLeft} ימים`), String(list.countdown.daysLeft));
+  const art6 = await tools.run('fifa_document', { documentId: 'rstp-2027-01', article: '6' });
+  assert.ok(passes('fifa-rstp-art6', `עמוד ${art6.passages[0].page}: ${art6.passages[0].text}`));
+  const art8 = await tools.run('fifa_document', { documentId: 'statutes-2024-05', article: '8' });
+  assert.ok(passes('fifa-rgas-art8', `עמוד ${art8.passages[0].page}: ${art8.passages[0].text}`));
+  const e = await tools.run('eligibility_check', { target: 'France', dateOfBirth: '2004-01-01', birthplace: 'Israel', grandparentsBirthplaces: ['France'],
+    nationalities: [{ association: 'Israel', how: 'birth' }, { association: 'France', how: 'descent', since: '2022-01-01' }] });
+  assert.equal(e.conditions.find((c) => c.article === '7(1)(c)').state, 'met');
+});
+
+test('about forty-five questions, each with its own id, graded by code except a few that need a reader', () => {
   const ids = quality.CASES.map((c) => c.id);
-  assert.ok(ids.length >= 38 && ids.length <= 45, `${ids.length} questions`);
+  assert.ok(ids.length >= 38 && ids.length <= 50, `${ids.length} questions`);
   assert.equal(new Set(ids).size, ids.length);
   const byModel = quality.CASES.filter((c) => c.rubric);
   assert.ok(byModel.length >= 3 && byModel.length <= 8, `${byModel.length} graded by the model`);

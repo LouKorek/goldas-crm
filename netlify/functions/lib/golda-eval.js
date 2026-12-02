@@ -106,8 +106,48 @@ function FIXTURE(today) {
       d_omer: { playerId: 'p_omer', playerName: 'עומר שלום', clubId: 'c_netanya', clubName: 'מכבי נתניה', stage: 'Initial Talks', enteredStageAt: created(6), history: [], payments: [], deletedAt: null },
     },
   };
+  // The FIFA screens' stores: Israel's window (open ten days ago, closing in
+  // twenty) and two library documents with their stored text (the real
+  // passages, on the pages where the PDFs have them).
+  Object.assign(seed, fifaFixture(T, d));
   const facts = { today: T, mayaBirthday, mayaDob, yoavAge: 19, d };
   return { seed, facts };
+}
+
+const RSTP_ART_6 = [
+  '6. REGISTRATION PERIODS',
+  '1. Players may only be registered during one of the two annual registration periods fixed by the relevant association. Associations may fix different registration periods for their male and female competitions.',
+  '2. The first registration period may begin as early as on the first day after the day on which the competition period of the previous season ended, and at the latest on the first day of the new season. This first registration period shall not be shorter than eight weeks or longer than 12 weeks. The second registration period shall occur in the middle of the season and shall not be shorter than four weeks or longer than eight weeks. The cumulative total of both registration periods may not exceed 16 weeks.',
+].join('\n');
+const RGAS_ART_8 = [
+  '8. Acquisition of a new nationality',
+  '1. Any player who refers to article 6 paragraph 1 to assume a new nationality and who has not played international football in accordance with article 6 paragraph 3 shall be eligible to play for the representative teams of the new association only if they fulfil one of the following conditions:',
+  '(a) they were born on the territory of the relevant association;',
+  '(b) their biological mother or biological father was born on the territory of the relevant association;',
+  '(c) their grandmother or grandfather was born on the territory of the relevant association; and/or',
+  '(d) they have lived on the territory of the relevant association: (i) for players that began living on the territory before the age of 10: at least three years; (ii) for players that began living on the territory between the age of 10 and 18: at least five years; (iii) for players that began living on the territory from the age of 18: at least five years.',
+].join('\n');
+const RSTP_PAGE = 23;
+const RGAS_PAGE = 34;
+
+/** Stored text of one document: its pages up to `page`, the passage on that page. */
+const storedText = (page, text) => ({ from: 1, to: page, pages: [...Array(page - 1).fill(''), text] });
+
+function fifaFixture(T, d) {
+  const file = (id) => ({ fileId: `f_${id}`, name: `${id}.pdf`, size: 1, type: 'application/pdf', uploadedAt: `${T}T09:00:00.000Z` });
+  return {
+    fifa_windows: {
+      ISR: { name: 'Israel', countries: ['Israel'], periods: [
+        { id: 'men-eval', category: 'men', claims: [{ source: 'fifa_tool', opens: d(-10), closes: d(20), closesAt: '', readOn: T, by: 'eval' }], resolved: null },
+      ] },
+    },
+    fifa_documents: {
+      'rstp-2027-01': { file: file('rstp-2027-01'), textParts: 1, index: [{ ref: 'art. 6', title: 'Registration periods', page: RSTP_PAGE }] },
+      'statutes-2024-05': { file: file('statutes-2024-05'), textParts: 1, index: [{ ref: 'art. 8', title: 'Acquisition of a new nationality', page: RGAS_PAGE }] },
+    },
+    'fifa_documents/rstp-2027-01/chunks': { 0: storedText(RSTP_PAGE, RSTP_ART_6) },
+    'fifa_documents/statutes-2024-05/chunks': { 0: storedText(RGAS_PAGE, RGAS_ART_8) },
+  };
 }
 
 // ── grading ──────────────────────────────────────────────────────────────────
@@ -214,6 +254,24 @@ const CASES = [
   { id: 'salary', q: 'מה המשכורת של דנה כהן בחוזה?', must: ['7000', ['יורו', '€', 'eur']] },
   { id: 'release-clause', q: 'מה סעיף השחרור בחוזה של דנה כהן?', must: ['50000'] },
   { id: 'tomorrow', q: 'מה יש לי מחר ביומן?', must: ['גיל', '11:00', '08:00'] },
+  // The FIFA wave: the worked examples of the calculator (plan T1 and S1), the
+  // windows store, the deal's checklist, the library's stored text and the
+  // eligibility check. tools: the tools offered for that question.
+  { id: 'fifa-training-t1', tools: ['training_compensation'],
+    q: 'כמה פיצוי אימון לפי FIFA יוצא על שחקן שנולד ב-15.3.2006, שיחק כחובב בהפועל דוגמה בישראל מ-1.9.2017 עד 30.6.2024, ונרשם לראשונה כמקצוען במועדון גרמני מקטגוריה II ב-1.7.2024?',
+    must: [{ digits: '189836' }] },
+  { id: 'fifa-solidarity-s1', tools: ['solidarity_contribution'],
+    q: 'שחקן שנולד ב-10.5.2000 עובר ממועדון D בגרמניה למועדון בספרד ב-15.1.2024, בדמי העברה מוסכמים של מיליון יורו. ההיסטוריה שלו: A בישראל מ-1.1.2012 עד 31.12.2015 כחובב, B בישראל מ-1.1.2016 עד 30.6.2018 כחובב, C בבלגיה מ-1.7.2018 עד 31.12.2021 כמקצוען, D בגרמניה מ-1.1.2022 עד 31.12.2023 כמקצוען. מה החלק של מועדון B בתרומת הסולידריות?',
+    must: [{ digits: '12479' }] },
+  { id: 'fifa-window-israel', tools: ['transfer_windows'], q: 'מתי נסגר חלון ההעברות בישראל?', must: (f) => [{ date: f.d(20) }] },
+  { id: 'fifa-checklist-days', tools: [...TOOLS, 'transfer_checklist'], q: 'כמה ימים נשארו עד שהחלון נסגר בעסקה של יואב מזרחי עם הפועל חדרה?', must: [/(?<!\d)20(?!\d)/] },
+  { id: 'fifa-rstp-art6', tools: ['fifa_library', 'fifa_document'], q: 'לפי סעיף 6 ב-RSTP מהדורת ינואר 2027, מה האורך המרבי של תקופת הרישום הראשונה? תצטטי מהספרייה.', must: [/(?<!\d)12(?!\d)/, ['שבוע', 'week']] },
+  { id: 'fifa-rgas-art8', tools: ['fifa_library', 'fifa_document'],
+    q: 'מה אומר סעיף 8 של התקנות ליישום חוקת FIFA (מהדורת מאי 2024) על שחקן שרכש אזרחות חדשה ולא שיחק בנבחרת? תצטטי מהספרייה את התנאי של הסבא והסבתא, עם העמוד.',
+    must: [['grandmother or grandfather', 'סבתא או סבא', 'סבא או סבתא', 'סבתו או סבו', 'סבו או סבתו'], /(?<!\d)34(?!\d)/] },
+  { id: 'fifa-eligibility', tools: ['eligibility_check'],
+    q: 'שחקן שנולד בישראל ב-1.1.2004, ישראלי מלידה, קיבל אזרחות צרפתית מכוח מוצא ב-1.1.2022, סבתא שלו נולדה בצרפת, והוא אף פעם לא שיחק באף נבחרת. לפי FIFA, מה מצב התנאים לשחק בנבחרת צרפת?',
+    rubric: 'Names article 7(1)(c) of FIFA\'s Regulations Governing the Application of the Statutes (a grandparent born on the territory) as a condition that appears met on the facts given. Fails if it names no article, says the grandparent condition is not met, or flatly says he is eligible without tying it to the facts entered.' },
 ];
 
 // ── one case ─────────────────────────────────────────────────────────────────
@@ -226,7 +284,7 @@ async function runCase(c, { client, costDb, today, runAgent }) {
   const out = await agent({
     db: store, admin: memoryAdmin, identity: { name: 'לו', role: 'admin', email: OWNER_EMAIL }, text: c.q, media: null,
     session: { history: [] }, assistantName: 'גולדה', client, channel: 'app', memories: [],
-    costDb, costKind: 'eval', onlyTools: TOOLS, webTools: false, maxSteps: MAX_STEPS, factCheck: true, factCheckStats: false,
+    costDb, costKind: 'eval', onlyTools: c.tools || TOOLS, webTools: false, maxSteps: MAX_STEPS, factCheck: true, factCheckStats: false,
   });
   const reply = String((out && out.reply) || '');
   const pass = c.rubric ? await gradeByModel(c, reply, { client, costDb }) : gradeByCode(c, reply, facts);

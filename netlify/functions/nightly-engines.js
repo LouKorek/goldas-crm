@@ -20,7 +20,7 @@ const ORPHAN_BATCH = 40;
 const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter(isLive);
 
 async function loadAll(db) {
-  const [players, requirements, deals, tasks, matches, jobs, settings] = await Promise.all([
+  const [players, requirements, deals, tasks, matches, jobs, settings, findings] = await Promise.all([
     db.collection('players').get().then(rows),
     db.collection('club_requirements').get().then(rows),
     db.collection('deals').get().then(rows),
@@ -28,8 +28,10 @@ async function loadAll(db) {
     db.collection('matches').get().then(rows),
     db.collection('jobs').orderBy('startedAt', 'desc').limit(60).get().then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))),
     db.collection('settings').doc('notifications').get().then((s) => (s.exists ? s.data() : null)),
+    // The open FIFA findings, as the bell reads them (lib/fifa-findings.js keeps the mirror).
+    db.collection('app_meta').doc('fifaFindings').get().then((s) => ((s.exists && s.data().open) || [])).catch(() => []),
   ]);
-  return { players, requirements, deals, tasks, matches, jobs, settings: mergeSettings(settings) };
+  return { players, requirements, deals, tasks, matches, jobs, settings: mergeSettings(settings), findings };
 }
 
 /** match_scores/{requirementId} ← top 5 fits of every open requirement. */
@@ -79,6 +81,8 @@ async function runOrphanCleanup(db, data, job) {
   binned.docs.forEach((d) => collect(d.data()));
   // A research dossier's PDF belongs to its job (golda_research/{id}.file): it stays as long as the dossier does.
   (await db.collection('golda_research').get()).docs.forEach((d) => { const f = (d.data() || {}).file; if (f && f.fileId) referenced.add(String(f.fileId)); });
+  // A FIFA library document's PDF (fifa_documents/{id}.file), deleted rows included: they keep their file.
+  (await db.collection('fifa_documents').get()).docs.forEach((d) => { const f = (d.data() || {}).file; if (f && f.fileId) referenced.add(String(f.fileId)); });
   const files = await db.collection('files').get();
   const cutoff = Date.now() - ORPHAN_MIN_AGE_MS;
   const orphans = files.docs.filter((d) => {

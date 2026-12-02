@@ -528,7 +528,9 @@ function dealTools({ db, identity = {}, role, client = null }) {
       const facts = deal ? dealFacts(data, deal.id) : playerFacts(data, input.playerId);
       const plan = buildScenarios(facts);
       const player = players.find((p) => p.id === facts.player.id) || null;
-      const regs = regulationFlags({ player, deal, club: deal ? clubs.find((c) => c.id === deal.clubId) || null : null, requirement: deal ? requirements.find((r) => r.id === deal.requirementId) || null : null, today: facts.today });
+      // The club association's window from the store (B); without a deal there is no window to flag.
+      const windows = deal ? await require('./fifa-windows.js').loadWindows(db).catch(() => undefined) : undefined;
+      const regs = regulationFlags({ player, deal, club: deal ? clubs.find((c) => c.id === deal.clubId) || null : null, requirement: deal ? requirements.find((r) => r.id === deal.requirementId) || null : null, today: facts.today, windows });
       const reasoning = input.question ? await wordReasoning(db, { facts, plan, question: input.question, client, now }) : null;
       return {
         saved: false, dealId: facts.dealId, link: facts.link, player: facts.player.name, club: facts.club, stage: facts.stage,

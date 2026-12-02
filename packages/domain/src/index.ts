@@ -5,5 +5,6 @@ export * from './stages.js';
 export * from './clubs.js';
 export * from './mail.js';
 export * from './schemas.js';
+export * from './trainingCosts.js';
 export * from './engines/index.js';
 export * from './highlights.js';

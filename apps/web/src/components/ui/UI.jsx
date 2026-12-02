@@ -279,7 +279,7 @@ export function CountrySelect({ value = [], onChange, single }) {
           value={display}
           onChange={e => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => { setOpen(true); if (!open) setQ(''); }}
-          placeholder={single ? 'Type country name...' : 'Select countries...'}
+          placeholder={single ? t('Type country name...') : t('Select countries...')}
         />
         {!single && vals.length > 0 && (
           <button type="button" onClick={() => onChange([])}

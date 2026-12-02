@@ -6,11 +6,11 @@
 import { useEffect, useState } from 'react';
 import { listenCollection, PATHS } from './db';
 import { listenPlayers } from '../data/players';
-import { DEFAULT_SETTINGS, loadSettings, unifiedAlerts } from './alerts';
+import { DEFAULT_SETTINGS, loadSettings, unifiedAlerts, listenFifaFindings } from './alerts';
 
-const SOURCES = ['players', 'matches', 'deals', 'requirements', 'tasks', 'jobs'];
+const SOURCES = ['players', 'matches', 'deals', 'requirements', 'tasks', 'jobs', 'findings'];
 // money: payment alerts are in the set only for a reader who may see money (admins).
-const state = { players: [], matches: [], deals: [], requirements: [], tasks: [], jobs: [], settings: DEFAULT_SETTINGS, money: false };
+const state = { players: [], matches: [], deals: [], requirements: [], tasks: [], jobs: [], findings: [], settings: DEFAULT_SETTINGS, money: false };
 const seen = new Set();
 const subscribers = new Set();
 let unsub = null;
@@ -36,6 +36,8 @@ function start(forEmail) {
     listenCollection(PATHS.CLUB_REQUIREMENTS, set('requirements')),
     listenCollection(PATHS.TASKS, (rows) => set('tasks')(rows.filter((x) => x.owner === forEmail))),
     listenCollection('jobs', set('jobs')),
+    // The open FIFA findings (fifa_update), from their mirror in app_meta.
+    listenFifaFindings(set('findings')),
   ];
   loadSettings().then((s) => { state.settings = s; recompute(); }).catch(() => {});
   unsub = () => u.forEach((f) => { try { f(); } catch {} });

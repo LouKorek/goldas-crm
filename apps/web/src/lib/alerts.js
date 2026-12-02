@@ -3,7 +3,7 @@
 // screen, the daily email and Golda; this file keeps the settings round trip
 // (Firestore + localStorage) and the shape older screens still expect.
 
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from './firebase';
 import { canEditNow } from './db';
 import {
@@ -87,6 +87,14 @@ export async function loadSettings() {
  * → { alerts, byType, total }. Matches are listed but not counted.
  */
 export const unifiedAlerts = (input) => engineAlerts(input);
+
+/**
+ * The open FIFA findings for the bell (fifa_update): the server keeps their
+ * short form in app_meta/fifaFindings (netlify/functions/lib/fifa-findings.js),
+ * so the app reads one document, never the findings themselves.
+ */
+export const listenFifaFindings = (callback) =>
+  onSnapshot(doc(db, 'app_meta', 'fifaFindings'), (s) => callback((s.exists() && s.data().open) || []), () => callback([]));
 
 /** Where an alert leads when tapped (the same page a phone notification opens). */
 export const alertLink = (a) => alertPath(a);

@@ -1,7 +1,7 @@
 // CACHE_NAME changes on every build: the build replaces the placeholder with
 // the commit id (apps/web/scripts/sw-version.js), so users always get fresh
 // assets without anyone bumping a version by hand.
-const CACHE_NAME = 'goldas-crm-__BUILD_ID__';
+const CACHE_NAME = 'goldas-crm-v2-__BUILD_ID__';
 
 // Assets pre-cached for offline use. Hashed /assets/* files are NOT in
 // this list — they're populated on first fetch.

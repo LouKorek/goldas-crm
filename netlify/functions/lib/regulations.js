@@ -1,5 +1,6 @@
 // Regulation pointers: a dated table of football rules that touch the
-// agency's work (agents, minors, transfer windows), each with the document it
+// agency's work (agents, minors, transfer windows, training rewards,
+// national-team eligibility), each with the document it
 // comes from, the article, the page it was read on and the day it was read.
 // Modelled on lib/transfer-windows.js: the facts are a table, the code only
 // decides which rows touch a player or a deal today.
@@ -23,11 +24,16 @@
 // readers). The Israel FA replaces its files with every new version: its rules
 // page lists the current ones, so that page is the link, and each row names
 // the version that was read.
-const { israelDate, daysBetween, ageOn, stageOfPlayer, isClosedStage, stageIndex, playerName } = require('@goldas/domain');
+// A row read in a document of the FIFA library (lib/fifa-library.js) names it
+// by docKey and the edition it was read in: when the library holds a newer
+// edition, the flag says so.
+const { israelDate, daysBetween, ageOn, stageOfPlayer, isClosedStage, stageIndex, playerName, periodStatus, currentClaims } = require('@goldas/domain');
 const { WINDOWS } = require('./transfer-windows.js');
 
 const READ_ON = '2026-11-25';
 const READ_ON_PDF = '2026-11-27';
+// The rows on training rewards and eligibility, read in the official PDFs of the FIFA library.
+const READ_ON_LIBRARY = '2026-12-02';
 const WINDOWS_READ_ON = '2026-11-08';
 const DISCLAIMER = 'זו הפניה לכלל ולא קביעה משפטית. כדאי לבדוק מול עורך דין.';
 const ADULT_AGE = 18;
@@ -36,7 +42,8 @@ const RSTP_NEW_FROM = '2027-01-01';
 const STALE_AFTER_DAYS = 180;
 const WINDOW_CLOSING_DAYS = 30;
 const AVG_DAYS_PER_MONTH = 30.44;
-const AREAS = ['agents', 'minors', 'windows'];
+const AREAS = ['agents', 'minors', 'windows', 'training', 'eligibility'];
+const TRAINING_LAST_AGE = 23;
 
 const FFAR = 'FIFA Football Agent Regulations (FFAR)';
 const RSTP = 'FIFA Regulations on the Status and Transfer of Players (RSTP)';
@@ -71,8 +78,11 @@ const rstpSource = (article) => (c) => ({
 const IFA = 'ההתאחדות לכדורגל בישראל';
 const IFA_RULES_PAGE = 'https://www.football.org.il/association/aboutassociation/rules/';
 const ifaSource = (name, version, article) => ({ document: `${IFA}, ${name}, גרסת ${version}`, article, readIn: `הקובץ "${name} - ${version}" בעמוד התקנונים באתר ההתאחדות`, url: IFA_RULES_PAGE });
-// A circular with amendments to the RSTP that was seen listed and not read.
-const RSTP_CIRCULAR_NOT_READ = 'חוזר של פיפ"א מספטמבר 2026 עם תיקונים ל-RSTP לא נקרא, אז לא בדקתי אם הוא נוגע לסעיף הזה.';
+// The circular of September 2026 with the amendments to the RSTP (no. 1970) was read.
+const RSTP_CIRCULAR_1970 = 'חוזר פיפ"א מס\' 1970 מ-1.9.2026, עם התיקונים ל-RSTP, נקרא: הוא לא משנה את הסעיף הזה מעבר למה שכתוב כאן.';
+const RSTP_2027_SOURCE = (article) => ({ document: RSTP, article, readIn: 'RSTP, January 2027 edition, the PDF in FIFA\'s document library', url: RSTP_2027_URL });
+const STATUTES = 'FIFA Statutes: Regulations Governing the Application of the Statutes (RGAS)';
+const STATUTES_URL = 'https://digitalhub.fifa.com/m/16d1f7349fa19ade/original/FIFA-Statutes-2024.pdf';
 /** A day `months` calendar months after `day` (YYYY-MM-DD). */
 const addMonths = (day, months) => {
   const d = new Date(`${day}T00:00:00Z`);
@@ -143,7 +153,7 @@ const RULES = [
     // limitMonths is the article's own number: the code compares it with the
     // agreement on record by calendar dates (never by rounded months), and an
     // agreement that ends within it is not flagged.
-    id: 'agent_representation_length', area: 'agents', status: 'verified', readOn: READ_ON_PDF, limitMonths: 24,
+    id: 'agent_representation_length', area: 'agents', status: 'verified', readOn: READ_ON_PDF, limitMonths: 24, docKey: 'ffar', edition: 'January 2025',
     topic: 'האורך של הסכם הייצוג עם השחקן',
     he: 'לפי סעיף 12(3) בתקנון סוכני הכדורגל של פיפ"א (FFAR), הסכם ייצוג בין סוכן ליחיד (Individual בלשון התקנון, כאן השחקן) לא יעלה על שנתיים; מאריכים אותו רק בהסכם ייצוג חדש, והסעיף קובע שסעיף של חידוש אוטומטי בטל.',
     source: ffarSource('art. 12 par. 3'),
@@ -154,14 +164,14 @@ const RULES = [
     },
   },
   {
-    id: 'agent_minor_representation', area: 'minors', status: 'verified', readOn: READ_ON_PDF,
+    id: 'agent_minor_representation', area: 'minors', status: 'verified', readOn: READ_ON_PDF, docKey: 'ffar', edition: 'January 2025',
     topic: 'פנייה של סוכן לקטין וייצוג של קטין',
     he: 'סעיף 13 בתקנון סוכני הכדורגל של פיפ"א (FFAR) עוסק בייצוג של קטינים. לפי הסעיף, פנייה לקטין או לאפוטרופוס שלו וחתימה על הסכם ייצוג נעשות רק בששת החודשים שלפני הגיל שבו הקטין יכול לחתום על חוזה מקצועני ראשון לפי דין המדינה שבה יועסק, ורק אחרי הסכמה בכתב מראש של האפוטרופוס; הסוכן צריך להשלים קודם את קורס ההשתלמות של פיפ"א בנושא קטינים; ההסכם אכיף רק אם חתמו עליו הקטין והאפוטרופוס שלו; ולהפרה של הכלל על הפנייה הסעיף קובע לפחות קנס והשעיית רישיון של עד שנתיים.',
     source: ffarSource('art. 13 pars 1-4'),
     when: (c) => (c.minor ? ageWhy(c) : null),
   },
   {
-    id: 'ifa_agents', area: 'agents', status: 'verified', readOn: READ_ON_PDF,
+    id: 'ifa_agents', area: 'agents', status: 'verified', readOn: READ_ON_PDF, docKey: 'ifa-agents', edition: 'July 2026',
     topic: 'תקנון סוכני הכדורגל של ההתאחדות לכדורגל בישראל',
     he: ifaAgentsHe,
     source: ifaSource('תקנון סוכני כדורגל', 'יולי 2026', 'סעיפים 3-5, 7, 12, 15, 21-24, 28, 31'),
@@ -188,16 +198,16 @@ const RULES = [
   },
   {
     // Read in both editions, so it does not bring the note about the new RSTP: the row says itself what each edition has.
-    id: 'rstp_minor_contract', area: 'minors', status: 'verified', readOn: READ_ON_PDF,
+    id: 'rstp_minor_contract', area: 'minors', status: 'verified', readOn: READ_ON_PDF, docKey: 'rstp', edition: 'January 2027',
     topic: 'אורך החוזה המקצועני של שחקן קטין',
     he: (c) => (c.today < RSTP_NEW_FROM
-      ? `לפי סעיף 18(2) בתקנון RSTP של פיפ"א (מהדורת יולי 2025), שחקן מתחת לגיל 18 לא יחתום על חוזה מקצועני לתקופה של יותר משלוש שנים, וסעיף בחוזה שמתייחס לתקופה ארוכה יותר לא יוכר. במהדורת ינואר 2027, שבתוקף מ-1.1.2027, נוסף לסעיף חריג של עד חמש שנים, בתנאים שמפורטים בו. ${RSTP_CIRCULAR_NOT_READ}`
-      : `לפי סעיף 18(2) בתקנון RSTP של פיפ"א (מהדורת ינואר 2027), שחקן מתחת לגיל 18 לא יחתום על חוזה מקצועני לתקופה של יותר משלוש שנים, וסעיף בחוזה שמתייחס לתקופה ארוכה יותר לא יוכר. לסעיף יש חריג: כשהדין המקומי או הסכם קיבוצי לא מונעים זאת, שחקן שרשום במועדון 20 חודשים או שתי תקופות תחרות רצופות (הקצר מביניהם) לפני החתימה יכול לחתום באותו מועדון על חוזה של עד חמש שנים, בתנאים נוספים שמפורטים בסעיף. ${RSTP_CIRCULAR_NOT_READ}`),
+      ? `לפי סעיף 18(2) בתקנון RSTP של פיפ"א (מהדורת יולי 2025), שחקן מתחת לגיל 18 לא יחתום על חוזה מקצועני לתקופה של יותר משלוש שנים, וסעיף בחוזה שמתייחס לתקופה ארוכה יותר לא יוכר. במהדורת ינואר 2027, שבתוקף מ-1.1.2027, נוסף לסעיף חריג של עד חמש שנים, בתנאים שמפורטים בו. ${RSTP_CIRCULAR_1970}`
+      : `לפי סעיף 18(2) בתקנון RSTP של פיפ"א (מהדורת ינואר 2027), שחקן מתחת לגיל 18 לא יחתום על חוזה מקצועני לתקופה של יותר משלוש שנים, וסעיף בחוזה שמתייחס לתקופה ארוכה יותר לא יוכר. לסעיף יש חריג: כשהדין המקומי או הסכם קיבוצי לא מונעים זאת, שחקן שרשום במועדון 20 חודשים או שתי תקופות תחרות רצופות (הקצר מביניהם) לפני החתימה יכול לחתום באותו מועדון על חוזה של עד חמש שנים, בתנאים נוספים שמפורטים בסעיף. ${RSTP_CIRCULAR_1970}`),
     source: rstpSource('art. 18 par. 2'),
     when: (c) => (c.minor && c.openDeal ? `${ageWhy(c)}, ויש עסקה פתוחה` : null),
   },
   {
-    id: 'ifa_minors', area: 'minors', status: 'verified', readOn: READ_ON_PDF,
+    id: 'ifa_minors', area: 'minors', status: 'verified', readOn: READ_ON_PDF, docKey: 'ifa-minors', edition: 'August 2026',
     topic: 'תקנון מעמד והעברות של שחקנים קטינים של ההתאחדות לכדורגל בישראל',
     he: 'תקנון מעמד והעברות של שחקנים קטינים של ההתאחדות לכדורגל בישראל (גרסת אוגוסט 2026) מסדיר, לפי סעיף 1 שלו, את תנאי ההעברה של שחקנים מתחת לגיל 17 ואת הפיצוי והתגמול למועדונים על אימון ופיתוח. לפי סעיף 5, קטין נרשם רק אם הוא והאפוטרופוסים שלו חתמו על טופס ההצטרפות בפורטל המועדונים. לפי סעיף 6, קטין נרשם בעונה בלא יותר משלושה מועדונים ומשחק בשניים בלבד. לפי סעיף 9, הסכם בין מועדון לשחקן מתחת לגיל 18 לא יעלה על שלוש שנים, ותקופה ארוכה יותר בטלה בחלק העודף. סעיפים 10 עד 12 מפרטים באילו מקרים ובאילו מועדים קטין רשום עובר למועדון אחר, ובהם הודעה בכתב של הקטין להתאחדות ולמועדון שלו ותקופת המתנה של 14 יום. ההמשך של סעיף 12 והסעיפים שאחריו לא נקראו, וכדאי לקרוא את התקנון המלא.',
     source: ifaSource('תקנון מעמד והעברות של שחקנים קטינים', 'אוגוסט 2026', 'סעיפים 1, 5, 6, 9, 10-12'),
@@ -205,14 +215,14 @@ const RULES = [
   },
   // ── Transfer windows and timing ────────────────────────────────────────────
   {
-    id: 'rstp_pre_contract', area: 'windows', status: 'verified', readOn: READ_ON_PDF,
+    id: 'rstp_pre_contract', area: 'windows', status: 'verified', readOn: READ_ON_PDF, docKey: 'rstp', edition: 'January 2027',
     topic: 'פנייה של מועדון אחר לשחקן שעדיין בחוזה',
-    he: `לפי סעיף 18(3) בתקנון RSTP של פיפ"א, מועדון שמתכוון לחתום על חוזה עם שחקן מקצועני צריך להודיע על כך בכתב למועדון הנוכחי של השחקן לפני שהוא נכנס איתו למשא ומתן, ושחקן מקצועני חופשי לחתום במועדון אחר רק אם החוזה שלו במועדון הנוכחי הסתיים או עומד להסתיים בתוך שישה חודשים. הנוסח זהה במהדורת יולי 2025 ובמהדורת ינואר 2027. ${RSTP_CIRCULAR_NOT_READ}`,
+    he: `לפי סעיף 18(3) בתקנון RSTP של פיפ"א, מועדון שמתכוון לחתום על חוזה עם שחקן מקצועני צריך להודיע על כך בכתב למועדון הנוכחי של השחקן לפני שהוא נכנס איתו למשא ומתן, ושחקן מקצועני חופשי לחתום במועדון אחר רק אם החוזה שלו במועדון הנוכחי הסתיים או עומד להסתיים בתוך שישה חודשים. הנוסח זהה במהדורת יולי 2025 ובמהדורת ינואר 2027. ${RSTP_CIRCULAR_1970}`,
     source: rstpSource('art. 18 par. 3'),
     when: (c) => (c.underContract && c.contractEnd && c.openDeal ? `השחקן בחוזה עד ${c.contractEnd} ויש עסקה פתוחה מול מועדון אחר` : null),
   },
   {
-    id: 'ifa_registration_periods', area: 'windows', status: 'verified', readOn: READ_ON_PDF,
+    id: 'ifa_registration_periods', area: 'windows', status: 'verified', readOn: READ_ON_PDF, docKey: 'ifa-registration', edition: 'November 2026',
     topic: 'תקופות הרישום בישראל לפי תקנון הרישום',
     he: `לפי סעיף 2 בנספח א' לתקנון הרישום של ההתאחדות לכדורגל בישראל (גרסת נובמבר 2026), פעולת רישום במועדון מקצועני נעשית רק בשתי תקופות רישום, שקובעת ועדת ליגה וגביע בהתאם לכללי פיפ"א, ושחקן מקצועני שהחוזה שלו הסתיים לפני תקופת הרישום הראשונה או במהלכה יכול להירשם גם בין שתי התקופות. סעיף 3 עוסק במועד ההגשה של פעולת רישום ובמסמכים בפורטל המועדונים. המועדים של העונה הנוכחית לא כתובים בתקנון, ולא נקראו.`,
     source: ifaSource('תקנון הרישום', 'נובמבר 2026', `נספח א', סעיפים 2-3`),
@@ -224,6 +234,46 @@ const RULES = [
     topic: 'מועדי חלון ההעברות (תקופות הרישום) בישראל לעונה הנוכחית',
     check: { document: `${IFA}, החלטות ועדת ליגה וגביע על תקופות הרישום של העונה`, url: IFA_SITE },
     when: (c) => (c.openDeal && c.clubCountry === 'Israel' ? 'העסקה מול מועדון בישראל' : null),
+  },
+  {
+    // Pointer only: the dates themselves are the transfer windows screen's.
+    id: 'rstp_registration_periods', area: 'windows', status: 'verified', readOn: READ_ON_LIBRARY, docKey: 'rstp', edition: 'January 2027',
+    topic: 'תקופות הרישום לפי תקנון RSTP',
+    he: 'לפי סעיף 6 בתקנון RSTP של פיפ"א, שחקן נרשם רק באחת משתי תקופות הרישום השנתיות שקובעת ההתאחדות הרלוונטית; הסעיף קובע גם את האורך של כל תקופה ואת החריגים לרישום מחוץ לתקופה. הנוסח של סעיף 6 זהה במהדורת יולי 2025 ובמהדורת ינואר 2027. המועדים של כל התאחדות נמצאים במסך חלונות ההעברות.',
+    source: rstpSource('art. 6'),
+    // Linked to the windows store: when the window of the deal's club's association is closed today.
+    when: (c) => (c.window && (c.window.state === 'closed' || c.window.state === 'after') ? 'חלון ההעברות של ההתאחדות של המועדון סגור היום' : null),
+  },
+  // ── Training rewards (RSTP arts 20, 21, 21bis) ────────────────────────────
+  {
+    id: 'rstp_training_compensation', area: 'training', status: 'verified', readOn: READ_ON_LIBRARY, docKey: 'rstp', edition: 'January 2027',
+    topic: 'פיצויי אימון',
+    he: 'לפי סעיף 20 בתקנון RSTP של פיפ"א, פיצויי אימון משולמים למועדונים שאימנו את השחקן כשהוא נרשם לראשונה כשחקן מקצועני, ובכל העברה של שחקן מקצועני עד סוף השנה הקלנדרית של יום ההולדת ה-23 שלו, בין שההעברה במהלך החוזה ובין שבסופו; ההוראות המפורטות בנספח 4, והסעיף קובע שהעקרונות של פיצויי אימון לא חלים על כדורגל נשים. הנוסח של סעיף 20 ושל נספח 4 זהה במהדורת יולי 2025 ובמהדורת ינואר 2027. מחשבון פיצויי האימון במערכת נותן הערכה לפי הנוסח והסכומים שפורסמו.',
+    source: rstpSource('art. 20, Annexe 4'),
+    when: (c) => (c.openDeal && c.international && c.yearAge !== null && c.yearAge <= TRAINING_LAST_AGE ? `עסקה פתוחה מול מועדון במדינה אחרת, והשחקן ממלא ${c.yearAge} השנה` : null),
+  },
+  {
+    id: 'rstp_solidarity', area: 'training', status: 'verified', readOn: READ_ON_LIBRARY, docKey: 'rstp', edition: 'January 2027',
+    topic: 'מנגנון הסולידריות',
+    he: 'לפי סעיף 21 בתקנון RSTP של פיפ"א, כששחקן מקצועני מועבר לפני תום החוזה שלו, כל מועדון שתרם לחינוך ולאימון שלו מקבל חלק מהפיצוי ששולם למועדון הקודם (תרומת סולידריות); ההוראות המפורטות בנספח 5. הנוסח של סעיף 21 ושל נספח 5 זהה במהדורת יולי 2025 ובמהדורת ינואר 2027.',
+    source: rstpSource('art. 21, Annexe 5'),
+    when: (c) => (c.openDeal && c.international && c.underContract ? 'עסקה פתוחה מול מועדון במדינה אחרת לשחקן שעדיין בחוזה' : null),
+  },
+  {
+    // Pointer only: what the article sets is not stated here.
+    id: 'rstp_player_share_2027', area: 'training', status: 'verified', readOn: READ_ON_LIBRARY, docKey: 'rstp', edition: 'January 2027',
+    topic: 'השתתפות השחקן בדמי ההעברה',
+    he: 'במהדורת ינואר 2027 של תקנון RSTP נוסף סעיף 21bis, שעוסק בהשתתפות של השחקן בדמי ההעברה. לפי סעיף 26(1)(b) באותה מהדורה, סעיף 21bis חל רק על חוזים שנחתמו מהיום שבו התקנון נכנס לתוקף, 1.1.2027. מה שהסעיף קובע לא מפורט כאן: כדאי לקרוא אותו.',
+    source: RSTP_2027_SOURCE('art. 21bis; art. 26 par. 1(b)'),
+    when: () => null,
+  },
+  // ── National-team eligibility (RGAS arts 6 to 10) ─────────────────────────
+  {
+    id: 'rgas_eligibility', area: 'eligibility', status: 'verified', readOn: READ_ON_LIBRARY, docKey: 'statutes', edition: 'May 2024',
+    topic: 'זכאות לשחק בנבחרת',
+    he: 'הזכאות לשחק בנבחרת מוסדרת בסעיפים 6 עד 10 בתקנות ליישום החוקה של פיפ"א (RGAS, בחוברת החוקה במהדורת מאי 2024): סעיף 6 קובע את העקרונות, ובהם אזרחות קבועה שאינה תלויה במגורים, וששחקן שהשתתף במשחק רשמי של התאחדות אחת לא ישחק בנבחרת של התאחדות אחרת, בכפוף לסעיף 10. סעיף 7 עוסק באזרחות שמאפשרת לייצג יותר מהתאחדות אחת, סעיף 8 בקבלת אזרחות חדשה, סעיף 9 בחסרי אזרחות, וסעיף 10 במעבר בין התאחדויות, שאפשרי פעם אחת בלבד. בדיקת הזכאות במערכת בודקת את התנאים של כל מסלול לפי העובדות שהוזנו.',
+    source: { document: STATUTES, article: 'arts 6-10', readIn: 'FIFA Statutes, May 2024 edition, the PDF in FIFA\'s document library', url: STATUTES_URL },
+    when: (c) => (c.nationalities >= 2 ? `לשחקן רשומות ${c.nationalities} אזרחויות` : null),
   },
 ];
 
@@ -238,7 +288,7 @@ const monthsBetween = (from, to) => {
 };
 
 /** What the rules look at, taken from the records. `money` false: payments and commission are not read. */
-function contextOf({ player = null, deal = null, club = null, requirement = null, today, money = true }) {
+function contextOf({ player = null, deal = null, club = null, requirement = null, today, money = true, library = [] }) {
   const p = player || {};
   const ageOnDate = (deal && DEAL_DATE_FIELDS.map((k) => deal[k]).find(isDay)) || null;
   const age = p.dob ? ageOn(p.dob, ageOnDate || today) : null;
@@ -246,8 +296,12 @@ function contextOf({ player = null, deal = null, club = null, requirement = null
   const clubCountry = String((club && club.country) || (requirement && requirement.leagueCountry) || (deal && deal.leagueCountry) || '').trim();
   const payments = money && deal && Array.isArray(deal.payments) ? deal.payments : [];
   const stage = deal ? String(deal.stage || '') : '';
+  const nationalities = new Set((Array.isArray(p.nationalities) ? p.nationalities : []).map((n) => String(n || '').trim().toLowerCase()).filter(Boolean)).size;
   return {
-    today, deal, age, ageOnDate, minor: age === null ? null : age < ADULT_AGE,
+    today, deal, age, ageOnDate, library, minor: age === null ? null : age < ADULT_AGE,
+    // Age in the calendar year (art. 20: "until the end of the calendar year of his 23rd birthday").
+    yearAge: isDay(p.dob) ? Number(today.slice(0, 4)) - Number(p.dob.slice(0, 4)) : null,
+    nationalities,
     represented: !!player && stageOfPlayer(p) === 'represented',
     openDeal: !!deal && !deal.deletedAt && !isClosedStage(stage),
     hasCommission: money && !!deal && (String(deal.commission || '').trim() !== '' || payments.length > 0),
@@ -263,9 +317,20 @@ function contextOf({ player = null, deal = null, club = null, requirement = null
   };
 }
 
+/** The edition of the row's document newer than the one it was read in, from the library rows; '' when none. */
+function newerEdition(rule, library) {
+  if (!rule.docKey || !rule.edition || !Array.isArray(library) || !library.length) return '';
+  const { editionDay } = require('./fifa-library.js');
+  const read = editionDay(rule.edition);
+  const newer = library.filter((d) => d.docKey === rule.docKey && !d.deletedAt && editionDay(d.edition) > read)
+    .sort((a, b) => editionDay(b.edition).localeCompare(editionDay(a.edition)))[0];
+  return newer ? newer.edition : '';
+}
+
 /** A flag as Golda shows it: the rule, why here, where it is written, when it was read, and the closing line. */
 function flagOf(rule, ctx, why) {
-  const he = typeof rule.he === 'function' ? rule.he(ctx) : rule.he;
+  const newer = newerEdition(rule, ctx.library);
+  const he = `${typeof rule.he === 'function' ? rule.he(ctx) : rule.he}${newer ? ` בספריית FIFA יש מהדורה חדשה יותר (${newer}); זה נקרא במהדורת ${rule.edition}.` : ''}`;
   const s = typeof rule.source === 'function' ? rule.source(ctx) : rule.source;
   const verified = rule.status === 'verified';
   const old = daysBetween(rule.readOn, ctx.today) > STALE_AFTER_DAYS;
@@ -279,9 +344,44 @@ function flagOf(rule, ctx, why) {
   return { id: rule.id, area: rule.area, status: rule.status, ...(rule.topic ? { topic: rule.topic } : {}), he, why: why || '', source: { document: s.document, article: s.article || '', readIn: s.readIn || '', url: s.url }, readOn: rule.readOn, line };
 }
 
-/** The window of the deal's league today, from the league table (never an official source). */
+// The store of the transfer windows screen (lib/fifa-windows.js loadWindows):
+// one document per association, each date a claim with its source. The flag
+// names the source the shown dates come from and, when sources disagree, both
+// and the cautious date the countdown uses (engines/registrationPeriods).
+const FIFA_WINDOWS_PAGE = 'https://inside.fifa.com/transfer-system/player-transfers';
+const isStore = (windows) => Array.isArray(windows) && windows.some((w) => w && Array.isArray(w.periods));
+const SOURCE_HE = { fifa_tool: 'עמוד חלונות ההעברות של פיפ"א (התאריכים שההתאחדות הזינה במערכת של פיפ"א; פיפ"א אינה אחראית לדיוקם)', association: 'הפרסום של ההתאחדות עצמה', unofficial: 'מקור שאינו רשמי' };
+
+/** The window of the club's association today, from the windows store; null when it says nothing new. */
+const SOURCE_SHORT = { fifa_tool: 'פיפ"א', association: 'ההתאחדות', unofficial: 'מקור לא רשמי' };
+function storeWindowFlag(ctx, status) {
+  const e = status.effective;
+  if (!e) return null;
+  const assoc = status.associationName || status.association;
+  const name = assoc === ctx.clubCountry ? assoc : `${assoc} (${ctx.clubCountry})`;
+  const cd = status.countdown || { opens: e.opens, closes: e.closes };
+  let he;
+  if (status.state === 'open') {
+    if (status.daysLeft > WINDOW_CLOSING_DAYS) return null;
+    he = `חלון ההעברות של ${name} נסגר ב-${dmy(cd.closes)}${cd.closes === e.closes && e.closesAt ? ` בשעה ${e.closesAt}` : ''}: ${status.daysLeft === 1 ? 'נשאר יום אחד' : `נשארו ${status.daysLeft} ימים`}.`;
+  } else if (status.state === 'closed') he = `חלון ההעברות של ${name} סגור היום, ונפתח ב-${dmy(cd.opens)}.`;
+  else he = `חלון ההעברות של ${name} סגור היום, והמועד הבא לא רשום.`;
+  const used = e.used || {};
+  he = `${he} המקור: ${SOURCE_HE[used.source] || used.source || ''}.`;
+  if (e.conflict) {
+    const parts = currentClaims(e.claims).map((c) => `${SOURCE_SHORT[c.source] || c.source}: ${dmy(c.opens)}–${dmy(c.closes)}`).join('; ');
+    he = `${he} המקורות לא מסכימים (${parts}); הספירה לאחור לפי התאריך הזהיר.`;
+  }
+  if (e.unofficialOnly) he = `${he} המועדים האלה לא ממקור רשמי.`;
+  const url = used.source === 'fifa_tool' ? FIFA_WINDOWS_PAGE : (used.url || FIFA_WINDOWS_PAGE);
+  const source = { document: used.source === 'fifa_tool' ? 'FIFA transfer windows page' : (used.note || SOURCE_HE[used.source] || ''), article: '', readIn: '', url };
+  return flagOf({ id: 'window_league', area: 'windows', status: e.unofficialOnly ? 'unverified' : 'verified', he, source, readOn: used.readOn || WINDOWS_READ_ON }, ctx, 'העסקה מול מועדון בהתאחדות הזאת');
+}
+
+/** The window of the deal's league today: from the windows store when given, else the old league table (never an official source). */
 function windowFlag(ctx, windows) {
   if (!ctx.openDeal || !ctx.clubCountry) return null;
+  if (isStore(windows)) return ctx.window ? storeWindowFlag(ctx, ctx.window) : null;
   const mine = windows.filter((w) => w.country.toLowerCase() === ctx.clubCountry.toLowerCase());
   if (!mine.length) return null;
   const open = mine.find((w) => w.opens <= ctx.today && ctx.today <= w.closes);
@@ -310,10 +410,19 @@ function windowFlag(ctx, windows) {
  * start date when the deal has one, otherwise today, and the flag says which.
  * Optional: club, requirement (for the club's country), topic (an area, or
  * 'all': every row of it, whatever the records say), money (false = payments
- * are not read), rules and windows (tests).
+ * are not read), library (the FIFA library's rows: a newer edition than the
+ * one a row was read in is said on its flag), windows (the store's associations
+ * from lib/fifa-windows.js loadWindows: the club's association's window and the
+ * registration-period pointer then come from it; otherwise the league table,
+ * which is what tests pass) and rules (tests).
  */
-function regulationFlags({ player = null, deal = null, club = null, requirement = null, today = israelDate(new Date()), topic = '', money = true, rules = RULES, windows = WINDOWS } = {}) {
-  const ctx = contextOf({ player, deal, club, requirement, today, money });
+function regulationFlags({ player = null, deal = null, club = null, requirement = null, today = israelDate(new Date()), topic = '', money = true, rules = RULES, windows = WINDOWS, library = [] } = {}) {
+  const ctx = contextOf({ player, deal, club, requirement, today, money, library });
+  // The club's association's men's window in the store, for the window flag and the art. 6 pointer.
+  if (isStore(windows) && ctx.openDeal && ctx.clubCountry) {
+    const st = periodStatus(windows, { country: ctx.clubCountry, category: 'men', today });
+    ctx.window = st.association ? st : null;
+  }
   const asked = (r) => topic === 'all' || topic === r.area;
   const ASKED = 'נושא שנשאל';
   const touched = [];   // every row that touches the case, verified or not
@@ -340,7 +449,7 @@ function regulationFlags({ player = null, deal = null, club = null, requirement 
 
 const REGULATION_TOOL_DEF = {
   name: 'regulation_check',
-  description: 'Pointers to football regulations that touch a player or a deal: agents (licence, the length of a representation agreement, who pays the agent, acting for both sides, the cap on the fee, the Israel FA\'s agents regulations), minors (an international move under 18, an agent approaching and representing a minor, the length of a minor\'s contract, the Israel FA\'s minors regulations) and timing (approaching a player who is under contract, registration periods in Israel, the transfer window of the deal\'s league). Each flag has the rule, why it touches this case, its source (document, article, link), the day it was read, and a closing line. notVerified lists topics that were NOT read at the source: say they were not checked and where to check; never state them as rules. This is a pointer, never a legal conclusion.',
+  description: 'Pointers to football regulations that touch a player or a deal: agents (licence, the length of a representation agreement, who pays the agent, acting for both sides, the cap on the fee, the Israel FA\'s agents regulations), minors (an international move under 18, an agent approaching and representing a minor, the length of a minor\'s contract, the Israel FA\'s minors regulations), timing (approaching a player who is under contract, registration periods in Israel and under the RSTP, the transfer window of the deal\'s league), training rewards (training compensation, solidarity, the player\'s share in transfer fees from 2027) and national-team eligibility (RGAS arts 6 to 10). Each flag has the rule, why it touches this case, its source (document, article, link), the day it was read, and a closing line. notVerified lists topics that were NOT read at the source: say they were not checked and where to check; never state them as rules. This is a pointer, never a legal conclusion.',
   input_schema: {
     type: 'object',
     properties: {
@@ -369,7 +478,11 @@ function regulationTools({ db, role, can = () => false }) {
       if (!player && !deal && !input.topic) throw new Error('pass playerId, dealId or a topic');
       const club = deal ? await doc('clubs', deal.clubId) : null;
       const requirement = deal ? await doc('club_requirements', deal.requirementId) : null;
-      const out = regulationFlags({ player, deal, club, requirement, today: israelDate(now), topic: input.topic || '', money: can(role, 'money') });
+      const today = israelDate(now);
+      const library = await require('./fifa-library.js').listDocuments(db, { today }).catch(() => []);
+      // The same dates as the transfer windows screen (the store, or its seed while it is empty).
+      const windows = deal ? await require('./fifa-windows.js').loadWindows(db).catch(() => WINDOWS) : WINDOWS;
+      const out = regulationFlags({ player, deal, club, requirement, today, topic: input.topic || '', money: can(role, 'money'), library, windows });
       return {
         today: out.today,
         about: { ...(player ? { player: playerName(player), playerId: player.id } : {}), ...(deal ? { dealId: deal.id, club: deal.clubName || '', stage: deal.stage || '' } : {}) },
@@ -378,7 +491,7 @@ function regulationTools({ db, role, can = () => false }) {
         notVerified: out.notVerified,
         missing: out.missing.map((m) => m.he),
         rule: 'Show each flag as its text says, with the source link and its closing line unchanged. A flag with status unverified is said as not officially verified. Topics in notVerified were not read at the source: say "לא בדקתי" and where to check, never state the rule from memory. What missing lists could not be checked: say so. Never conclude that something is allowed, forbidden or legal.',
-        ...(out.flags.length || out.notVerified.length ? {} : { nothing: 'No rule in the table touches this. That is not a clearance: the table covers only agents, minors and windows.' }),
+        ...(out.flags.length || out.notVerified.length ? {} : { nothing: 'No rule in the table touches this. That is not a clearance: the table covers only agents, minors, windows, training rewards and national-team eligibility.' }),
       };
     },
   };

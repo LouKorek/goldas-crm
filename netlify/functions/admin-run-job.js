@@ -3,12 +3,16 @@
 // the rest run through ops-background. Answers at once; the run shows up in
 // `jobs` within seconds, which the screen listens to.
 //
-//   POST { job: 'sync-matches' | 'ifa-server-sync' | 'tm-watch' | 'ig-watch' | 'backup' | 'nightly-engines' | 'send-alerts' | 'golda-briefing' | 'gmail-sync' | 'golda-radar' | 'golda-research' }
+//   POST { job: 'sync-matches' | 'ifa-server-sync' | 'tm-watch' | 'ig-watch' | 'backup' | 'nightly-engines' | 'send-alerts' | 'golda-briefing' | 'gmail-sync' | 'golda-radar' | 'golda-research' | 'fifa-windows' | 'fifa-watch' | 'fifa-checklist' }
 const { withAuth, json, internalHeaders } = require('./lib/auth.js');
 
 const WORKERS = { 'sync-matches': 'sync-matches-background', 'ifa-server-sync': 'ifa-server-sync-background', 'tm-watch': 'tm-watch-background', 'ig-watch': 'ig-watch-background', 'gmail-sync': 'gmail-sync-background',
   'golda-research': 'golda-research-background' };
 WORKERS['golda-radar'] = 'golda-radar-background';   // Golda 3.0: the market radar's scan
+// The FIFA wave's jobs: the weekly transfer windows check and FIFA library watch, the daily checklist marks.
+WORKERS['fifa-windows'] = 'fifa-windows-background';
+WORKERS['fifa-watch'] = 'fifa-watch-background';
+WORKERS['fifa-checklist'] = 'fifa-checklist-background';
 const OPS = new Set(['backup', 'nightly-engines', 'send-alerts', 'golda-briefing', 'meta-onboard']);
 
 exports.handler = withAuth({ action: 'manage_settings' }, async (event, ctx) => {

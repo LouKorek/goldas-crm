@@ -116,3 +116,22 @@ export const deletePayment = (deal, id) =>
 /** Mark a payment paid on `paidAt` (default today, Israel). An amount below the total makes it partial. */
 export const markPaid = (deal, id, { paidAt, amount } = {}) =>
   updatePayment(deal, id, { paidAt: paidAt || israelDate(new Date()), paidAmount: amount ?? null });
+
+// ── The international transfer checklist (FIFA wave, package D) ──
+// Saved on the deal itself (deal.transferChecklist) through the audited
+// updateDoc_, which refuses a viewer (canEditNow). The rules and the items are
+// in packages/domain/src/engines/transferChecklist.ts.
+
+/** Save the move of the checklist: moveType, association, expectedRegistration, playerStatus, international, withPayment. */
+export const saveChecklistMove = (deal, move) => {
+  const before = deal.transferChecklist || {};
+  return updateDoc_(PATHS.DEALS, deal.id, { transferChecklist: { ...before, ...move, items: before.items || {} } });
+};
+
+/** Tick or untick one item, with who and when. */
+export const tickChecklistItem = (deal, id, done) => {
+  const { email } = currentUserMeta();
+  const before = deal.transferChecklist || {};
+  const items = { ...(before.items || {}), [id]: { ...((before.items || {})[id] || {}), done, by: email, at: new Date().toISOString() } };
+  return updateDoc_(PATHS.DEALS, deal.id, { transferChecklist: { ...before, items } });
+};

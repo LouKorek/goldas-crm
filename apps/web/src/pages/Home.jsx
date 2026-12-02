@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { listenCollection, PATHS } from 'lib/db';
 import { listenPlayers } from 'data/players';
-import { loadSettings, unifiedAlerts, alertLink } from 'lib/alerts';
+import { loadSettings, unifiedAlerts, alertLink, listenFifaFindings } from 'lib/alerts';
 import { listenTrainings, trainingsInRange } from 'data/trainings';
 import { listenGoldaAudit } from 'data/golda';
 import { fmtDate } from 'lib/constants';
@@ -84,6 +84,7 @@ function Today() {
   const [jobs, setJobs] = useState([]);
   const [requirements, setRequirements] = useState([]);
   const [trainings, setTrainings] = useState([]);
+  const [findings, setFindings] = useState([]);
   const [settings, setSettings] = useState(null);
 
   useEffect(() => {
@@ -96,6 +97,7 @@ function Today() {
       listenCollection('jobs', setJobs),
       listenCollection(PATHS.CLUB_REQUIREMENTS, setRequirements),
       listenTrainings(setTrainings),
+      listenFifaFindings(setFindings),
     ];
     loadSettings().then(setSettings);
     return () => u.forEach((f) => f());
@@ -107,8 +109,8 @@ function Today() {
   const tomorrow = addDays(today, 1);
 
   // One engine for everything that needs action (domain engines/alerts.ts).
-  const alerts = useMemo(() => (players ? unifiedAlerts({ players, matches, deals, requirements, tasks, jobs, settings, now, money }) : null), [players, matches, deals, requirements, tasks, jobs, settings, money]); // eslint-disable-line
-  const TAG = { contract: 'CON', repr: 'REP', passport: 'PAS', birthday: 'DOB', deal_stale: t('Deal waiting'), requirement_expired: 'REQ', task_overdue: t('Task due'), job_failed: t('failed'), sync_mismatch: t('Sync'), payment_late: t('Late payment'), payment_due: t('Payment due') };
+  const alerts = useMemo(() => (players ? unifiedAlerts({ players, matches, deals, requirements, tasks, jobs, findings, settings, now, money }) : null), [players, matches, deals, requirements, tasks, jobs, findings, settings, money]); // eslint-disable-line
+  const TAG = { contract: 'CON', repr: 'REP', passport: 'PAS', birthday: 'DOB', deal_stale: t('Deal waiting'), requirement_expired: 'REQ', task_overdue: t('Task due'), job_failed: t('failed'), sync_mismatch: t('Sync'), fifa_update: 'FIFA', payment_late: t('Late payment'), payment_due: t('Payment due') };
   const COLOR = { critical: 'var(--red)', warning: 'var(--amber)', info: 'var(--blue)', gold: 'var(--gold)' };
   const actions = useMemo(() => (alerts ? alerts.alerts.filter((a) => a.type !== 'match').map((a) => ({
     tag: a.type === 'birthday' && a.age === 18 ? '18' : TAG[a.type], color: COLOR[a.severity], title: a.subject.name,
