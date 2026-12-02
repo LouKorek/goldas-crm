@@ -301,3 +301,13 @@ test('the prompt: pictures by her own judgement, a single fact stays text, "no p
   const view = { profile: { name: 'Noam Barzilai' }, schedule: [], today: TODAY, sends: {} };
   assert.match(gp.systemPrompt(view, 'Noam'), /call my_week/);
 });
+
+test('a long cell goes on two lines broken after the score, not cut; a short one stays one line', () => {
+  const txt = (l) => l.runs.filter((r) => r.dir !== 'S').map((r) => r.t).join(' ');
+  const two = v.cellLines('הפסד 1-2 ל-Hapoel Tel Aviv', { maxWidth: 240, weight: 400 });
+  assert.equal(two.length, 2);
+  assert.ok(!two.some((l) => l.cut), 'nothing cut');
+  assert.match(txt(two[0]), /הפסד 1-2$/);
+  assert.equal(v.cellLines('30.6.2027', { maxWidth: 240, weight: 400 }).length, 1);
+  assert.equal(v.cellLines('תיקו 1-1 מול מכבי חיפה', { maxWidth: 260, weight: 400, wrap: false }).length, 1);
+});

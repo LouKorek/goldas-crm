@@ -439,7 +439,36 @@ function layoutSchedule({ items, from, to, today, lang = 'he', who = '', measure
 
 // ── the table's layout ──────────────────────────────────────────────────────
 
-const ROW_H = 78, HEAD_ROW_H = 70, CELL_PAD = 18;
+const ROW_H = 78, ROW_H2 = 112, HEAD_ROW_H = 70, CELL_PAD = 18;
+
+/**
+ * A table cell as one line, or two broken on a word when one line would have
+ * to shrink below 26 or be cut. Only the second line is ever cut with "…".
+ */
+function cellLines(text, { maxWidth, weight, measure = roughMeasure, hasDisplay = true, wrap = true }) {
+  const one = fitText(text, { size: 32, min: 22, maxWidth, weight, measure, hasDisplay });
+  if (!wrap || (!one.cut && one.size >= 26)) return [one];
+  const words = String(text).split(' ');
+  if (words.length < 2) return [one];
+  const opts = { size: 28, weight, measure, hasDisplay };
+  const w = (from, to) => shapeLine(words.slice(from, to).join(' '), opts).width;
+  // Where to break: after a score ("ניצחון 2-1 | על Hapoel"), never right after a
+  // small joining word ("על", "מול", "vs"), else where the two lines are most even.
+  const JOIN = /^(על|מול|נגד|עם|של|ב|ל|מ|vs|to|with|at|of|the|and|ו)$/i;
+  let best = null;
+  for (let k = 1; k < words.length; k++) {
+    const a = w(0, k), b = w(k);
+    if (a > maxWidth) break;
+    let cost = Math.abs(a - b) + (b > maxWidth ? 10000 : 0);
+    if (/^\d{1,2}-\d{1,2}$/.test(words[k - 1])) cost -= 5000;
+    if (JOIN.test(words[k - 1])) cost += 5000;
+    if (!best || cost < best.cost) best = { k, cost };
+  }
+  if (!best) return [one];
+  const first = shapeLine(words.slice(0, best.k).join(' '), opts);
+  const second = fitText(words.slice(best.k).join(' '), { size: 28, min: 22, maxWidth, weight, measure, hasDisplay });
+  return [first, second];
+}
 const NUMERIC = /^[\d\s.,:/\-+%₪$€()]+$/;
 
 /** A table from Golda's values, checked: { title, subtitle, columns, rows, note }. */
@@ -493,9 +522,22 @@ function layoutTable({ spec, today = '', lang = 'he', measure = roughMeasure, ha
   ) + 2 * CELL_PAD);
   const widths = columnWidths(natural.map((n) => Math.max(n, 110)), avail);
   const starts = widths.map((_, i) => PAD + widths.slice(0, i).reduce((a, b) => a + b, 0));
+  // Each cell as one line, or two when it does not fit whole (a long club or a
+  // result with the opponent's full name): broken on a word, never cut short
+  // while two lines can hold it. A row with a two-line cell is taller.
+  const cells = rows.map((r) => r.map((v, c) => cellLines(v || '—', {
+    maxWidth: widths[c] - 2 * CELL_PAD, weight: c === 0 ? 700 : 400, measure, hasDisplay, wrap: !numeric[c] && !!v,
+  })));
+  const rowH = cells.map((r) => (r.some((l) => l.length > 1) ? ROW_H2 : ROW_H));
+  const room = MAX_H - HEAD_H - HEAD_ROW_H - 6 - 34 - FOOT_H;
   const pages = [];
-  for (let i = 0; i < rows.length; i += TABLE_ROWS_PER_PAGE) pages.push(rows.slice(i, i + TABLE_ROWS_PER_PAGE));
-  const out = pages.map((list, pi) => {
+  for (let i = 0; i < rows.length;) {
+    let j = i, h = 0;
+    while (j < rows.length && j - i < TABLE_ROWS_PER_PAGE && (j === i || h + rowH[j] <= room)) h += rowH[j++];
+    pages.push({ list: rows.slice(i, j), from: i });
+    i = j;
+  }
+  const out = pages.map(({ list, from }, pi) => {
     const parts = [];
     let y = HEAD_H;
     parts.push(P.rect(PAD, y, avail, HEAD_ROW_H, `rx="12" fill="${C.gold}" fill-opacity="0.16"`));
@@ -507,17 +549,21 @@ function layoutTable({ spec, today = '', lang = 'he', measure = roughMeasure, ha
     });
     y += HEAD_ROW_H + 6;
     list.forEach((r, ri) => {
-      if (ri % 2 === 1) parts.push(P.rect(PAD, y, avail, ROW_H, `rx="10" fill="${C.white}" fill-opacity="0.045"`));
+      const h = rowH[from + ri];
+      if (ri % 2 === 1) parts.push(P.rect(PAD, y, avail, h, `rx="10" fill="${C.white}" fill-opacity="0.045"`));
       else if (ri) parts.push(P.rect(PAD + 12, y, avail - 24, 1.5, `fill="${C.white}" fill-opacity="0.08"`));
       r.forEach((v, c) => {
-        const line = fitText(v || '—', { size: 32, min: 22, maxWidth: widths[c] - 2 * CELL_PAD, weight: c === 0 ? 700 : 400, measure, hasDisplay });
-        const by = y + ROW_H / 2 + capOf(line) / 2;
+        const lines = cells[from + ri][c];
         const fill = v ? (c === 0 ? C.white : '#e8efe9') : C.soft;
         const op = v ? 1 : 0.45;
-        if (numeric[c]) parts.push(P.mid(line, starts[c], widths[c], by, fill, op));
-        else parts.push(P.start(line, starts[c] + CELL_PAD, by, fill, op));
+        const gap = 38;   // between the baselines of a two-line cell
+        lines.forEach((line, k) => {
+          const by = y + h / 2 + capOf(line) / 2 + (lines.length > 1 ? (k - 0.5) * gap : 0);
+          if (numeric[c]) parts.push(P.mid(line, starts[c], widths[c], by, fill, op));
+          else parts.push(P.start(line, starts[c] + CELL_PAD, by, fill, op));
+        });
       });
-      y += ROW_H;
+      y += h;
     });
     const height = Math.max(y + 34 + FOOT_H, 900);
     const head = chrome({
@@ -702,5 +748,5 @@ function visualTools({ db, state = { outFiles: [] }, now = () => new Date(), ren
 
 module.exports = {
   renderVisual, layoutSchedule, layoutTable, scheduleItems, scheduleFacts, tableSpec, columnWidths, fitText, fitParts, weekOf, rangeOf, rangeText, paginate, dayBlocks,
-  visualTools, visualSection, VISUAL_TOOL_DEF, KINDS, MAX_H, MAX_PAGES, TABLE_MAX_ROWS, TABLE_ROWS_PER_PAGE, W,
+  visualTools, visualSection, cellLines, VISUAL_TOOL_DEF, KINDS, MAX_H, MAX_PAGES, TABLE_MAX_ROWS, TABLE_ROWS_PER_PAGE, W,
 };
