@@ -2,7 +2,9 @@
 // Snapshot dashboard, a player page) describes WHAT it shows — title, the
 // filters in force, KPI tiles, sections of rows with an optional chart, and
 // the raw records — and the Excel and PDF builders decide HOW it looks, so
-// all exports share one brand, one RTL handling and one print setup.
+// all exports share one brand, one RTL handling and one print setup. The
+// Excel side is the agency's one workbook builder (buildWorkbook in
+// @goldas/domain, called from excel.js), the same one Golda's files use.
 //
 //   report = {
 //     filename, title, subtitle?, lang: 'he' | 'en',
@@ -35,19 +37,12 @@ export const isLink = (v) => !!v && typeof v === 'object' && typeof v.url === 's
 export const cellText = (v) => (isLink(v) ? (v.text ?? 'Open') : v == null ? '' : String(v));
 export const hasHebrew = (s) => /[֐-׿]/.test(String(s ?? ''));
 
-/** Drop characters neither Excel's fonts nor the PDF fonts draw well (emoji). */
+/**
+ * The PDF's text filter: its fonts draw only Latin and Hebrew, so everything
+ * else (emoji, other scripts) is dropped. Excel does not use it: the workbook
+ * builder keeps every script and removes only emoji (workbookText).
+ */
 export const plain = (s) => String(s ?? '').replace(/[^\x20-\xFF֐-׿–—•€₪]/g, '').replace(/\s+/g, ' ').trim();
-
-/** A number stays a number (so Excel sums it); everything else becomes text. */
-export const cellValue = (v) => (typeof v === 'number' ? v : isLink(v) ? v : plain(cellText(v)));
-
-/** Column widths in Excel characters from the longest value, within sane bounds. */
-export const autoWidth = (col, rows) => {
-  if (col.width) return col.width;
-  let max = String(col.label || '').length;
-  for (const r of rows) { const n = cellText(r[col.key]).length; if (n > max) max = n; }
-  return Math.min(Math.max(max + 3, 8), 48);
-};
 
 /**
  * Convenience for list screens: the columns/rows the old ExportMenu passes
@@ -72,15 +67,6 @@ export const listReport = ({ filename, title, subtitle, columns, rows, lang = 'h
     kpis: [],
     sections: [{ title, columns: cols, rows: data }],
   };
-};
-
-/** Excel sheet names: ≤31 chars, none of []:*?/\ and unique. */
-export const sheetName = (title, used) => {
-  let base = plain(title).replace(/[[\]:*?/\\]/g, ' ').trim().slice(0, 28) || 'Sheet';
-  let name = base, i = 2;
-  while (used.has(name)) name = `${base.slice(0, 25)} ${i++}`;
-  used.add(name);
-  return name;
 };
 
 export const fileStamp = (filename, ext) => `${plain(filename) || 'export'} ${todayStamp()}.${ext}`;
