@@ -2526,8 +2526,25 @@ const JA = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "録音が大きすぎます: 14 MBまで（約90分）。分けて送ってください。",
   "Attach a file (PDF, Word, photo or call recording)": "ファイルを添付（PDF、Word、写真、通話録音）",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  "Offers from mail ({n})": "メールからのオファー（{n}）",
+  "Mail that reads like an offer for one of our players. Nothing is opened until you say so.": "当社の選手へのオファーと思われるメールです。承認するまで何も作成されません。",
+  "Not an offer": "オファーではない",
+  "Read the offer mail from {club} about {players} (\"{subject}\", {date}) and prepare a deal draft.": "{club}からの{players}に関するオファーのメール（「{subject}」、{date}）を読んで、案件の下書きを作成して。",
+  "Mark \"{subject}\" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.": "「{subject}」をオファーではないとマークしますか？ゴルダは提案をやめます。メール自体はGmailに残ります。",
+  "Marked as not an offer.": "オファーではないとマークしました。",
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
+  "In the media": "メディア掲載",
+  "News": "ニュース",
+  "Interview": "インタビュー",
+  "Match report": "試合レポート",
+  "Transfer talk": "移籍の話題",
+  "Injury": "負傷",
+  "Rumour": "噂",
+  "Not about this player": "この選手の記事ではない",
+  "Hide \"{title}\" from this player's page? Golda will not store this page for him again.": "「{title}」をこの選手のページから非表示にしますか？ゴルダはこのページを彼のために再び保存しません。",
+  "Hidden. Golda will not show this page again.": "非表示にしました。ゴルダはこのページを再び表示しません。",
+  "Golda's last check: {date}": "ゴルダの最終チェック：{date}",
 };
 
 export default JA;

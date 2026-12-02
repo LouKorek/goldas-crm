@@ -11,6 +11,7 @@ import { DEAL_STAGES, DEAL_STAGE_LABELS, CLOSED_STAGES, daysInStage, isStale, fu
 import { DealPayments } from 'components/finance/PaymentBits';
 import RecordMail from 'components/mail/RecordMail';
 import TransferChecklist from 'components/deals/TransferChecklist';
+import MailOffers from 'components/deals/MailOffers';
 import { PageHeader, Modal, Empty, Skeleton, useConfirm, toast, ChipGroup, Field, SearchInput } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 
@@ -291,6 +292,9 @@ export default function Deals() {
           )}
         </div>
       </PageHeader>
+
+      {/* Offers Golda found in the agency mail (wave 4): admins only. */}
+      {money && <MailOffers />}
 
       {visible.length === 0 ? <Empty message={t('No deals yet. Open one from a candidate or a club requirement.')} /> : (
         <div className="kanban" style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: 'minmax(220px, 1fr)', gap: 12, overflowX: 'auto', paddingBottom: 12 }}>

@@ -2596,8 +2596,25 @@ const AM = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "ቅጂው በጣም ትልቅ ነው፦ እስከ 14 MB (ወደ 90 ደቂቃ)። በክፍሎች ይላኩት።",
   "Attach a file (PDF, Word, photo or call recording)": "ፋይል አያይዝ (PDF፣ Word፣ ፎቶ ወይም የጥሪ ቅጂ)",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail ({n})': 'ከኢሜይል የመጡ ቅናሾች ({n})',
+  'Mail that reads like an offer for one of our players. Nothing is opened until you say so.': 'ለአንዱ ተጫዋቻችን ቅናሽ የሚመስሉ ኢሜይሎች። እርስዎ እስካልፈቀዱ ድረስ ምንም አይከፈትም።',
+  'Not an offer': 'ቅናሽ አይደለም',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'ከ{club} ስለ {players} የመጣውን የቅናሽ ኢሜይል ("{subject}"፣ {date}) አንብቢና የስምምነት ረቂቅ አዘጋጂ።',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': '"{subject}" ቅናሽ አይደለም ተብሎ ይመዝገብ? ጎልዳ ማቅረቡን ታቆማለች፤ ኢሜይሉ ራሱ በGmail ውስጥ ይቆያል።',
+  'Marked as not an offer.': 'ቅናሽ አይደለም ተብሎ ተመዝግቧል።',
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'በመገናኛ ብዙኃን',
+  'News': 'ዜና',
+  'Interview': 'ቃለ መጠይቅ',
+  'Match report': 'የጨዋታ ዘገባ',
+  'Transfer talk': 'የዝውውር ንግግር',
+  'Injury': 'ጉዳት',
+  'Rumour': 'ወሬ',
+  'Not about this player': 'ስለዚህ ተጫዋች አይደለም',
+  'Hide "{title}" from this player\'s page? Golda will not store this page for him again.': '"{title}" ከዚህ ተጫዋች ገጽ ይደበቅ? ጎልዳ ይህን ገጽ ለእሱ እንደገና አታስቀምጥም።',
+  'Hidden. Golda will not show this page again.': 'ተደብቋል። ጎልዳ ይህን ገጽ እንደገና አታሳይም።',
+  'Golda\'s last check: {date}': 'የጎልዳ የመጨረሻ ፍተሻ፦ {date}',
 };
 
 export default AM;

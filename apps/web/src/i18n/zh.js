@@ -2526,8 +2526,25 @@ const ZH = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "录音太大：最多 14 MB（约 90 分钟）。请分段发送。",
   "Attach a file (PDF, Word, photo or call recording)": "附加文件（PDF、Word、照片或通话录音）",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  "Offers from mail ({n})": "邮件中的报价（{n}）",
+  "Mail that reads like an offer for one of our players. Nothing is opened until you say so.": "看起来像是给我们某位球员的报价的邮件。在你同意之前不会创建任何内容。",
+  "Not an offer": "不是报价",
+  "Read the offer mail from {club} about {players} (\"{subject}\", {date}) and prepare a deal draft.": "阅读{club}关于{players}的报价邮件（“{subject}”，{date}），并准备一份交易草稿。",
+  "Mark \"{subject}\" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.": "将“{subject}”标记为不是报价？戈尔达将不再提议它；邮件本身仍保留在 Gmail 中。",
+  "Marked as not an offer.": "已标记为不是报价。",
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
+  "In the media": "媒体报道",
+  "News": "新闻",
+  "Interview": "采访",
+  "Match report": "比赛报道",
+  "Transfer talk": "转会动态",
+  "Injury": "伤病",
+  "Rumour": "传闻",
+  "Not about this player": "与该球员无关",
+  "Hide \"{title}\" from this player's page? Golda will not store this page for him again.": "要从该球员页面隐藏“{title}”吗？戈尔达不会再为他保存此页面。",
+  "Hidden. Golda will not show this page again.": "已隐藏。戈尔达不会再显示此页面。",
+  "Golda's last check: {date}": "戈尔达的最近检查：{date}",
 };
 
 export default ZH;

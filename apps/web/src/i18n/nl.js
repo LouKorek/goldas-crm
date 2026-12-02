@@ -2597,8 +2597,25 @@ const NL = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "De opname is te groot: tot 14 MB (ongeveer 90 minuten). Stuur hem in delen.",
   "Attach a file (PDF, Word, photo or call recording)": "Bestand bijvoegen (pdf, Word, foto of gespreksopname)",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  'Offers from mail ({n})': 'Biedingen uit e-mail ({n})',
+  'Mail that reads like an offer for one of our players. Nothing is opened until you say so.': 'E-mails die lijken op een bod voor een van onze spelers. Er wordt niets geopend zolang u niet akkoord gaat.',
+  'Not an offer': 'Geen bod',
+  'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Lees de e-mail met het bod van {club} over {players} ("{subject}", {date}) en maak een conceptdeal.',
+  'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': '"{subject}" markeren als geen bod? Golda stelt het niet meer voor; de e-mail zelf blijft in Gmail.',
+  'Marked as not an offer.': 'Gemarkeerd als geen bod.',
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
+  'In the media': 'In de media',
+  'News': 'Nieuws',
+  'Interview': 'Interview',
+  'Match report': 'Wedstrijdverslag',
+  'Transfer talk': 'Transferpraat',
+  'Injury': 'Blessure',
+  'Rumour': 'Gerucht',
+  'Not about this player': 'Gaat niet over deze speler',
+  'Hide "{title}" from this player\'s page? Golda will not store this page for him again.': '"{title}" verbergen op de pagina van deze speler? Golda slaat deze pagina niet meer voor hem op.',
+  'Hidden. Golda will not show this page again.': 'Verborgen. Golda toont deze pagina niet meer.',
+  'Golda\'s last check: {date}': 'Laatste controle van Golda: {date}',
 };
 
 export default NL;

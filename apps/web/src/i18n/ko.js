@@ -2526,8 +2526,25 @@ const KO = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "녹음이 너무 큽니다: 최대 14 MB(약 90분). 나눠서 보내 주세요.",
   "Attach a file (PDF, Word, photo or call recording)": "파일 첨부(PDF, Word, 사진 또는 통화 녹음)",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
+  "Offers from mail ({n})": "메일로 온 제안 ({n})",
+  "Mail that reads like an offer for one of our players. Nothing is opened until you say so.": "우리 선수에 대한 제안으로 보이는 메일입니다. 승인하기 전에는 아무것도 열리지 않습니다.",
+  "Not an offer": "제안 아님",
+  "Read the offer mail from {club} about {players} (\"{subject}\", {date}) and prepare a deal draft.": "{club}에서 온 {players} 관련 제안 메일(\"{subject}\", {date})을 읽고 거래 초안을 준비해 줘.",
+  "Mark \"{subject}\" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.": "\"{subject}\"을(를) 제안 아님으로 표시할까요? 골다는 더 이상 제안하지 않으며, 메일 자체는 Gmail에 남습니다.",
+  "Marked as not an offer.": "제안 아님으로 표시했습니다.",
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
+  "In the media": "미디어 보도",
+  "News": "뉴스",
+  "Interview": "인터뷰",
+  "Match report": "경기 리포트",
+  "Transfer talk": "이적 이야기",
+  "Injury": "부상",
+  "Rumour": "루머",
+  "Not about this player": "이 선수에 관한 것이 아님",
+  "Hide \"{title}\" from this player's page? Golda will not store this page for him again.": "\"{title}\"을(를) 이 선수의 페이지에서 숨길까요? 골다는 이 페이지를 다시 저장하지 않습니다.",
+  "Hidden. Golda will not show this page again.": "숨겼습니다. 골다는 이 페이지를 다시 보여 주지 않습니다.",
+  "Golda's last check: {date}": "골다의 마지막 확인: {date}",
 };
 
 export default KO;

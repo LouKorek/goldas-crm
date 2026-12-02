@@ -19,6 +19,7 @@ import PlayerAgreements from 'components/player/PlayerAgreements';
 import { PlayerCard, StatTile } from 'components/player/PlayerCard';
 import MonthlyReportDialog from 'components/player/MonthlyReportDialog';
 import ProjectsCard from 'components/ProjectsCard';
+import MediaCard from 'components/player/MediaCard';
 
 // One screen for a player: profile, contract and representation countdown,
 // documents, matches, open deals, the interaction timeline, related tasks
@@ -375,6 +376,9 @@ export default function Player360() {
 
         {/* Golda's projects for this player (a club search...), only when he has one. */}
         <ProjectsCard playerId={p.id} />
+
+        {/* What Golda's media pass found about him (wave 4), only when there is something. */}
+        <MediaCard playerId={p.id} />
 
         <Card title={t('Timeline')}>
           {canEdit && (
