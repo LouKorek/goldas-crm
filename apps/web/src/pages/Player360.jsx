@@ -249,7 +249,7 @@ export default function Player360() {
     <div>
       <PageHeader stacked
         title={name}
-        subtitle={<FactLine items={[tl(STAGE_LABELS[stage]), tl(CATEGORY_LABELS[p.category]), tv(p.primaryPosition), p.currentClub || tv(p.contractStatus), p.dob ? `${calcAge(p.dob)} ${t('yrs')}` : null]} />}
+        subtitle={<FactLine items={[tl(STAGE_LABELS[stage]), tl(CATEGORY_LABELS[p.category]), tv(p.primaryPosition), p.currentClub || tv(p.contractStatus), p.dob ? `${calcAge(p.dob)} ${unitFor(calcAge(p.dob), 'yrs')}` : null]} />}
         action={<>
           <button className="btn btn-secondary" onClick={() => cv('he')} title={t('CV (Hebrew)')}><Icon name="clipboard" size={12} /><span className="btn-text">{t('CV (Hebrew)')}</span><span className="btn-text-sm">{t('Heb.')}</span></button>
           <button className="btn btn-secondary" onClick={() => cv('en')} title={t('CV (English)')}><Icon name="clipboard" size={12} /><span className="btn-text">{t('CV (English)')}</span><span className="btn-text-sm">EN</span></button>

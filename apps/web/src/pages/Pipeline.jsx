@@ -11,7 +11,7 @@ import { Modal, Field, ChipGroup, CountrySelect, DateInput, SortTh, SearchInput,
 import Icon from 'components/ui/Icons';
 import { toast } from 'components/ui/UI';
 import { useRole } from 'lib/roleContext';
-import { t, tv, tl } from 'lib/i18n';
+import { t, tv, tl, locale } from 'lib/i18n';
 import { DEAL_STAGE_LABELS, CATEGORY_LABELS, resolveAgeGroup, isYouthAge } from '@goldas/domain';
 import AgeGroupField from 'components/ui/AgeGroupField';
 
@@ -739,8 +739,8 @@ export default function Pipeline({ category = null }) {
                   <bdi style={{fontWeight:500,color:'var(--text-1)'}}>{p.currentClub||t('Free')}</bdi>
                   {p.currentClubIsYouth&&<span style={{background:'var(--green-bg)',border:'1px solid var(--green-bg)',borderRadius: 6,color:'var(--green-ok)',fontSize:9,fontWeight:700,padding:'1px 5px'}}>U19</span>}
                   {p.league&&<span className="m-sub">{p.league}</span>}
-                  {(p.transferFee&&p.transferFee!=='Not specified')&&<span>€{Number(p.transferFee).toLocaleString()}</span>}
-                  {(p.salary&&p.salary!=='Not specified')&&<span>{t('{money}/mo', { money: `€${Number(p.salary).toLocaleString()}` })}</span>}
+                  {(p.transferFee&&p.transferFee!=='Not specified')&&<span>€{Number(p.transferFee).toLocaleString(locale())}</span>}
+                  {(p.salary&&p.salary!=='Not specified')&&<span>{t('{money}/mo', { money: `€${Number(p.salary).toLocaleString(locale())}` })}</span>}
                 </div>
                 {(p.agentName||p.agentPhone)&&(
                   <div className="m-meta" style={{marginTop:5}} onClick={e=>e.stopPropagation()}>
@@ -849,7 +849,7 @@ export default function Pipeline({ category = null }) {
                       {p.status && (() => {
                         const c = PIPELINE_STATUS_COLORS[p.status] || { bg:'var(--surface-3)', text:'var(--text-2)' };
                         return (
-                          <span style={{display:'inline-block',background:c.bg,color:c.text,borderRadius: 6,fontSize:10,fontWeight:600,lineHeight:1.2,padding:'3px 7px',whiteSpace:'normal',textAlign:'center',maxWidth:72}}>
+                          <span style={{display:'inline-block',background:c.bg,color:c.text,borderRadius: 6,fontSize:10,fontWeight:600,lineHeight:1.2,padding:'3px 7px',whiteSpace:'normal',wordBreak:'keep-all',textAlign:'center',maxWidth:72}}>
                             {stageLabel(p.status)}
                           </span>
                         );
@@ -870,11 +870,11 @@ export default function Pipeline({ category = null }) {
                     </td>
                     {/* Transfer fee */}
                     <td style={{color:'var(--text-2)',fontSize:12}}>
-                      {p.transferFee && p.transferFee!=='Not specified' ? `€${Number(p.transferFee).toLocaleString()}` : (p.transferFee||'—')}
+                      {p.transferFee && p.transferFee!=='Not specified' ? `€${Number(p.transferFee).toLocaleString(locale())}` : (p.transferFee||'—')}
                     </td>
                     {/* Salary */}
                     <td style={{color:'var(--text-2)',fontSize:12}}>
-                      <span className="bidi">{p.salary && p.salary!=='Not specified' ? t('{money}/mo', { money: `€${Number(p.salary).toLocaleString()}` }) : (p.salary||'—')}</span>
+                      <span className="bidi">{p.salary && p.salary!=='Not specified' ? t('{money}/mo', { money: `€${Number(p.salary).toLocaleString(locale())}` }) : (p.salary||'—')}</span>
                     </td>
                     {/* National team */}
                     <td style={{fontSize:12,color:'var(--text-3)'}}>{natTeamStatusOf(p.natTeamStatus)||'—'}</td>

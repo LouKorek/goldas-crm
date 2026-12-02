@@ -287,3 +287,20 @@ test('the report comes out as a one-page PDF in Hebrew and English, with and wit
   const raw = r.buffer.toString('latin1');
   assert.ok(!/Dani|secret internal note/.test(raw));
 });
+
+test('the report\'s footer: the page and the day it was made, in Hebrew and in English', { timeout: 60000 }, async () => {
+  for (const lang of ['he', 'en']) {
+    const seen = [];
+    const { jsPDF } = load();
+    const Recording = function Recording(...args) {
+      const doc = new jsPDF(...args);
+      const text = doc.text.bind(doc);
+      doc.text = (t, ...rest) => { seen.push([].concat(t).join('\n')); return text(t, ...rest); };
+      return doc;
+    };
+    await realReportPdf({ id: 'a', ...AVI }, '2026-10', { lang, load: () => ({ ...load(), jsPDF: Recording }), logo: null, matches: [], report: { did: ['נפגשנו'], next: 'נמשיך.' }, today: '2026-11-01' });
+    const want = lang === 'en' ? 'Page 1 of 1  ·  Made November 1, 2026' : 'עמוד 1 מתוך 1  ·  הופק ב-1 בנובמבר 2026';
+    const back = (s) => (lang === 'he' ? [...s].reverse().join('').replace(/\d+/g, (d) => [...d].reverse().join('')) : s);
+    assert.ok(seen.map(back).includes(want), `${lang}: ${seen.filter((t) => /2026/.test(t)).map(back).join(' | ')}`);
+  }
+});

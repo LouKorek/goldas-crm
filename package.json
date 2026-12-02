@@ -27,6 +27,7 @@
     "cheerio": "^1.0.0",
     "firebase-admin": "^12.7.0",
     "google-auth-library": "^9.15.1",
+    "harfbuzzjs": "1.6.4",
     "jpeg-js": "0.4.4",
     "nodemailer": "^6.9.16",
     "web-push": "3.6.7"

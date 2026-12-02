@@ -17,7 +17,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useRole } from 'lib/roleContext';
-import { t, tl, fmtDateTime } from 'lib/i18n';
+import { t, tl, fmtDateTime, locale } from 'lib/i18n';
 import { PageHeader, Skeleton, Empty, ChipGroup, Field, SearchInput, Modal, toast, useConfirm } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import CalendarSync from 'components/admin/CalendarSync';
@@ -203,7 +203,7 @@ function Health() {
 }
 
 // ── Quotas ───────────────────────────────────────────────────────
-const plain = (n) => Number(n).toLocaleString();
+const plain = (n) => Number(n).toLocaleString(locale());
 // A gauge without its card: the label, the numbers, the bar and a line under it.
 function GaugeBody({ used, limit, label, sub, warnAt = 0.8, format = plain, mark = null }) {
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
@@ -365,7 +365,7 @@ function Quotas() {
       <Gauge label={t('Netlify production deploys this month')} used={deployCount} limit={0}
         sub={t('Each production deploy costs about 15 credits: about {n} this month. That is why each phase ships as one merge.', { n: deployCount * 15 })} />
       <Gauge label={t('Golda messages today')} used={golda.count} limit={150 * Math.max(1, golda.sessions)}
-        sub={t('{sessions} conversations · {n} tokens · 150 messages per person per day.', { sessions: golda.sessions, n: (golda.inputTokens + golda.outputTokens).toLocaleString() })} />
+        sub={t('{sessions} conversations · {n} tokens · 150 messages per person per day.', { sessions: golda.sessions, n: (golda.inputTokens + golda.outputTokens).toLocaleString(locale()) })} />
       <Card>
         <div style={{ fontWeight: 700, marginBottom: 10 }}>{t('TM Watch credit budget')}</div>
         <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 10 }}>{t('How many credits one run may spend and how many must stay in the account (the matches sync always keeps 200 for itself).')}</div>
@@ -510,7 +510,7 @@ function Backups() {
                     {b.reason === 'before-restore' && <span style={{ color: 'var(--text-3)', fontSize: 11, marginInlineStart: 6 }}>{t('before a restore')}</span>}
                     {b.reason === 'before-migration' && <span style={{ color: 'var(--text-3)', fontSize: 11, marginInlineStart: 6 }}>{t('before a migration')}</span>}
                   </td>
-                  <td><Mono>{(b.docs || 0).toLocaleString()}</Mono></td>
+                  <td><Mono>{(b.docs || 0).toLocaleString(locale())}</Mono></td>
                   <td><Mono>{b.chars ? `${(b.chars / 1048576).toFixed(1)} MB` : ''}</Mono></td>
                   <td style={{ fontSize: 11, color: 'var(--text-3)' }}>{(b.collections || []).length}</td>
                   <td style={{ textAlign: 'end', whiteSpace: 'nowrap' }}>{b.chunks > 0 && (

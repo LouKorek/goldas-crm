@@ -12,7 +12,7 @@ import { Modal, Field, DateInput, PageHeader, Empty, Spinner, useConfirm, Search
 import Icon from 'components/ui/Icons';
 import { toast } from 'components/ui/UI';
 import { useRole } from 'lib/roleContext';
-import { t, isolate } from 'lib/i18n';
+import { t, isolate, locale } from 'lib/i18n';
 
 // ── Google Maps loader (loads once) ──────────────────────────────
 let _mapsPromise = null;
@@ -358,10 +358,10 @@ function getRangeLabel(view, anchor) {
   if (!r) return '';
   const [s, e] = r;
   const end = addDays(e, -1);
-  if (view === 'Day')   return s.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
-  if (view === 'Month') return s.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  if (view === 'Day')   return s.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  if (view === 'Month') return s.toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
   const sameYr = s.getFullYear() === end.getFullYear();
-  return `${s.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} – ${end.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: sameYr ? undefined : 'numeric' })}`;
+  return `${s.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })} – ${end.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: sameYr ? undefined : 'numeric' })}`;
 }
 
 // ── Players multi-select filter (search + checkbox list inside a popover) ──
@@ -897,7 +897,7 @@ export default function Matches() {
           groupedByDay.map(g => (
             <div key={g.date} style={{ marginBottom: 22 }}>
               <div className="section-label" style={{ marginBottom: 10 }}>
-                {new Date(g.date).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })}
+                {new Date(g.date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
                 <span style={{ color: 'var(--text-3)', marginInlineStart: 8, fontWeight: 400 }}>
                   ({g.items.length} {g.items.length === 1 ? t("match") : t("matches")})
                 </span>

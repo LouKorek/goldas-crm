@@ -35,7 +35,7 @@ export default function Home() {
 
   return (
     <div>
-      <PageHeader brand title={`${greeting()}${getLang() === 'ar' ? '،' : ','} ${name?.split(' ')[0] || ''}`} subtitle={fmtLongDate(new Date(), { day: '2-digit', month: '2-digit', year: '2-digit' })}
+      <PageHeader brand title={`${greeting()}${['ar', 'fa'].includes(getLang()) ? '،' : ','} ${name?.split(' ')[0] || ''}`} subtitle={fmtLongDate(new Date(), { day: '2-digit', month: '2-digit', year: '2-digit' })}
         tabs={[{ label: t('Today'), path: '/home/today', on: tab === 'today' }, { label: t('Snapshot'), path: '/home/snapshot', on: tab === 'snapshot' }]} />
       <InstallHint />
       {tab === 'snapshot' ? <React.Suspense fallback={<Skeleton rows={6} />}><Snapshot /></React.Suspense> : <Today />}
@@ -48,7 +48,7 @@ function Section({ title, sub, children, to, count }) {
     <section className="card card-body" style={{ padding: '14px 16px' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 10 }}>
         <div className="section-label" style={{ marginBottom: 0 }}>{title}</div>
-        {count !== undefined && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--gold)' }}>{count}</span>}
+        {count !== undefined && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--gold)', whiteSpace: 'nowrap' }}>{count}</span>}
         {sub && <span style={{ fontSize: 11, color: 'var(--text-3)', whiteSpace: 'nowrap' }}>{sub}</span>}
         <span style={{ flex: 1 }} />
         {to && <Link to={to} style={{ fontSize: 11, color: 'var(--gold)', textDecoration: 'none', whiteSpace: 'nowrap' }}>{t('View all')}</Link>}

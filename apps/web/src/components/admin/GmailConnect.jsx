@@ -109,7 +109,7 @@ function FoundAddresses({ counts, busy, act, confirm }) {
   const searchLine = {
     never: t('The search has not run yet. It runs with the next sync.'),
     running: search.readBackTo
-      ? t('The search is still reading: so far back to {date}.', { date: fmtLongDate(search.readBackTo, { day: '2-digit', month: 'long', year: 'numeric' }) })
+      ? t('The search is still reading: so far back to {date}.', { date: fmtLongDate(search.readBackTo, { day: 'numeric', month: 'long', year: 'numeric' }) })
       : t('The search is still reading.'),
     done: search.lastRunAt
       ? t('Last search: {date}. It looks again once a day.', { date: fmtDateTime(search.lastRunAt) })

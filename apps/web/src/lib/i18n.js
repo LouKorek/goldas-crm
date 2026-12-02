@@ -22,6 +22,24 @@ const BY_CODE = Object.fromEntries(LANGUAGES.map((l) => [l.code, l]));
 /** Each language's name in its own language (the switcher shows these). */
 export const LANG_NAMES = Object.fromEntries(LANGUAGES.map((l) => [l.code, l.name]));
 const DICTS = Object.fromEntries(LANGUAGES.filter((l) => l.dict).map((l) => [l.code, l.dict]));
+
+/**
+ * Fetch a language's dictionary (Hebrew is bundled; every other language is
+ * its own file, read only by people who use it). The app awaits this before
+ * its first render (src/index.jsx), so module-level labels resolve in the
+ * right language. A failed fetch leaves the language on its English keys.
+ */
+export async function loadLanguage(code = lang) {
+  const row = BY_CODE[code];
+  if (!row || DICTS[code] || !row.load) return;
+  try {
+    const mod = await row.load();
+    DICTS[code] = mod.default || mod;
+    if (code === lang) REVERSE = null;
+  } catch (e) {
+    console.warn('[i18n] dictionary not loaded:', code, e && e.message);
+  }
+}
 const KEY = 'lang';
 
 function initialLang() {
@@ -82,6 +100,7 @@ export function t(key, vars) {
   const arabicScript = ARABIC_SCRIPT.has(lang);
   if (vars) for (const [name, v] of Object.entries(vars)) out = out.split(`{${name}}`).join(arabicScript ? arIsolate(v) : String(v));
   if (lang === 'ar') out = arCounts(out);
+  else if (COUNTED[lang]) out = fixCounts(out, lang);
   return arabicScript ? out.replace(/(\d[\d,.]*%)/g, `${FSI}$1${PDI}`) : out;
 }
 
@@ -125,10 +144,279 @@ export const arCounts = (s) => s.replace(AR_COUNT_RX, (all, pre, num, noun) => {
   return r >= 3 && r <= 10 ? all : `${pre}${num} ${many}`;
 });
 
-/** A unit shown under its number ("210" over "days"): the form that number takes in Arabic. */
+// Counted nouns in the languages whose nouns change with the number in
+// front of them (1 день, 2 дня, 5 дней, 21 день, 22 дня; 21 dni in Polish).
+// Each row is one noun: its forms for the Intl.PluralRules categories one,
+// few and the rest (many / other), i.e. the forms for 1, 2 and 5. The
+// dictionary writes the form for 5 after the number ("через {n} дней", "{n}
+// игроков"), and t() gives each number the form it takes; a range or a
+// fraction ("2–4 недели", "1,5 дня") is left as written. A fourth word is the
+// text the dictionary writes where a phrase needs another case: Russian
+// ['неделю', 'недели', 'недель', 'неделю'] turns "через {n} неделю" into
+// "через 1 неделю", "через 2 недели", "через 5 недель".
+// A new language adds its rows under its code; it needs no other change.
+const COUNT_ROWS = {
+  ru: [
+    ['день', 'дня', 'дней'], ['неделя', 'недели', 'недель'], ['неделю', 'недели', 'недель', 'неделю'],
+    ['месяц', 'месяца', 'месяцев'], ['год', 'года', 'лет'], ['час', 'часа', 'часов'],
+    ['минута', 'минуты', 'минут'], ['минуту', 'минуты', 'минут', 'минуту'], ['секунда', 'секунды', 'секунд'],
+    ['секунду', 'секунды', 'секунд', 'секунду'], ['игрок', 'игрока', 'игроков'], ['матч', 'матча', 'матчей'],
+    ['игра', 'игры', 'игр'], ['тренировка', 'тренировки', 'тренировок'], ['раз', 'раза', 'раз'],
+    ['платёж', 'платежа', 'платежей'], ['сделка', 'сделки', 'сделок'], ['сообщение', 'сообщения', 'сообщений'],
+    ['письмо', 'письма', 'писем'], ['контакт', 'контакта', 'контактов'], ['файл', 'файла', 'файлов'],
+    ['уведомление', 'уведомления', 'уведомлений'], ['кандидат', 'кандидата', 'кандидатов'], ['строка', 'строки', 'строк'],
+    ['строку', 'строки', 'строк', 'строку'], ['шаг', 'шага', 'шагов'], ['вызов', 'вызова', 'вызовов'],
+    ['запуск', 'запуска', 'запусков'], ['задача', 'задачи', 'задач'], ['токен', 'токена', 'токенов'],
+    ['диалог', 'диалога', 'диалогов'], ['гол', 'гола', 'голов'], ['ассист', 'ассиста', 'ассистов'],
+    ['вопрос', 'вопроса', 'вопросов'], ['кредит', 'кредита', 'кредитов'], ['способ', 'способа', 'способов'],
+    ['вариант', 'варианта', 'вариантов'], ['адрес', 'адреса', 'адресов'], ['домен', 'домена', 'доменов'],
+    ['ролик', 'ролика', 'роликов'], ['представитель', 'представителя', 'представителей'], ['клуб', 'клуба', 'клубов'],
+    ['встреча', 'встречи', 'встреч'], ['подопечный игрок', 'подопечных игрока', 'подопечных игроков'],
+    ['открытый запрос', 'открытых запроса', 'открытых запросов'], ['новый', 'новых', 'новых'],
+  ],
+  uk: [
+    ['день', 'дні', 'днів'], ['тиждень', 'тижні', 'тижнів'], ['місяць', 'місяці', 'місяців'],
+    ['рік', 'роки', 'років'], ['година', 'години', 'годин'], ['годину', 'години', 'годин', 'годину'],
+    ['хвилина', 'хвилини', 'хвилин'], ['хвилину', 'хвилини', 'хвилин', 'хвилину'], ['секунда', 'секунди', 'секунд'],
+    ['секунду', 'секунди', 'секунд', 'секунду'], ['гравець', 'гравці', 'гравців'], ['матч', 'матчі', 'матчів'],
+    ['гра', 'гри', 'ігор'], ['тренування', 'тренування', 'тренувань'], ['раз', 'рази', 'разів'],
+    ['платіж', 'платежі', 'платежів'], ['угода', 'угоди', 'угод'], ['повідомлення', 'повідомлення', 'повідомлень'],
+    ['лист', 'листи', 'листів'], ['контакт', 'контакти', 'контактів'], ['файл', 'файли', 'файлів'],
+    ['сповіщення', 'сповіщення', 'сповіщень'], ['кандидат', 'кандидати', 'кандидатів'], ['рядок', 'рядки', 'рядків'],
+    ['крок', 'кроки', 'кроків'], ['виклик', 'виклики', 'викликів'], ['запуск', 'запуски', 'запусків'],
+    ['завдання', 'завдання', 'завдань'], ['токен', 'токени', 'токенів'], ['діалог', 'діалоги', 'діалогів'],
+    ['гол', 'голи', 'голів'], ['асист', 'асисти', 'асистів'], ['запитання', 'запитання', 'запитань'],
+    ['кредит', 'кредити', 'кредитів'], ['спосіб', 'способи', 'способів'], ['варіант', 'варіанти', 'варіантів'],
+    ['адреса', 'адреси', 'адрес'], ['домен', 'домени', 'доменів'], ['ролик', 'ролики', 'роликів'],
+    ['представник', 'представники', 'представників'], ['клуб', 'клуби', 'клубів'],
+    ['зустріч', 'зустрічі', 'зустрічей'], ['підопічний гравець', 'підопічні гравці', 'підопічних гравців'],
+    ['відкритий запит', 'відкриті запити', 'відкритих запитів'], ['новий', 'нові', 'нових'],
+  ],
+  pl: [
+    ['dzień', 'dni', 'dni'], ['tydzień', 'tygodnie', 'tygodni'], ['miesiąc', 'miesiące', 'miesięcy'],
+    ['rok', 'lata', 'lat'], ['godzina', 'godziny', 'godzin'], ['godzinę', 'godziny', 'godzin', 'godzinę'],
+    ['minuta', 'minuty', 'minut'], ['minutę', 'minuty', 'minut', 'minutę'], ['sekunda', 'sekundy', 'sekund'],
+    ['sekundę', 'sekundy', 'sekund', 'sekundę'], ['zawodnik', 'zawodników', 'zawodników'], ['mecz', 'mecze', 'meczów'],
+    ['trening', 'treningi', 'treningów'], ['raz', 'razy', 'razy'], ['płatność', 'płatności', 'płatności'],
+    ['transakcja', 'transakcje', 'transakcji'], ['wiadomość', 'wiadomości', 'wiadomości'], ['e-mail', 'e-maile', 'e-maili'],
+    ['kontakt', 'kontakty', 'kontaktów'], ['plik', 'pliki', 'plików'], ['alert', 'alerty', 'alertów'],
+    ['kandydat', 'kandydatów', 'kandydatów'], ['wiersz', 'wiersze', 'wierszy'], ['krok', 'kroki', 'kroków'],
+    ['wywołanie', 'wywołania', 'wywołań'], ['uruchomienie', 'uruchomienia', 'uruchomień'], ['zadanie', 'zadania', 'zadań'],
+    ['token', 'tokeny', 'tokenów'], ['rozmowa', 'rozmowy', 'rozmów'], ['gol', 'gole', 'goli'],
+    ['asysta', 'asysty', 'asyst'], ['pytanie', 'pytania', 'pytań'], ['kredyt', 'kredyty', 'kredytów'],
+    ['sposób', 'sposoby', 'sposobów'], ['wariant', 'warianty', 'wariantów'], ['adres', 'adresy', 'adresów'],
+    ['domena', 'domeny', 'domen'], ['film', 'filmy', 'filmów'], ['klub', 'kluby', 'klubów'],
+    ['spotkanie', 'spotkania', 'spotkań'], ['reprezentowany zawodnik', 'reprezentowanych zawodników', 'reprezentowanych zawodników'],
+    ['otwarte zapytanie', 'otwarte zapytania', 'otwartych zapytań'], ['nowy', 'nowe', 'nowych'],
+  ],
+  cs: [
+    ['den', 'dny', 'dní'], ['den', 'dny', 'dnů'], ['týden', 'týdny', 'týdnů'], ['měsíc', 'měsíce', 'měsíců'],
+    ['rok', 'roky', 'let'], ['hodina', 'hodiny', 'hodin'], ['hodinu', 'hodiny', 'hodin', 'hodinu'],
+    ['minuta', 'minuty', 'minut'], ['minutu', 'minuty', 'minut', 'minutu'], ['sekunda', 'sekundy', 'sekund'],
+    ['hráč', 'hráči', 'hráčů'], ['zápas', 'zápasy', 'zápasů'], ['hra', 'hry', 'her'], ['trénink', 'tréninky', 'tréninků'],
+    ['platba', 'platby', 'plateb'], ['obchod', 'obchody', 'obchodů'], ['zpráva', 'zprávy', 'zpráv'],
+    ['e-mail', 'e-maily', 'e-mailů'], ['kontakt', 'kontakty', 'kontaktů'], ['soubor', 'soubory', 'souborů'],
+    ['kandidát', 'kandidáti', 'kandidátů'], ['řádek', 'řádky', 'řádků'], ['krok', 'kroky', 'kroků'],
+    ['gól', 'góly', 'gólů'], ['asistence', 'asistence', 'asistencí'], ['video', 'videa', 'videí'],
+    ['otázka', 'otázky', 'otázek'], ['klub', 'kluby', 'klubů'],
+  ],
+  hr: [
+    ['dan', 'dana', 'dana'], ['tjedan', 'tjedna', 'tjedana'], ['mjesec', 'mjeseca', 'mjeseci'],
+    ['godina', 'godine', 'godina'], ['godinu', 'godine', 'godina', 'godinu'], ['sat', 'sata', 'sati'],
+    ['minuta', 'minute', 'minuta'], ['minutu', 'minute', 'minuta', 'minutu'], ['sekunda', 'sekunde', 'sekundi'],
+    ['igrač', 'igrača', 'igrača'], ['utakmica', 'utakmice', 'utakmica'], ['utakmicu', 'utakmice', 'utakmica', 'utakmicu'],
+    ['igra', 'igre', 'igara'], ['trening', 'treninga', 'treninga'], ['uplata', 'uplate', 'uplata'],
+    ['transakcija', 'transakcije', 'transakcija'], ['poruka', 'poruke', 'poruka'], ['kontakt', 'kontakta', 'kontakata'],
+    ['datoteka', 'datoteke', 'datoteka'], ['obavijest', 'obavijesti', 'obavijesti'], ['kandidat', 'kandidata', 'kandidata'],
+    ['redak', 'retka', 'redaka'], ['korak', 'koraka', 'koraka'], ['gol', 'gola', 'golova'],
+    ['asistencija', 'asistencije', 'asistencija'], ['pitanje', 'pitanja', 'pitanja'], ['klub', 'kluba', 'klubova'],
+  ],
+  // Serbian in Cyrillic; the same rows in Latin script are added below.
+  sr: [
+    ['дан', 'дана', 'дана'], ['недеља', 'недеље', 'недеља'], ['недељу', 'недеље', 'недеља', 'недељу'],
+    ['месец', 'месеца', 'месеци'], ['година', 'године', 'година'], ['годину', 'године', 'година', 'годину'],
+    ['сат', 'сата', 'сати'], ['минут', 'минута', 'минута'], ['секунда', 'секунде', 'секунди'],
+    ['секунду', 'секунде', 'секунди', 'секунду'], ['играч', 'играча', 'играча'], ['утакмица', 'утакмице', 'утакмица'],
+    ['утакмицу', 'утакмице', 'утакмица', 'утакмицу'], ['игра', 'игре', 'игара'], ['тренинг', 'тренинга', 'тренинга'],
+    ['уплата', 'уплате', 'уплата'], ['трансакција', 'трансакције', 'трансакција'], ['порука', 'поруке', 'порука'],
+    ['контакт', 'контакта', 'контаката'], ['датотека', 'датотеке', 'датотека'], ['обавештење', 'обавештења', 'обавештења'],
+    ['кандидат', 'кандидата', 'кандидата'], ['ред', 'реда', 'редова'], ['корак', 'корака', 'корака'],
+    ['гол', 'гола', 'голова'], ['асистенција', 'асистенције', 'асистенција'], ['питање', 'питања', 'питања'],
+    ['клуб', 'клуба', 'клубова'],
+  ],
+};
+// Serbian Cyrillic to Serbian Latin, letter for letter.
+const SR_LATIN = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ђ: 'đ', е: 'e', ж: 'ž', з: 'z', и: 'i', ј: 'j', к: 'k', л: 'l', љ: 'lj', м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ћ: 'ć', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'č', џ: 'dž', ш: 'š' };
+COUNT_ROWS.sr = COUNT_ROWS.sr.concat(COUNT_ROWS.sr.map((row) => row.map((w) => [...w].map((c) => SR_LATIN[c] ?? c).join(''))));
+
+// Languages with one form for 1 and one for every other number (Intl:
+// one / other). Each row here is [singular, plural]: the dictionary writes the
+// plural after a number ("{n} réunions") and 1 gets the singular ("1 réunion").
+// A third word is the text the dictionary writes when it is neither: "done"
+// is "terminé", and it counts tasks, so 1 terminée, 5 terminées. French puts 0
+// with 1 ("0 réunion"), as French does; Portuguese 0 takes the plural (pluralIndex).
+// A noun that is the same in both (mois, gol, Spieler, uur) needs no row.
+const twoForms = (rows) => rows.map(([one, other, written]) => [one, other, other, written]);
+// Romanian: 1 takes the singular, 0, 2–19 and 101–119 the plural ("19 zile"),
+// 20 and up "de" and the plural ("20 de zile", "120 de zile"). The dictionary
+// writes the plain plural.
+const roForms = (rows) => rows.map(([one, other, written]) => [one, other, `de ${other}`, written ?? other]);
+Object.assign(COUNT_ROWS, {
+  fr: twoForms([
+    ['jour', 'jours'], ['dernier jour', 'derniers jours'], ['semaine', 'semaines'], ['heure', 'heures'],
+    ['minute', 'minutes'], ['seconde', 'secondes'], ['an', 'ans'], ['façon', 'façons'], ['match', 'matchs'],
+    ['but', 'buts'], ['passe décisive', 'passes décisives'], ['ligne', 'lignes'], ['première ligne', 'premières lignes'],
+    ['transaction', 'transactions'], ['transaction clôturée', 'transactions clôturées'], ['paiement', 'paiements'],
+    ['message', 'messages'], ['message envoyé', 'messages envoyés'], ['adresse', 'adresses'], ['domaine', 'domaines'],
+    ['appel', 'appels'], ['question', 'questions'], ['exécution', 'exécutions'], ['dernière exécution', 'dernières exécutions'],
+    ['entraînement', 'entraînements'], ['vidéo', 'vidéos'], ['crédit', 'crédits'], ['conversation', 'conversations'],
+    ['jeton', 'jetons'], ['fichier', 'fichiers'], ['contact', 'contacts'], ['joueur', 'joueurs'],
+    ['joueur représenté', 'joueurs représentés'], ['réunion', 'réunions'], ['besoin', 'besoins'],
+    ['besoin ouvert', 'besoins ouverts'], ['club', 'clubs'], ['candidat', 'candidats'], ['ouverte', 'ouvertes'],
+    ['terminée', 'terminées', 'terminé'], ['suivi', 'suivis'], ['nouveau', 'nouveaux'],
+  ]),
+  es: twoForms([
+    ['día', 'días'], ['semana', 'semanas'], ['hora', 'horas'], ['minuto', 'minutos'], ['segundo', 'segundos'],
+    ['mes', 'meses'], ['año', 'años'], ['forma', 'formas'], ['vez', 'veces'], ['partido', 'partidos'], ['gol', 'goles'],
+    ['asistencia', 'asistencias'], ['línea', 'líneas'], ['operación', 'operaciones'], ['operación cerrada', 'operaciones cerradas'],
+    ['pago', 'pagos'], ['mensaje', 'mensajes'], ['correo enviado', 'correos enviados'], ['dirección', 'direcciones'],
+    ['dominio', 'dominios'], ['llamada', 'llamadas'], ['pregunta', 'preguntas'], ['ejecución', 'ejecuciones'],
+    ['entrenamiento', 'entrenamientos'], ['vídeo', 'vídeos'], ['crédito', 'créditos'], ['conversación', 'conversaciones'],
+    ['token', 'tokens'], ['archivo', 'archivos'], ['jugador', 'jugadores'], ['jugador representado', 'jugadores representados'],
+    ['reunión', 'reuniones'], ['necesidad', 'necesidades'], ['necesidad abierta', 'necesidades abiertas'], ['club', 'clubes'],
+    ['candidato', 'candidatos'], ['abierta', 'abiertas'], ['hecha', 'hechas', 'hecho'], ['nuevo', 'nuevos'],
+  ]),
+  pt: twoForms([
+    ['dia', 'dias'], ['semana', 'semanas'], ['hora', 'horas'], ['minuto', 'minutos'], ['segundo', 'segundos'],
+    ['mês', 'meses'], ['ano', 'anos'], ['forma', 'formas'], ['vez', 'vezes'], ['jogo', 'jogos'], ['gol', 'gols'],
+    ['assistência', 'assistências'], ['linha', 'linhas'], ['negociação', 'negociações'], ['negociação fechada', 'negociações fechadas'],
+    ['pagamento', 'pagamentos'], ['mensagem', 'mensagens'], ['e-mail enviado', 'e-mails enviados'], ['endereço', 'endereços'],
+    ['domínio', 'domínios'], ['chamada', 'chamadas'], ['pergunta', 'perguntas'], ['execução', 'execuções'],
+    ['treino', 'treinos'], ['vídeo', 'vídeos'], ['crédito', 'créditos'], ['conversa', 'conversas'], ['token', 'tokens'],
+    ['arquivo', 'arquivos'], ['jogador', 'jogadores'], ['jogador representado', 'jogadores representados'],
+    ['reunião', 'reuniões'], ['demanda', 'demandas'], ['demanda aberta', 'demandas abertas'], ['clube', 'clubes'],
+    ['candidato', 'candidatos'], ['aberta', 'abertas'], ['concluída', 'concluídas', 'concluído'],
+    ['acompanhado', 'acompanhados'], ['novo', 'novos'], ['parada', 'paradas'],
+  ]),
+  it: twoForms([
+    ['giorno', 'giorni'], ['settimana', 'settimane'], ['ora', 'ore'], ['minuto', 'minuti'], ['secondo', 'secondi'],
+    ['mese', 'mesi'], ['anno', 'anni'], ['modo', 'modi'], ['volta', 'volte'], ['partita', 'partite'], ['riga', 'righe'],
+    ['trattativa', 'trattative'], ['trattativa chiusa', 'trattative chiuse'], ['pagamento', 'pagamenti'],
+    ['messaggio', 'messaggi'], ['e-mail inviata', 'e-mail inviate'], ['indirizzo', 'indirizzi'], ['dominio', 'domini'],
+    ['chiamata', 'chiamate'], ['domanda', 'domande'], ['esecuzione', 'esecuzioni'], ['allenamento', 'allenamenti'],
+    ['credito', 'crediti'], ['conversazione', 'conversazioni'], ['giocatore', 'giocatori'],
+    ['giocatore assistito', 'giocatori assistiti'], ['riunione', 'riunioni'], ['richiesta', 'richieste'],
+    ['richiesta aperta', 'richieste aperte'], ['candidato', 'candidati'], ['aperta', 'aperte'], ['fatta', 'fatte', 'fatto'],
+    ['monitorato', 'monitorati'], ['nuovo', 'nuovi'], ['ferma', 'ferme'],
+  ]),
+  de: twoForms([
+    ['Tag', 'Tage'], ['Tag', 'Tagen'], ['Woche', 'Wochen'], ['Stunde', 'Stunden'], ['Minute', 'Minuten'],
+    ['Sekunde', 'Sekunden'], ['Monat', 'Monate'], ['Monat', 'Monaten'], ['Jahr', 'Jahre'], ['Jahr', 'Jahren'],
+    ['Schreibweise', 'Schreibweisen'], ['Kandidat', 'Kandidaten'], ['Spiel', 'Spiele'], ['Tor', 'Tore'],
+    ['Vorlage', 'Vorlagen'], ['Zeile', 'Zeilen'], ['Zahlung', 'Zahlungen'], ['Kontaktadresse', 'Kontaktadressen'],
+    ['Vereinsdomain', 'Vereinsdomains'], ['Aufruf', 'Aufrufe'], ['Frage', 'Fragen'], ['Durchlauf', 'Durchläufe'],
+    ['Spielervideo', 'Spielervideos'], ['Credit', 'Credits'], ['Gespräch', 'Gespräche'], ['Token', 'Tokens'],
+    ['Nachricht', 'Nachrichten'], ['Training', 'Trainings'], ['Termin', 'Termine'], ['Deal', 'Deals'],
+    ['Verein', 'Vereine'], ['Datei', 'Dateien'], ['vertretener Spieler', 'vertretene Spieler'],
+    ['Anfrage', 'Anfragen'], ['offene Anfrage', 'offene Anfragen'], ['wartet zu lange', 'warten zu lange'],
+  ]),
+  nl: twoForms([
+    ['dag', 'dagen'], ['week', 'weken'], ['minuut', 'minuten'], ['seconde', 'seconden'], ['maand', 'maanden'],
+    ['manier', 'manieren'], ['kandidaat', 'kandidaten'], ['wedstrijd', 'wedstrijden'], ['doelpunt', 'doelpunten'],
+    ['assist', 'assists'], ['regel', 'regels'], ['contactadres', 'contactadressen'], ['clubdomein', 'clubdomeinen'],
+    ['aanroep', 'aanroepen'], ['vraag', 'vragen'], ['ronde', 'rondes'], ['spelersvideo', "spelersvideo's"],
+    ['gesprek', 'gesprekken'], ['token', 'tokens'], ['bericht', 'berichten'], ['training', 'trainingen'],
+    ['afspraak', 'afspraken'], ['deal', 'deals'], ['club', 'clubs'], ['speler', 'spelers'],
+    ['vertegenwoordigde speler', 'vertegenwoordigde spelers'], ['aanvraag', 'aanvragen'], ['open aanvraag', 'open aanvragen'],
+    ['wacht te lang', 'wachten te lang'],
+  ]),
+  ro: roForms([
+    ['zi', 'zile'], ['săptămână', 'săptămâni'], ['oră', 'ore'], ['minut', 'minute'], ['secundă', 'secunde'],
+    ['lună', 'luni'], ['an', 'ani'], ['fel', 'feluri'], ['dată', 'ori'], ['meci', 'meciuri'], ['gol', 'goluri'],
+    ['pasă decisivă', 'pase decisive'], ['rând', 'rânduri'], ['tranzacție', 'tranzacții'], ['adresă', 'adrese'],
+    ['domeniu', 'domenii'], ['întrebare', 'întrebări'], ['rulare', 'rulări'], ['antrenament', 'antrenamente'],
+    ['videoclip', 'videoclipuri'], ['credit', 'credite'], ['conversație', 'conversații'], ['token', 'tokeni'],
+    ['mesaj', 'mesaje'], ['jucător', 'jucători'], ['jucător reprezentat', 'jucători reprezentați'],
+    ['întâlnire', 'întâlniri'], ['cerere', 'cereri'], ['cerere deschisă', 'cereri deschise'], ['club', 'cluburi'],
+    ['candidat', 'candidați'], ['deschisă', 'deschise'], ['finalizată', 'finalizate', 'finalizat'],
+    ['monitorizat', 'monitorizați'], ['nou', 'noi'],
+  ]),
+  // Greek: the form of the case the dictionary writes (nominative or
+  // accusative: σε 1 ημέρα; genitive: καθυστέρηση 1 ημέρας). Where a masculine
+  // noun's nominative and accusative differ, the one its strings need: a count
+  // in a list or label (1 αγώνας, 1 υποψήφιος), a length of time (1 μήνα).
+  el: twoForms([
+    ['ημέρα', 'ημέρες'], ['ημέρας', 'ημερών'], ['εβδομάδα', 'εβδομάδες'], ['ώρα', 'ώρες'], ['ώρας', 'ωρών'],
+    ['λεπτό', 'λεπτά'], ['δευτερόλεπτο', 'δευτερόλεπτα'], ['μήνα', 'μήνες'], ['χρόνος', 'χρόνια'], ['έτος', 'έτη'],
+    ['έτους', 'ετών'], ['τρόπο', 'τρόπους'], ['υποψήφιος', 'υποψήφιοι'], ['υποψήφιος σημειώθηκε ως προβληθείς', 'υποψήφιοι σημειώθηκαν ως προβληθέντες'],
+    ['φορά', 'φορές'], ['αγώνας', 'αγώνες'], ['γραμμή', 'γραμμές'], ['πληρωμή', 'πληρωμές'], ['διεύθυνση', 'διευθύνσεις'],
+    ['τομέας', 'τομείς'], ['κλήση', 'κλήσεις'], ['ερώτηση', 'ερωτήσεις'], ['εκτέλεση', 'εκτελέσεις'],
+    ['εκτέλεσης', 'εκτελέσεων'], ['συνομιλία', 'συνομιλίες'], ['μήνυμα', 'μηνύματα'], ['token', 'tokens'],
+    ['συμφωνία', 'συμφωνίες'], ['παίκτης', 'παίκτες'], ['εκπροσωπούμενος παίκτης', 'εκπροσωπούμενοι παίκτες'],
+    ['προπόνηση', 'προπονήσεις'], ['συνάντηση', 'συναντήσεις'], ['ανοιχτό αίτημα', 'ανοιχτά αιτήματα'],
+    ['σύλλογος', 'σύλλογοι'], ['ανοιχτή', 'ανοιχτές'], ['ολοκληρώθηκε', 'ολοκληρώθηκαν', 'ολοκληρώθηκε'],
+    ['νέος', 'νέοι'], ['περιμένει πολύ', 'περιμένουν πολύ'],
+  ]),
+  // Hindi: only the nouns that change (दिन, मैच, खिलाड़ी, संदेश do not). The
+  // dictionary writes them in the direct case (1 महीना, 1 घंटा बाकी); an
+  // oblique plural before a postposition gives the oblique singular (1 दिन में).
+  hi: twoForms([
+    ['महीना', 'महीने'], ['महीने', 'महीनों'], ['घंटा', 'घंटे'], ['घंटे', 'घंटों'], ['दिन', 'दिनों'],
+    ['पंक्ति', 'पंक्तियाँ'], ['प्रश्न', 'प्रश्नों'], ['संपर्क पता', 'संपर्क पते'], ['फ़ाइल', 'फ़ाइलें'], ['ज़रूरत', 'ज़रूरतें'], ['खुली ज़रूरत', 'खुली ज़रूरतें'],
+    ['भेजा गया संदेश', 'भेजे गए संदेश'], ['उम्मीदवार देखा गया', 'उम्मीदवार देखे गए'], ['नया', 'नए'],
+    ['प्रतिनिधित्व वाला खिलाड़ी', 'प्रतिनिधित्व वाले खिलाड़ी'],
+  ]),
+  // Amharic: a number may take the singular or the plural, and the dictionary
+  // writes the plural; 1 (and 0) take the singular.
+  am: twoForms([
+    ['ቀን', 'ቀናት'], ['ሰዓት', 'ሰዓታት'], ['ሳምንት', 'ሳምንታት'], ['ወር', 'ወራት'], ['ዓመት', 'ዓመታት'], ['ደቂቃ', 'ደቂቃዎች'],
+    ['መንገድ', 'መንገዶች'], ['ንቁ ማንቂያ', 'ንቁ ማንቂያዎች'], ['እጩ', 'እጩዎች'], ['ጨዋታ', 'ጨዋታዎች'], ['ግብ', 'ግቦች'],
+    ['አሲስት', 'አሲስቶች'], ['መስመር', 'መስመሮች'], ['ስምምነት', 'ስምምነቶች'], ['የተዘጋ ስምምነት', 'የተዘጉ ስምምነቶች'],
+    ['ክፍያ', 'ክፍያዎች'], ['ግንኙነት', 'ግንኙነቶች'], ['እርምጃ', 'እርምጃዎች'], ['መልእክት', 'መልእክቶች'], ['መልዕክት', 'መልዕክቶች'],
+    ['የተላከ መልእክት', 'የተላኩ መልእክቶች'], ['የግንኙነት አድራሻ', 'የግንኙነት አድራሻዎች'], ['የክለብ ዶሜይን', 'የክለብ ዶሜይኖች'], ['ጥሪ', 'ጥሪዎች'], ['ጥያቄ', 'ጥያቄዎች'],
+    ['ዙር', 'ዙሮች'], ['የተጫዋች ቪዲዮ', 'የተጫዋች ቪዲዮዎች'], ['ሥራ', 'ሥራዎች'], ['ውይይት', 'ውይይቶች'], ['ቶከን', 'ቶከኖች'],
+    ['ፋይል', 'ፋይሎች'], ['ልምምድ', 'ልምምዶች'], ['ስብሰባ', 'ስብሰባዎች'], ['ተጫዋች', 'ተጫዋቾች'],
+    ['የምንወክለው ተጫዋች', 'የምንወክላቸው ተጫዋቾች'], ['ፍላጎት', 'ፍላጎቶች'], ['ክፍት ፍላጎት', 'ክፍት ፍላጎቶች'], ['ክለብ', 'ክለቦች'],
+  ]),
+});
+
+// code → { the word the dictionary writes: [form for one, few, the rest] }
+const COUNTED = Object.fromEntries(Object.entries(COUNT_ROWS).map(([code, rows]) => [code,
+  Object.fromEntries(rows.map(([one, few, rest, written]) => [written ?? rest, [one, few, rest]]))]));
+const PLURAL_RULES = {};
+const COUNT_RX = {};
+/** Which of a noun's three forms ([one, few, the rest]) the number n takes in a language. */
+// Intl puts 0 with 1 in Portuguese, but a count of zero takes the plural
+// there ("0 dias", "0 jogadores").
+const ZERO_TAKES_PLURAL = new Set(['pt']);
+export const pluralIndex = (code, n) => {
+  const a = Math.abs(Number(n));
+  if (a === 0 && ZERO_TAKES_PLURAL.has(code)) return 2;
+  PLURAL_RULES[code] ??= new Intl.PluralRules(code);
+  const c = PLURAL_RULES[code].select(a);
+  return c === 'one' ? 0 : c === 'few' ? 1 : 2;
+};
+/**
+ * Give each counted noun of a text the form its number asks for, in the
+ * language `code` (by default the interface language): "5 дней" stays,
+ * "21 дней" becomes "21 день", "22 дней" "22 дня". Texts in a language
+ * without rows come back unchanged.
+ */
+export function fixCounts(s, code = lang) {
+  const nouns = COUNTED[code];
+  if (!nouns || s === undefined || s === null) return s;
+  COUNT_RX[code] ??= new RegExp(`(^|[^\\d.,–\\-/])(\\d+)([ \\u00a0])(${Object.keys(nouns).sort((a, b) => b.length - a.length).map(escRx).join('|')})(?![\\p{L}\\p{M}\\-])`, 'gu');
+  return String(s).replace(COUNT_RX[code], (all, pre, num, gap, word) => `${pre}${num}${gap}${nouns[word][pluralIndex(code, num)]}`);
+}
+
+/** A unit shown under its number ("210" over "days"): the form that number takes in the interface language. */
 export const unitFor = (n, key) => {
   const w = t(key);
-  const forms = lang === 'ar' ? AR_NOUNS[w] : null;
+  if (lang !== 'ar') {
+    const counted = COUNTED[lang]?.[w];
+    return counted ? counted[pluralIndex(lang, n)] : w;
+  }
+  const forms = AR_NOUNS[w];
   if (!forms) return w;
   const a = Math.abs(Number(n)), r = a % 100;
   if (a === 1) return forms[0].split(' ')[0];
@@ -136,8 +424,13 @@ export const unitFor = (n, key) => {
   return r >= 3 && r <= 10 ? w : forms[2];
 };
 
-/** The comma between the items of a list of interface words ("، " in Arabic). */
-export const listSep = () => (lang === 'ar' ? '، ' : ', ');
+/**
+ * The comma between the items of a list of interface words: "، " in Arabic and Persian,
+ * the ideographic comma "、" (no space after it) in Chinese and Japanese,
+ * ", " everywhere else (Korean included).
+ */
+const LIST_SEP = { ar: '، ', fa: '، ', zh: '、', ja: '、' };
+export const listSep = (code = lang) => LIST_SEP[code] ?? ', ';
 
 /** Translate a stored value (status, role, position…) for display only. */
 export const tv = (value) => (value === undefined || value === null || value === '' ? '' : t(String(value)));
@@ -211,9 +504,12 @@ export const docText = (s) => {
 /** Israeli formats: 12/10/26, ₪ / €; Arabic keeps Western digits and a 24-hour clock. */
 /**
  * The Intl locale of the interface language, always with Western digits
- * (-u-nu-latn): Israeli formats (12/10/26, ₪ / €) in every language.
+ * (nu-latn), the Gregorian calendar (ca-gregory: Persian would otherwise get
+ * the Persian calendar) and a 24-hour clock (hc-h23: Hindi and Amharic would
+ * otherwise get AM/PM), so every language shows the same dates and hours.
  */
-export const locale = () => `${BY_CODE[lang]?.locale || 'en-GB'}-u-nu-latn`;
+export const LOCALE_EXT = '-u-ca-gregory-hc-h23-nu-latn';
+export const locale = () => `${BY_CODE[lang]?.locale || 'en-GB'}${LOCALE_EXT}`;
 
 /**
  * Some formats (Arabic) put right-to-left marks between the parts of a date
@@ -225,7 +521,7 @@ export const plainMarks = (s) => String(s).replace(/[\u200e\u200f\u061c]/g, '');
 
 export const fmtNumber = (n) => (n === null || n === undefined || n === '' ? '' : plainMarks(Number(n).toLocaleString(locale())));
 
-export const fmtLongDate = (d, opts = { weekday: 'long', day: '2-digit', month: 'long' }) => {
+export const fmtLongDate = (d, opts = { weekday: 'long', day: 'numeric', month: 'long' }) => {
   const dt = d instanceof Date ? d : new Date(d);
   return isNaN(dt) ? String(d || '') : plainMarks(dt.toLocaleDateString(locale(), opts));
 };

@@ -4,7 +4,7 @@ import { COUNTRIES, formatPhone } from 'lib/constants';
 import { callFunctionJson } from 'lib/api';
 import { resolveFileUrl } from 'lib/db';
 import Icon from './Icons';
-import { t, tv } from 'lib/i18n';
+import { t, tv, fixCounts, locale } from 'lib/i18n';
 import { Link, useLocation } from 'react-router-dom';
 import { useShell } from 'lib/shellContext';
 
@@ -322,7 +322,7 @@ export function CountryInput({ value, onChange }) {
 export function NumberInput({ value, onChange, placeholder, allowNotSpecified }) {
   const display = value === 'Not specified'
     ? 'Not specified'
-    : (value ? Number(String(value).replace(/,/g, '')).toLocaleString() : '');
+    : (value ? Number(String(value).replace(/,/g, '')).toLocaleString(locale()) : '');
   return (
     <div>
       <input
@@ -848,7 +848,7 @@ export function ScraperCredits() {
         width: 6, height: 6, flexShrink: 0,
         background: empty ? 'var(--red)' : high ? 'var(--amber)' : 'var(--green-ok)',
       }} />
-      <span style={{ fontFamily: 'var(--font-mono)' }}>{used.toLocaleString()}/{limit.toLocaleString()}</span>
+      <span style={{ fontFamily: 'var(--font-mono)' }}>{used.toLocaleString(locale())}/{limit.toLocaleString(locale())}</span>
       {resetTxt && <span style={{ opacity: 0.85 }}>{t("· resets")} {resetTxt}</span>}
     </span>
   );
@@ -899,7 +899,7 @@ export function PageHeader({ title, subtitle, action, children, stacked, tabs, b
             {brand && <span className="brand-tile phone-only" style={{ width: 36, height: 36, borderRadius: 9 }}><img src="/brand-mark.png" alt="" style={{ width: 28, height: 28 }} /></span>}
             <div style={{ minWidth: 0 }}>
               <h1 className="page-title">{title}</h1>
-              {subtitle && <p className="page-subtitle">{subtitle}</p>}
+              {subtitle && <p className="page-subtitle">{typeof subtitle === 'string' ? fixCounts(subtitle) : subtitle}</p>}
             </div>
           </div>
           <div className="action-bar" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

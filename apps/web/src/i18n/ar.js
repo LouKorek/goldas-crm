@@ -2111,6 +2111,7 @@ const AR = {
   'Corrected in the last {n} days': 'صُحّحت خلال آخر {n} أيام',
   'Checks that could not run (the answer went out as it was)': 'عمليات تدقيق لم تُجرَ (أُرسلت الإجابة كما هي)',
   'Dates, times, numbers, sums and names in each answer are read against what her tools returned. An answer with none of them is not checked.': 'تُقارَن التواريخ والأوقات والأرقام والمبالغ والأسماء في كل إجابة بما أعادته أدواتها. والإجابة التي لا تحتوي على أي منها لا تُدقَّق.',
+  'Fitting players: {n}': 'لاعبون مناسبون: {n}',
 };
 
 export default AR;

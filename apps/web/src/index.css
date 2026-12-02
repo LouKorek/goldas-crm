@@ -41,6 +41,27 @@
   src: url('/fonts/NotoSansArabic.woff2') format('woff2');
   unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF;
 }
+/* Noto Sans for Latin, Greek and Cyrillic (SIL OFL,
+   public/fonts/NotoSansLGC-OFL.txt), cut to the letters of the European
+   interface languages (Latin with Extended-A, Greek, Russian / Ukrainian /
+   Serbian Cyrillic), 400 and 700, ~25 KB each. Assistant has no Greek or
+   Cyrillic and only part of Latin Extended (no ą ć ń ź ż ě ř ů ő ű ș ț ğ ş İ), Rubik no
+   Greek; so the body text of those languages is set in this face, named only
+   in their font stacks (theme.css), and no other language downloads it. */
+@font-face {
+  font-family: 'Noto Sans LGC';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/NotoSansLGC-400.woff2') format('woff2');
+  unicode-range: U+0020-007E, U+00A0-017F, U+0192, U+0218-021B, U+02C6-02DD, U+0300-0301, U+0308, U+0370-03FF, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2010-2044, U+20AA, U+20AC, U+20B4, U+20BD, U+2116, U+2122, U+2212;
+}
+@font-face {
+  font-family: 'Noto Sans LGC';
+  font-weight: 500 700;
+  font-display: swap;
+  src: url('/fonts/NotoSansLGC-700.woff2') format('woff2');
+  unicode-range: U+0020-007E, U+00A0-017F, U+0192, U+0218-021B, U+02C6-02DD, U+0300-0301, U+0308, U+0370-03FF, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2010-2044, U+20AA, U+20AC, U+20B4, U+20BD, U+2116, U+2122, U+2212;
+}
 
 :root {
   --font-body:    'Inter Tight', 'Heebo', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;

@@ -12,10 +12,14 @@
 //   band    the picture with a dark band at the bottom: the name and one line
 //
 // The picture is a frame of the video (the one YouTube picked) or an image
-// the writer sent. Drawn as SVG and rendered with resvg (WebAssembly) with
-// the fonts the site serves: Heebo (Hebrew and Latin) and Bebas Neue (the
-// tall capitals of the covers). Neither has emoji, so emoji are left out of
-// the cover's text. Saved as a 1280x720 JPG under YouTube's 2 MB.
+// the writer sent. Drawn as SVG and rendered with resvg (WebAssembly). The
+// words are set like every picture Golda makes (lib/golda-fonts.js and the
+// lines of lib/golda-graphic.js): Heebo (Hebrew and Latin) and Bebas Neue (the
+// tall capitals of the covers) from the site, Noto for Cyrillic, Greek,
+// Arabic, Amharic, Hindi and CJK, each piece of a line in its own font and
+// measured by HarfBuzz, Hindi drawn as HarfBuzz outlines. No font has emoji,
+// so emoji are left out of the cover's text. Saved as a 1280x720 JPG under
+// YouTube's 2 MB.
 const fs = require('fs');
 const path = require('path');
 
@@ -66,12 +70,6 @@ function roughMeasure(text, { family, size, spacing = 0 }) {
   return n * size * (family === 'Bebas Neue' ? 0.4 : 0.56) + Math.max(0, n - 1) * spacing;
 }
 
-/** Largest size ≤ wanted at which the text is no wider than maxWidth. */
-function fitSize(text, wanted, maxWidth, measure, font) {
-  const w = measure(text, { ...font, size: wanted });
-  return w <= maxWidth ? wanted : Math.max(22, Math.floor(wanted * (maxWidth / w)));
-}
-
 function specOf(spec) {
   const s = { ...DEFAULT_SPEC, ...(spec || {}) };
   // The first covers Golda drew had `textLines`; read them as a band.
@@ -87,25 +85,60 @@ function specOf(spec) {
 
 /**
  * The drawing, as a list of SVG pieces above the picture. `measure` gives a
- * text's width; `hasDisplay` says whether the tall-capitals font is loaded.
+ * text's width (kit.measure of lib/golda-fonts.js with the real fonts,
+ * roughMeasure without them); `hasDisplay` says whether the tall-capitals font
+ * is loaded.
+ *
+ * Every line is shaped like the other pictures' (shapeLine and drawLine of
+ * lib/golda-graphic.js): cut into runs of one direction and pieces of one
+ * script, each piece in its own font and measured by HarfBuzz, Hindi drawn as
+ * HarfBuzz outlines. So a name in Hindi, Arabic or Amharic comes out joined
+ * and in order, and a bar is as wide as its words. `anchor` is the side the
+ * line keeps to on the picture (start = its left edge), whatever its language.
  */
 function layoutCover({ spec, values = {}, measure = roughMeasure, hasDisplay = true, hasLogo = false }) {
+  // Required here: lib/golda-graphic.js requires this file.
+  const { shapeLine, drawLine } = require('./golda-graphic.js');
+  const { isRtlChar } = require('./golda-fonts.js');
   const s = specOf(spec);
   const out = { defs: [], under: [], over: [], photo: { x: 0, width: W }, logo: null };
   if (spec?.plain) return out;                       // the picture alone
-  const upper = (t) => (s.uppercase !== false && !HEBREW.test(t) ? t.toUpperCase() : t);
+  // Greek capitals drop their accents ("Γιώργος" → "ΓΙΩΡΓΟΣ"), as Greek is written.
+  const upper = (t) => (s.uppercase !== false && !HEBREW.test(t) ? t.toLocaleUpperCase(/[Ͱ-Ͽ]/.test(t) ? 'el' : 'en') : t);
   const display = s.font !== 'sans' && hasDisplay;
-  const fam = (t) => (HEBREW.test(t) || !display ? 'Heebo' : 'Bebas Neue');
   const line = (t) => { const v = fillOrDrop(t, values); return v ? noEmoji(v) : null; };
   const names = s.nameLines.map(line).filter(Boolean).map(upper);
   if (!names.length && values.name) names.push(upper(noEmoji(values.name)));
   const top = s.topLine ? line(s.topLine) : null;
   const rows = s.rows.map(line).filter(Boolean).map(upper);
 
-  const text = ({ x, y, t, size, family, weight = 400, fillColor, anchor = 'start', spacing = 0, shadow = false }) => {
-    const attrs = `font-family="${family}" font-weight="${weight}" font-size="${size}" text-anchor="${anchor}"${spacing ? ` letter-spacing="${spacing}"` : ''}${HEBREW.test(t) ? ' direction="rtl"' : ''}`;
-    if (shadow) out.over.push(`<text x="${x + 3}" y="${y + 4}" ${attrs} fill="#000000" fill-opacity="0.45">${esc(t)}</text>`);
-    out.over.push(`<text x="${x}" y="${y}" ${attrs} fill="${fillColor}">${esc(t)}</text>`);
+  // The two kinds of line: tall capitals (Bebas Neue for Latin, condensed Noto
+  // capitals for Cyrillic and Greek, Heebo bold for Hebrew…) and plain Heebo.
+  const BIG = { role: display ? 'display' : 'body', weight: 700, measure, hasDisplay: display };
+  const BOLD = { role: 'body', weight: 700, measure, hasDisplay: false };
+  const THIN = { role: 'body', weight: 400, measure, hasDisplay: false };
+  // A line reads in the direction of its first letter (as Unicode has it): "Nationality : مصر"
+  // is an English line with an Arabic word at its end, "محمد أبو خضير" an Arabic one.
+  const baseOf = (t) => { const ch = [...String(t)].find((c) => /\p{L}/u.test(c)); return ch && isRtlChar(ch) ? 'R' : 'L'; };
+  const shape = (t, size, opts, spacing = 0) => shapeLine(t, { ...opts, size, spacing, base: baseOf(t) });
+  /** Largest size ≤ wanted at which the line is no wider than maxWidth. */
+  const sizeFor = (t, wanted, maxWidth, opts, spacing = 0) => {
+    const w = shape(t, wanted, opts, spacing).width;
+    return w <= maxWidth ? wanted : Math.max(22, Math.floor(wanted * (maxWidth / w)));
+  };
+  // The height of the capitals over the baseline.
+  const capOf = (t, size, opts) => Math.round(size * (shape(t, size, opts).runs.some((r) => r.family === 'Bebas Neue') ? 0.72 : 0.76));
+  // How far the letters reach under the baseline: Arabic, Hindi and Amharic go
+  // deep, and the line after them (or the first bar) moves down that much more.
+  const DEEP = new Set(['Noto Sans Arabic', 'Noto Sans Devanagari', 'Noto Sans Ethiopic']);
+  const deepOf = (t, size, opts) => (shape(t, size, opts).runs.some((r) => DEEP.has(r.family)) ? Math.round(size * 0.24) : 0);
+
+  const text = ({ x, y, t, size, opts, fillColor, anchor = 'start', spacing = 0, shadow = false }) => {
+    const ln = shape(t, size, opts, spacing);
+    const cx = anchor === 'middle' ? x : anchor === 'end' ? x - ln.width / 2 : x + ln.width / 2;
+    if (shadow) out.over.push(drawLine(ln, { cx: cx + 3, y: y + 4, fill: '#000000', opacity: 0.45 }));
+    out.over.push(drawLine(ln, { cx, y, fill: fillColor }));
+    return ln;
   };
   const placeLogo = (corner, size = 104) => {
     if (!hasLogo || !corner || corner === 'none') return;
@@ -122,34 +155,33 @@ function layoutCover({ spec, values = {}, measure = roughMeasure, hasDisplay = t
     // A torn-paper edge between the picture and the panel.
     const pts = [];
     for (let i = 0; i <= 20; i++) pts.push([Math.round(edge + 13 * Math.sin(i * 1.7) + 8 * Math.sin(i * 0.6 + 1)), i * 36]);
-    const shape = `M${pts.map((p) => p.join(',')).join(' L')} L${right ? W : 0},${H} L${right ? W : 0},0 Z`;
+    const paperEdge = `M${pts.map((p) => p.join(',')).join(' L')} L${right ? W : 0},${H} L${right ? W : 0},0 Z`;
     out.photo = right ? { x: 0, width: edge + 40 } : { x: edge - 40, width: W - edge + 40 };
     out.defs.push('<filter id="soft" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur stdDeviation="16"/></filter>');
     out.defs.push(`<linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="${color(s.panelColor, '#F4F4F1')}"/></linearGradient>`);
-    out.under.push(`<path d="${shape}" transform="translate(${right ? -16 : 16},0)" fill="#000000" fill-opacity="0.5" filter="url(#soft)"/>`);
-    out.under.push(`<path d="${shape}" fill="url(#paper)"/>`);
+    out.under.push(`<path d="${paperEdge}" transform="translate(${right ? -16 : 16},0)" fill="#000000" fill-opacity="0.5" filter="url(#soft)"/>`);
+    out.under.push(`<path d="${paperEdge}" fill="url(#paper)"/>`);
 
     const cx = x0 + PW / 2 + (right ? 12 : -12);
     const maxW = PW - 130;
     const items = [];
-    if (top) items.push({ t: upper(top), family: 'Heebo', weight: 400, wanted: 46, spacing: 8, fillColor: dark, after: 14 });
+    if (top) items.push({ t: upper(top), opts: THIN, wanted: 46, spacing: 8, fillColor: dark, after: 14 });
     names.forEach((t, i) => {
       const first = i === 0 && names.length > 1;
       items.push(first
-        ? { t, family: 'Heebo', weight: 700, wanted: 104, fillColor: accent, after: 2 }
-        : { t, family: fam(t), weight: fam(t) === 'Heebo' ? 700 : 400, wanted: display ? 150 : 108, fillColor: names.length > 1 ? dark : accent, after: 30 });
+        ? { t, opts: BOLD, wanted: 104, fillColor: accent, after: 2 }
+        : { t, opts: BIG, wanted: display ? 150 : 108, fillColor: names.length > 1 ? dark : accent, after: 30 });
     });
-    const rowSize = rows.length
-      ? Math.min(...rows.map((t) => fitSize(t, display ? 52 : 40, maxW, measure, { family: fam(t), weight: fam(t) === 'Heebo' ? 700 : 400 })))
-      : 0;
-    rows.forEach((t) => items.push({ t, family: fam(t), weight: fam(t) === 'Heebo' ? 700 : 400, size: rowSize, fillColor: dark, after: 12 }));
-    for (const it of items) if (!it.size) it.size = fitSize(it.t, it.wanted, maxW - (it.spacing ? [...it.t].length * it.spacing : 0), measure, it);
-    const cap = (it) => Math.round(it.size * (it.family === 'Heebo' ? 0.76 : 0.72));       // the height of the capitals
+    const rowSize = rows.length ? Math.min(...rows.map((t) => sizeFor(t, display ? 52 : 40, maxW, BIG))) : 0;
+    rows.forEach((t) => items.push({ t, opts: BIG, size: rowSize, fillColor: dark, after: 12 }));
+    for (const it of items) if (!it.size) it.size = sizeFor(it.t, it.wanted, maxW, it.opts, it.spacing || 0);
+    const cap = (it) => capOf(it.t, it.size, it.opts);
+    for (const it of items) it.after += deepOf(it.t, it.size, it.opts);
     let total = items.reduce((a, it) => a + cap(it) + it.after, 0) - (items.length ? items[items.length - 1].after : 0);
     const room = H - 110;
     if (total > room) { const k = room / total; for (const it of items) { it.size = Math.max(22, Math.floor(it.size * k)); it.after = Math.round(it.after * k); } total = room; }
     let y = Math.max(46, (H - total) / 2);
-    for (const it of items) { y += cap(it); text({ x: cx, y: Math.round(y), t: it.t, size: it.size, family: it.family, weight: it.weight, fillColor: it.fillColor, anchor: 'middle', spacing: it.spacing || 0 }); y += it.after; }
+    for (const it of items) { y += cap(it); text({ x: cx, y: Math.round(y), t: it.t, size: it.size, opts: it.opts, fillColor: it.fillColor, anchor: 'middle', spacing: it.spacing || 0 }); y += it.after; }
     placeLogo(right ? 'bottom-right' : 'bottom-left', 92);
     return out;
   }
@@ -158,15 +190,16 @@ function layoutCover({ spec, values = {}, measure = roughMeasure, hasDisplay = t
     const line1 = names.join(' ');
     const line2 = rows.slice(0, 2).join('  ·  ');
     const maxW = W - 140;
-    const s1 = line1 ? fitSize(line1, display ? 132 : 100, maxW, measure, { family: fam(line1), weight: 700 }) : 0;
-    const s2 = line2 ? fitSize(line2, display ? 58 : 48, maxW, measure, { family: fam(line2), weight: 400 }) : 0;
-    const blockH = Math.round(s1 * 0.78) + (s2 ? Math.round(s2 * 0.78) + 22 : 0);
+    const s1 = line1 ? sizeFor(line1, display ? 132 : 100, maxW, BIG) : 0;
+    const s2 = line2 ? sizeFor(line2, display ? 58 : 48, maxW, display ? BIG : THIN) : 0;
+    const deep1 = line1 ? deepOf(line1, s1, BIG) : 0;
+    const blockH = Math.round(s1 * 0.78) + (s2 ? Math.round(s2 * 0.78) + 22 + deep1 : 0) + (s2 ? deepOf(line2, s2, display ? BIG : THIN) : deep1);
     out.defs.push('<linearGradient id="g" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#000000" stop-opacity="0.82"/><stop offset="0.6" stop-color="#000000" stop-opacity="0.38"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></linearGradient>');
     const h = Math.min(H, blockH + 240);
     out.under.push(`<rect x="0" y="${H - h}" width="${W}" height="${h}" fill="url(#g)"/>`);
     let y = H - 62 - blockH;
-    if (line1) { y += Math.round(s1 * 0.78); text({ x: W / 2, y, t: line1, size: s1, family: fam(line1), weight: fam(line1) === 'Heebo' ? 700 : 400, fillColor: color(s.nameColor, '#FFFFFF'), anchor: 'middle', shadow: true }); y += 22; }
-    if (line2) { y += Math.round(s2 * 0.78); text({ x: W / 2, y, t: line2, size: s2, family: fam(line2), weight: 400, fillColor: color(s.rowColor, '#FFFFFF'), anchor: 'middle' }); }
+    if (line1) { y += Math.round(s1 * 0.78); text({ x: W / 2, y, t: line1, size: s1, opts: BIG, fillColor: color(s.nameColor, '#FFFFFF'), anchor: 'middle', shadow: true }); y += 22 + deep1; }
+    if (line2) { y += Math.round(s2 * 0.78); text({ x: W / 2, y, t: line2, size: s2, opts: display ? BIG : THIN, fillColor: color(s.rowColor, '#FFFFFF'), anchor: 'middle' }); }
     placeLogo(/bottom/.test(s.logo || '') ? s.logo.replace('bottom', 'top') : s.logo, 110);
     return out;
   }
@@ -177,18 +210,28 @@ function layoutCover({ spec, values = {}, measure = roughMeasure, hasDisplay = t
   const maxW = side === 'center' ? 900 : 650;
   const x = side === 'left' ? margin : side === 'right' ? W - margin : W / 2;
   const anchor = side === 'left' ? 'start' : side === 'right' ? 'end' : 'middle';
-  const nameFont = (t) => ({ family: fam(t), weight: fam(t) === 'Heebo' ? 700 : 400 });
-  const nameSize = names.length ? Math.min(...names.map((t) => fitSize(t, display ? 168 : 116, maxW, measure, nameFont(t)))) : 0;
-  const nameStep = Math.round(nameSize * (display ? 0.86 : 1.0));
-  const nameCap = Math.round(nameSize * (display ? 0.72 : 0.76));
-  const rowFont = (t) => ({ family: fam(t), weight: fam(t) === 'Heebo' ? 700 : 400 });
+  // Tall capitals (Bebas Neue, condensed Cyrillic and Greek) are drawn larger
+  // and stand close; any other script is set at the size of plain bold letters,
+  // with its own line height, and more under a deep one.
+  const tall = (t) => shape(t, 100, BIG).runs.every((r) => r.dir === 'S' || r.family === 'Bebas Neue' || r.family === 'Noto Sans Condensed');
+  const allTall = names.every(tall);
+  let nameSize = names.length ? Math.min(...names.map((t) => sizeFor(t, display && allTall ? 168 : 116, maxW, BIG))) : 0;
   const pad = 18;
-  const rowSize = rows.length ? Math.min(...rows.map((t) => fitSize(t, display ? 50 : 40, maxW - 2 * pad, measure, rowFont(t)))) : 0;
+  const rowSize = rows.length ? Math.min(...rows.map((t) => sizeFor(t, display ? 50 : 40, maxW - 2 * pad, BIG))) : 0;
   const barH = Math.round(rowSize * 1.42), gap = 12;
-  const topSize = top ? fitSize(upper(top), 44, maxW, measure, { family: 'Heebo', weight: 400, spacing: 6 }) : 0;
-  const total = (top ? Math.round(topSize * 0.76) + 20 : 0)
-    + (names.length ? nameCap + (names.length - 1) * nameStep : 0)
-    + (rows.length ? 34 + rows.length * barH + (rows.length - 1) * gap : 0);
+  const topSize = top ? sizeFor(upper(top), 44, maxW, THIN, 6) : 0;
+  let nameStep, nameCap, nameDeep, total;
+  const measureBlock = () => {
+    nameStep = names.length > 1 ? Math.round(nameSize * (allTall ? 0.86 : 1.0)) + deepOf(names[0], nameSize, BIG) : 0;
+    nameCap = names.length ? capOf(names[0], nameSize, BIG) : 0;
+    nameDeep = names.length ? deepOf(names[names.length - 1], nameSize, BIG) : 0;
+    total = (top ? Math.round(topSize * 0.76) + 20 : 0)
+      + (names.length ? nameCap + (names.length - 1) * nameStep : 0)
+      + (rows.length ? 34 + nameDeep + rows.length * barH + (rows.length - 1) * gap : 0);
+  };
+  measureBlock();
+  // Everything stays on the cover: the name gives way when the block is too tall.
+  while (total > H - 80 && nameSize > 40) { nameSize = Math.floor(nameSize * 0.94); measureBlock(); }
   let y = Math.max(40, Math.round((H - total) / 2));
 
   if (side === 'center') out.under.push(`<rect width="${W}" height="${H}" fill="#000000" fill-opacity="0.38"/>`);
@@ -197,19 +240,18 @@ function layoutCover({ spec, values = {}, measure = roughMeasure, hasDisplay = t
     out.defs.push(`<linearGradient id="g" x1="${a}" y1="0" x2="${b}" y2="0"><stop offset="0" stop-color="#000000" stop-opacity="0.66"/><stop offset="0.5" stop-color="#000000" stop-opacity="0.34"/><stop offset="0.78" stop-color="#000000" stop-opacity="0"/></linearGradient>`);
     out.under.push(`<rect width="${W}" height="${H}" fill="url(#g)"/>`);
   }
-  if (top) { y += Math.round(topSize * 0.76); text({ x, y, t: upper(top), size: topSize, family: 'Heebo', weight: 400, fillColor: color(s.nameColor, '#FFFFFF'), anchor, spacing: 6, shadow: true }); y += 20; }
+  if (top) { y += Math.round(topSize * 0.76); text({ x, y, t: upper(top), size: topSize, opts: THIN, fillColor: color(s.nameColor, '#FFFFFF'), anchor, spacing: 6, shadow: true }); y += 20; }
   names.forEach((t, i) => {
     y += i === 0 ? nameCap : nameStep;
-    text({ x, y, t, size: nameSize, ...nameFont(t), fillColor: color(s.nameColor, '#FFFFFF'), anchor, shadow: true });
+    text({ x, y, t, size: nameSize, opts: BIG, fillColor: color(s.nameColor, '#FFFFFF'), anchor, shadow: true });
   });
-  if (rows.length) y += 34;
+  if (rows.length) y += 34 + nameDeep;
   rows.forEach((t, i) => {
-    const w = Math.ceil(measure(t, { ...rowFont(t), size: rowSize })) + 2 * pad;
+    const w = Math.ceil(shape(t, rowSize, BIG).width) + 2 * pad;
     const bx = side === 'left' ? x - 6 : side === 'right' ? x + 6 - w : x - w / 2;
     const top0 = y + i * (barH + gap);
     out.over.push(`<rect x="${Math.round(bx)}" y="${top0}" width="${w}" height="${barH}" rx="5" fill="${color(s.barColor, '#1E88E5')}" fill-opacity="${clamp(Number(s.barOpacity ?? 0.86), 0, 1)}"/>`);
-    const tx = side === 'left' ? bx + pad : side === 'right' ? bx + w - pad : x;
-    text({ x: Math.round(tx), y: Math.round(top0 + barH / 2 + rowSize * 0.36), t, size: rowSize, ...rowFont(t), fillColor: color(s.rowColor, '#FFFFFF'), anchor });
+    text({ x: Math.round(bx + w / 2), y: Math.round(top0 + barH / 2 + rowSize * 0.36), t, size: rowSize, opts: BIG, fillColor: color(s.rowColor, '#FFFFFF'), anchor: 'middle' });
   });
   // The logo keeps to the side the text is not on.
   let corner = s.logo || 'bottom-right';
@@ -289,18 +331,25 @@ function measurer(Resvg, font) {
   };
 }
 
-/** Draw the cover → { bytes (JPG), type, width, height }. */
-async function renderCover({ background, spec, values, withLogo = true, quality = 86, fetchImpl = fetch, env = process.env }) {
+/** The language a cover's words are in, as far as the fonts care: Japanese and Korean pick their own font for Han letters. */
+const langOfText = (s) => (/[\u3040-\u30FF]/.test(s) ? 'ja' : /[\uAC00-\uD7AF\u1100-\u11FF]/.test(s) ? 'ko' : 'en');
+
+/**
+ * Draw the cover → { bytes (JPG), type, width, height }. The fonts, their
+ * widths and the Hindi outlines come from lib/golda-fonts.js (fontKit), as for
+ * every picture Golda makes; a letter no font has stops the cover with that
+ * letter named rather than an empty box (the job then says the cover failed).
+ */
+async function renderCover({ background, spec, values, withLogo = true, quality = 86, lang = null, fetchImpl = fetch, env = process.env }) {
   const { Resvg } = await resvgModule();
-  const [bold, regular, tall] = await Promise.all([
-    siteAsset('fonts/Heebo-700.ttf', { fetchImpl, env }), siteAsset('fonts/Heebo-400.ttf', { fetchImpl, env }),
-    siteAsset('fonts/BebasNeue-400.ttf', { fetchImpl, env }).catch(() => null),
-  ]);
+  // Required here: golda-fonts requires this file.
+  const { fontKit, missingError } = require('./golda-fonts.js');
+  const kit = await fontKit({ lang: lang || langOfText(Object.values(values || {}).join(' ')), fetchImpl, env, Resvg });
   let logo = null;
   if (withLogo && !spec?.plain && (spec?.logo ?? DEFAULT_SPEC.logo) !== 'none') logo = await siteAsset('brand-mark.png', { fetchImpl, env }).catch(() => null);
-  const font = { fontBuffers: [bold, regular, tall].filter(Boolean).map((b) => new Uint8Array(b)), defaultFontFamily: 'Heebo', loadSystemFonts: false };
-  const svg = buildSvg({ background, logo, spec, values, measure: measurer(Resvg, font), hasDisplay: !!tall });
-  const r = new Resvg(svg, { fitTo: { mode: 'width', value: W }, font });
+  const svg = buildSvg({ background, logo, spec, values, measure: kit.measure, hasDisplay: kit.display });
+  if (kit.missing.size) throw missingError(kit.missing);
+  const r = new Resvg(svg, { fitTo: { mode: 'width', value: W }, font: kit.fontsFor(svg) });
   const img = r.render();
   const jpeg = require('jpeg-js');
   let q = quality, out;
@@ -314,4 +363,4 @@ async function renderCover({ background, spec, values, withLogo = true, quality 
 /** Only resize / re-encode a picture to a valid cover (no text, no logo). */
 const plainSpec = () => ({ plain: true, logo: 'none' });
 
-module.exports = { renderCover, resvgModule, siteAsset, measurer, esc, buildSvg, layoutCover, fill, fillOrDrop, fitSize, roughMeasure, plainSpec, noEmoji, imageType, DEFAULT_SPEC, LAYOUTS, W, H };
+module.exports = { renderCover, resvgModule, siteAsset, measurer, esc, buildSvg, layoutCover, fill, fillOrDrop, roughMeasure, plainSpec, noEmoji, imageType, DEFAULT_SPEC, LAYOUTS, W, H };

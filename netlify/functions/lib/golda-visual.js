@@ -17,22 +17,34 @@
 //   table     a title, 2 to 6 columns and up to 30 rows that Golda passes,
 //             copied from tool results she already read ("whose contract ends
 //             in 2027", "X against Y").
+//   update    (not a tool kind) one of Golda's proactive updates, parsed by
+//             lib/wa-outbox.js parseUpdate: its title, its sections and their
+//             bullets, timed rows with the time in its own column. Always ONE
+//             picture: normal sizes, then compact ones, then the last items
+//             give way to "and N more in the full text". It is the header of
+//             golda_board, the template outside WhatsApp's 24-hour window.
 //
 // Sizes: 1080 wide, as tall as the content, at most 2200 a picture (about a
 // phone screen, so the words stay readable). A busy range is cut between days into
 // two or three pictures, a day longer than a picture is continued on the next
 // one, and past two pictures the items go one line each; nothing is clipped:
-// a text too long for its place shrinks, then ends with "…". Hebrew reads right
-// to left (the day column on the right); English, when the writer wrote in
-// English, left to right. Numbers and dates keep their own direction inside a
-// Hebrew line (lineRuns of lib/golda-graphic.js).
+// a text too long for its place shrinks, then ends with "…". The picture comes
+// in the writer's language when it is one of Golda's 25 (lib/golda-langs.js:
+// day and month names through Intl, the other words written there), else in
+// English. Hebrew, Arabic and Persian read right to left (the day column on the
+// right); the others left to right. Numbers and dates keep their own direction
+// inside a right-to-left line (lineRuns of lib/golda-graphic.js). A long word
+// in a table cell (German, Greek) breaks with a hyphen, and Chinese or
+// Japanese anywhere, rather than being cut.
 //
 // The picture goes into the answer's files and only to the writer: the worker
 // sends it as an image before her text on WhatsApp, and the app chat shows it
 // on her answer, like the Instagram graphic (lib/golda-worker.js).
 const { addDays, daysBetween, weekday, israelDate, expandTrainings, playerName, AGE_GROUPS } = require('@goldas/domain');
-const { resvgModule, siteAsset, measurer, roughMeasure, noEmoji, esc } = require('./youtube-thumb.js');
-const { shapeLine, fitLine, drawLine, hasHebrew, COLORS: C, MAX_BYTES } = require('./golda-graphic.js');
+const { resvgModule, siteAsset, roughMeasure, noEmoji } = require('./youtube-thumb.js');
+const { shapeLine, fitLine, drawLine, deepOf, COLORS: C, MAX_BYTES } = require('./golda-graphic.js');
+const { fontKit, missingError, hasRtl, spaceable } = require('./golda-fonts.js');
+const langs = require('./golda-langs.js');
 
 const W = 1080;
 const MAX_H = 2200;              // about a phone screen; a taller picture is shown so small the words cannot be read
@@ -72,9 +84,33 @@ const WORDS = {
     rows: (n) => `${n} row${n === 1 ? '' : 's'}`, asOf: (d) => `as of ${d}`,
   },
 };
-const wordsOf = (lang) => WORDS[lang === 'en' ? 'en' : 'he'];
+WORDS.he.vsOf = (o) => `נגד ${o}`;
+WORDS.en.vsOf = (o) => `vs ${o}`;
+WORDS.he.trainingTitle = 'אימון';
+WORDS.en.trainingTitle = 'Training';
+const _words = {};
+/** The board's words in a language (he and en above, the other 23 from lib/golda-langs.js); English for any other. */
+function wordsOf(lang) {
+  const L = langs.langOf(lang, 'en');
+  if (WORDS[L]) return WORDS[L];
+  if (_words[L]) return _words[L];
+  const x = langs.wordsOf(L);
+  const n = (forms) => (k) => langs.plural(L, k, forms);
+  return (_words[L] = {
+    days: langs.dayNames(L), game: x.game, training: x.training, today: x.today, free: x.free, cont: x.cont,
+    week: x.week, agenda: x.agenda, agency: x.agency, players: n(x.players), vsOf: (o) => langs.fill(x.vs, { o }), home: x.home, away: x.away,
+    more: (k) => langs.fill(x.more, { n: k }), trainingTitle: x.trainingTitle,
+    count: (g, t) => [g ? n(x.games)(g) : '', t ? n(x.trainings)(t) : ''].filter(Boolean).join('  ·  ') || x.nothing,
+    rows: n(x.rows), asOf: (d) => langs.fill(x.asOf, { d }),
+  });
+}
+/** The day of a date as the board's date column shows it: "6.12", and in the language's own order otherwise ("12/6", "12. 6."). */
+const dmOf = (d, lang) => (WORDS[lang] || !langs.LANGS.includes(lang) ? `${+d.slice(8, 10)}.${+d.slice(5, 7)}` : langs.tidy(new Intl.DateTimeFormat(langs.localeOf(lang), { day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`))));
 const dm = (d) => `${+d.slice(8, 10)}.${+d.slice(5, 7)}`;
 const dmy = (d) => `${dm(d)}.${d.slice(0, 4)}`;
+/** "as of" a date: D.M.YYYY in Hebrew and English, the language's long date otherwise. */
+const asOfDate = (d, lang) => (WORDS[lang] || !langs.LANGS.includes(lang) ? dmy(d) : langs.dateLong(d, lang));
+const isRtl = (lang) => langs.isRtl(lang);
 
 // ── dates ───────────────────────────────────────────────────────────────────
 
@@ -87,6 +123,7 @@ const isWeek = (from, to) => weekday(from) === 0 && daysBetween(from, to) === 6;
 
 /** "6–12 בדצמבר 2026" / "29 בנובמבר – 5 בדצמבר 2026" / "6–12 Dec 2026". */
 function rangeText(from, to, lang) {
+  if (!WORDS[lang] && langs.LANGS.includes(lang)) return langs.dateRange(from, to, lang);
   const w = wordsOf(lang);
   const [y1, m1, d1] = from.split('-').map(Number);
   const [y2, m2, d2] = to.split('-').map(Number);
@@ -135,7 +172,7 @@ function scheduleItems({ matches = [], trainings = [], players = [] } = {}, { fr
       // "vs <the other team>" when one side is the club of a player it is about; otherwise both teams.
       const clubs = club && !ids.length ? [club] : (m.linkedPlayers || []).filter((id) => byId.has(id) && (!scope || scope.has(id))).map((id) => byId.get(id).currentClub).filter(Boolean);
       const ours = clubs.some((c) => sameClub(home, c)) ? 'home' : clubs.some((c) => sameClub(away, c)) ? 'away' : null;
-      const title = ours && home && away ? `${w.vs} ${ours === 'home' ? away : home}` : [home, away].filter(Boolean).join(' – ') || w.game;
+      const title = ours && home && away ? w.vsOf(ours === 'home' ? away : home) : [home, away].filter(Boolean).join(' – ') || w.game;
       const details = [ours ? w[ours] : '', namesText(shown(m.linkedPlayers), w), clean(m.stadiumName, 60)].filter(Boolean);
       out.push({ date: m.date, time: hhmm(m.time), kind: 'game', title, details, sub: details.join(' · '), names: shown(m.linkedPlayers) });
     }
@@ -147,8 +184,8 @@ function scheduleItems({ matches = [], trainings = [], players = [] } = {}, { fr
       if (o.cancelled) continue;
       const tr = byTr.get(o.trainingId) || {};
       const g = AGE_GROUPS.find((x) => x.id === tr.ageGroup);
-      const title = clean(tr.title, 80) || (lang === 'en' ? 'Training' : 'אימון');
-      const details = [g ? g[lang === 'en' ? 'en' : 'he'] : '', namesText(shown(tr.linkedPlayers), w), clean(tr.place, 60)].filter(Boolean);
+      const title = clean(tr.title, 80) || w.trainingTitle;
+      const details = [g ? g[lang === 'he' ? 'he' : 'en'] : '', namesText(shown(tr.linkedPlayers), w), clean(tr.place, 60)].filter(Boolean);
       out.push({ date: o.date, time: hhmm(o.time || tr.time), kind: 'training', title, details, sub: details.join(' · '), names: shown(tr.linkedPlayers) });
     }
   }
@@ -162,8 +199,8 @@ function scheduleItems({ matches = [], trainings = [], players = [] } = {}, { fr
  * that cut with "…" (the mark is put at the end of the last run, so a cut
  * English name in a Hebrew line ends in it on its own right side).
  */
-function fitText(text, { size, min = Math.round(size * 0.7), maxWidth, role = 'body', weight = 700, spacing = 0, measure, hasDisplay = true }) {
-  const opts = { role, weight, spacing, measure, hasDisplay };
+function fitText(text, { size, min = Math.round(size * 0.7), maxWidth, role = 'body', weight = 700, spacing = 0, measure, hasDisplay = true, base = null }) {
+  const opts = { role, weight, spacing, measure, hasDisplay, base };
   const t = String(text ?? '');
   const fit = fitLine(t, size, maxWidth, opts);
   if (fit.size >= min && fit.width <= maxWidth) return fit;
@@ -204,7 +241,7 @@ function fitText(text, { size, min = Math.round(size * 0.7), maxWidth, role = 'b
 function fitParts(parts, { size, min = Math.round(size * 0.7), maxWidth, sep = '  ·  ', ...o }) {
   const list = (parts || []).map((x) => String(x ?? '').trim()).filter(Boolean);
   if (list.length <= 1) return fitText(list[0] || '', { size, min, maxWidth, ...o });
-  const base = hasHebrew(list.join(' ')) ? 'R' : 'L';
+  const base = hasRtl(list.join(' ')) ? 'R' : 'L';
   const opts = { role: o.role || 'body', weight: o.weight ?? 700, spacing: 0, measure: o.measure, hasDisplay: o.hasDisplay ?? true };
   // A piece of the other direction keeps its own order inside: its runs go in reversed.
   const runsOf = (line) => ((line.base === 'R') === (base === 'R') ? line.runs : [...line.runs].reverse());
@@ -257,10 +294,10 @@ function placer(rtl) {
 
 /** The parts every picture shares: the background, the header, the footer and the frame. */
 function chrome({ height, lang, kicker, title, subtitle, footStart, footEnd, measure, hasDisplay, hasMark }) {
-  const rtl = lang !== 'en';
+  const rtl = isRtl(lang);
   const P = placer(rtl);
   const textW = W - 2 * PAD - (hasMark ? 130 : 0);
-  const k = fitText(kicker, { size: 30, min: 22, maxWidth: textW, weight: 700, spacing: hasHebrew(kicker) ? 0 : 4, measure, hasDisplay });
+  const k = fitText(kicker, { size: 30, min: 22, maxWidth: textW, weight: 700, spacing: spaceable(kicker) ? 4 : 0, measure, hasDisplay });
   const t = fitText(title, { size: 68, min: 40, maxWidth: textW, role: 'display', weight: 700, measure, hasDisplay });
   const s = fitText(subtitle, { size: 32, min: 22, maxWidth: textW, weight: 400, measure, hasDisplay });
   const under = [
@@ -271,7 +308,7 @@ function chrome({ height, lang, kicker, title, subtitle, footStart, footEnd, mea
   const over = [];
   over.push(P.start(k, PAD, 104, C.gold));
   over.push(P.start(t, PAD, 104 + 26 + capOf(t), C.white));
-  over.push(P.start(s, PAD, 104 + 26 + capOf(t) + 54, C.soft, 0.9));
+  over.push(P.start(s, PAD, 104 + 26 + capOf(t) + 54 + deepOf(t), C.soft, 0.9));
   over.push(P.rect(PAD, HEAD_H - 34, 120, 6, `rx="3" fill="${C.gold}"`));
   // Footer: what is on it at the start, the agency at the end.
   const fy = height - 62;
@@ -350,7 +387,7 @@ function paginate(days, { today, compact }) {
  */
 function layoutSchedule({ items, from, to, today, lang = 'he', who = '', measure = roughMeasure, hasDisplay = true, hasMark = true, compact: forceCompact = null }) {
   const w = wordsOf(lang);
-  const rtl = lang !== 'en';
+  const rtl = isRtl(lang);
   const P = placer(rtl);
   const board = isWeek(from, to);
   const days = dayBlocks(items, { from, to, board });
@@ -379,7 +416,7 @@ function layoutSchedule({ items, from, to, today, lang = 'he', who = '', measure
       // The day: its name, its date, "today", "cont." for the rest of a long day.
       if (b.date) {
         const name = fit(`${w.days[weekday(b.date)]}${b.part ? ` (${w.cont})` : ''}`, 32, 22, DAY_W, { weight: 700 });
-        const date = fit(dm(b.date), 46, 30, DAY_W, { role: 'display', weight: 700 });
+        const date = fit(dmOf(b.date, lang), 46, 30, DAY_W, { role: 'display', weight: 700 });
         let ly = y + BLOCK_PAD + capOf(name) + 4;
         parts.push(P.start(name, PAD, ly, isToday ? C.gold : C.white, op));
         ly += 12 + capOf(date);
@@ -409,7 +446,7 @@ function layoutSchedule({ items, from, to, today, lang = 'he', who = '', measure
         }
         parts.push(P.start(time, ia0, top + 16 + capOf(time), game ? C.gold : C.white, op));
         // The kind, as a small pill under the time: gold for a game, green for a training.
-        const pill = fit(game ? w.game : w.training, 22, 18, TIME_W - 30, { weight: 700, spacing: rtl ? 0 : 2 });
+        const pill = fit(game ? w.game : w.training, 22, 12, TIME_W - 16, { weight: 700, spacing: rtl ? 0 : 1 });
         const pw = pill.width + 28, py = top + 16 + capOf(time) + 14;
         parts.push(P.rect(ia0, py, pw, 34, game ? `rx="17" fill="${C.gold}" fill-opacity="${op}"` : `rx="17" fill="#1c6b4f" fill-opacity="${0.9 * op}" stroke="#4fae85" stroke-opacity="${op}" stroke-width="1.5"`));
         parts.push(P.start(pill, ia0 + 14, py + 17 + Math.round(capOf(pill) / 2), game ? C.card : '#d8efe3', op));
@@ -439,7 +476,7 @@ function layoutSchedule({ items, from, to, today, lang = 'he', who = '', measure
 
 // ── the table's layout ──────────────────────────────────────────────────────
 
-const ROW_H = 78, ROW_H2 = 112, HEAD_ROW_H = 70, CELL_PAD = 18;
+const ROW_H = 78, ROW_H2 = 112, ROW_H3 = 150, HEAD_ROW_H = 70, CELL_PAD = 18;
 
 /**
  * A table cell as one line, or two broken on a word when one line would have
@@ -449,12 +486,12 @@ function cellLines(text, { maxWidth, weight, measure = roughMeasure, hasDisplay 
   const one = fitText(text, { size: 32, min: 22, maxWidth, weight, measure, hasDisplay });
   if (!wrap || (!one.cut && one.size >= 26)) return [one];
   const words = String(text).split(' ');
-  if (words.length < 2) return [one];
   const opts = { size: 28, weight, measure, hasDisplay };
+  const flow = () => flowLines(String(text), { maxWidth, weight, measure, hasDisplay }) || [one];
+  if (words.length < 2) return flow();
   const w = (from, to) => shapeLine(words.slice(from, to).join(' '), opts).width;
   // Where to break: after a score ("ניצחון 2-1 | על Hapoel"), never right after a
   // small joining word ("על", "מול", "vs"), else where the two lines are most even.
-  const JOIN = /^(על|מול|נגד|עם|של|ב|ל|מ|vs|to|with|at|of|the|and|ו)$/i;
   let best = null;
   for (let k = 1; k < words.length; k++) {
     const a = w(0, k), b = w(k);
@@ -464,10 +501,78 @@ function cellLines(text, { maxWidth, weight, measure = roughMeasure, hasDisplay 
     if (JOIN.test(words[k - 1])) cost += 5000;
     if (!best || cost < best.cost) best = { k, cost };
   }
-  if (!best) return [one];
+  if (!best) return flow();
   const first = shapeLine(words.slice(0, best.k).join(' '), opts);
   const second = fitText(words.slice(best.k).join(' '), { size: 28, min: 22, maxWidth, weight, measure, hasDisplay });
+  // Two lines that hold it all; a word too long for a line goes to flowLines (three lines, words broken).
+  if (first.width > maxWidth || second.cut) return flow();
   return [first, second];
+}
+const JOIN = /^(על|מול|נגד|עם|של|ב|ל|מ|vs|to|with|at|of|the|and|ו|ضد|على|مع|أمام|مقابل|با|contre|contra|ante|gegen|contro|tegen|cu|против|проти|εναντίον|protiv|proti|z|de|la|le|der|die|das|und|et|y|e)$/iu;
+
+/**
+ * A cell in up to three lines, filled word by word. A word longer than a line
+ * ("Mönchengladbachfußballspieler", "Ποδοσφαιρικός" in a narrow column)
+ * breaks inside, with a hyphen where the script writes spaces between words;
+ * Chinese and Japanese break between any two characters. Only the third line
+ * is ever cut with "…". null when nothing can be broken (a right-to-left word
+ * keeps whole: it shrinks or is cut).
+ */
+const UNSPACED = /[\u3040-\u30FF\u3400-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/;
+function flowLines(text, { maxWidth, weight, measure, hasDisplay }) {
+  const opts = { size: 28, weight, measure, hasDisplay };
+  const fits = (t) => shapeLine(t, opts).width <= maxWidth;
+  // The pieces a line is made of: words, and the parts of a word too long for a line.
+  const tokens = [];
+  for (const word of text.split(' ').filter(Boolean)) {
+    if (fits(word) || hasRtl(word) || shapeLine(word, { ...opts, size: 22 }).width <= maxWidth) { tokens.push(word); continue; }   // a word that fits a little smaller only shrinks
+    const chars = [...word];
+    const cjk = UNSPACED.test(word);
+    let rest = chars;
+    while (rest.length && !fits(rest.join(''))) {
+      const head = (k) => { const a = rest.slice(0, k).join(''); return cjk || /[-‐]$/.test(a) ? a : `${a}-`; };
+      let k = 0;
+      for (let i = 2; i < rest.length - 1; i++) {
+        if (/\p{M}/u.test(rest[i])) continue;      // never part a letter from its mark
+        if (fits(head(i))) k = i; else break;
+      }
+      if (!k) break;
+      tokens.push({ t: head(k), glue: true });
+      rest = rest.slice(k);
+    }
+    if (rest.length) tokens.push(rest.join(''));
+  }
+  if (tokens.length < 2) return null;
+  // Fill: a word part (glue) joins the next piece with no space.
+  const lines = [];
+  const glue = new Set();   // lines that end inside a word
+  let cur = '';
+  let glued = false;
+  for (const tk of tokens) {
+    const t = typeof tk === 'string' ? tk : tk.t;
+    const next = cur ? (glued ? cur + t : `${cur} ${t}`) : t;
+    if (!cur || fits(next)) cur = next;
+    else { lines.push(cur); cur = t; }
+    glued = typeof tk !== 'string';
+    if (glued) { lines.push(cur); glue.add(lines.length - 1); cur = ''; glued = false; }
+  }
+  if (cur) lines.push(cur);
+  // A joining word ("vs", "gegen") never ends a line when the next can take it.
+  for (let i = 0; i < lines.length - 1; i++) {
+    const ws = lines[i].split(' ');
+    if (ws.length > 1 && JOIN.test(ws[ws.length - 1]) && fits(`${ws[ws.length - 1]} ${lines[i + 1]}`)) {
+      lines[i + 1] = `${ws.pop()} ${lines[i + 1]}`;
+      lines[i] = ws.join(' ');
+    }
+  }
+  const kept = lines.slice(0, 3);
+  // More than three: the rest goes on the third line (a broken word joined again), which then shrinks or is cut.
+  if (lines.length > 3) {
+    let third = lines[2];
+    for (let i = 3; i < lines.length; i++) third = glue.has(i - 1) ? `${third.replace(/-$/, '')}${lines[i]}` : `${third} ${lines[i]}`;
+    kept[2] = third;
+  }
+  return kept.map((t) => fitText(t, { size: 28, min: 22, maxWidth, weight, measure, hasDisplay }));
 }
 const NUMERIC = /^[\d\s.,:/\-+%₪$€()]+$/;
 
@@ -475,9 +580,8 @@ const NUMERIC = /^[\d\s.,:/\-+%₪$€()]+$/;
 // A score with no word saying whose it is ("נגד Hapoel 2-1") leaves the reader
 // guessing who won; a result in a table always says win, loss or draw.
 const SCORE_IN_TEXT = /(^|[^\d.:/-])(\d{1,2} ?[-–] ?\d{1,2}|\d{1,2} ?: ?\d)(?![\d.:/-])/;
-const RESULT_WORD = /ניצחון|הפסד|תיקו|ניצח|הפסיד|\b(won|lost|drew|win|loss|draw)\b|فوز|خسارة|تعادل/i;
-const GAME_WORD = /נגד|מול|\bvs\b|against|ضد/i;
-const RESULT_COLUMN = /תוצא|result|score|نتيجة/i;
+// The words of a result, of a game and of a result column, in all 25 languages (lib/golda-langs.js).
+const { RESULT_WORD, GAME_WORD, RESULT_COLUMN } = langs;
 const bareResult = (v, column = '') => SCORE_IN_TEXT.test(v) && !RESULT_WORD.test(v) && (GAME_WORD.test(v) || RESULT_COLUMN.test(column));
 
 function tableSpec(input = {}) {
@@ -490,7 +594,7 @@ function tableSpec(input = {}) {
   if (rows.length > TABLE_MAX_ROWS) throw new Error(`at most ${TABLE_MAX_ROWS} rows; answer the rest in text or split the question`);
   for (const r of rows) while (r.length < columns.length) r.push('');
   rows.forEach((r, i) => r.forEach((v, c) => {
-    if (bareResult(v, columns[c])) throw new Error(`row ${i + 1}: a game result must say who won, our side's goals first and the opponent named: "ניצחון 2-1 על …" / "הפסד 1-2 ל…" / "תיקו 1-1 מול …" (English: "Won 2-1 vs …"); if you do not know which number is whose, leave the score out or ask`);
+    if (bareResult(v, columns[c])) throw new Error(`row ${i + 1}: a game result must say who won, our side's goals first and the opponent named: "ניצחון 2-1 על …" / "הפסד 1-2 ל…" / "תיקו 1-1 מול …" (English: "Won 2-1 vs …"; other languages the same way in their words, e.g. "Победа 2-1, соперник: …", "فوز 2-1 على …"); if you do not know which number is whose, leave the score out or ask`);
   }));
   return { title, subtitle: clean(input.subtitle, 100), columns, rows, note: clean(input.note, 100) };
 }
@@ -511,7 +615,7 @@ function columnWidths(natural, avail) {
 
 function layoutTable({ spec, today = '', lang = 'he', measure = roughMeasure, hasDisplay = true, hasMark = true }) {
   const w = wordsOf(lang);
-  const rtl = lang !== 'en';
+  const rtl = isRtl(lang);
   const P = placer(rtl);
   const { columns, rows } = spec;
   const avail = W - 2 * PAD;
@@ -528,7 +632,7 @@ function layoutTable({ spec, today = '', lang = 'he', measure = roughMeasure, ha
   const cells = rows.map((r) => r.map((v, c) => cellLines(v || '—', {
     maxWidth: widths[c] - 2 * CELL_PAD, weight: c === 0 ? 700 : 400, measure, hasDisplay, wrap: !numeric[c] && !!v,
   })));
-  const rowH = cells.map((r) => (r.some((l) => l.length > 1) ? ROW_H2 : ROW_H));
+  const rowH = cells.map((r) => { const n = Math.max(...r.map((l) => l.length)); return n > 2 ? ROW_H3 : n > 1 ? ROW_H2 : ROW_H; });
   const room = MAX_H - HEAD_H - HEAD_ROW_H - 6 - 34 - FOOT_H;
   const pages = [];
   for (let i = 0; i < rows.length;) {
@@ -558,7 +662,7 @@ function layoutTable({ spec, today = '', lang = 'he', measure = roughMeasure, ha
         const op = v ? 1 : 0.45;
         const gap = 38;   // between the baselines of a two-line cell
         lines.forEach((line, k) => {
-          const by = y + h / 2 + capOf(line) / 2 + (lines.length > 1 ? (k - 0.5) * gap : 0);
+          const by = y + h / 2 + capOf(line) / 2 + (k - (lines.length - 1) / 2) * gap;
           if (numeric[c]) parts.push(P.mid(line, starts[c], widths[c], by, fill, op));
           else parts.push(P.start(line, starts[c] + CELL_PAD, by, fill, op));
         });
@@ -570,12 +674,169 @@ function layoutTable({ spec, today = '', lang = 'he', measure = roughMeasure, ha
       height, lang, measure, hasDisplay, hasMark,
       kicker: `GOLD A&S${pages.length > 1 ? `  ${pi + 1}/${pages.length}` : ''}`,
       title: spec.title,
-      subtitle: spec.subtitle || (today ? w.asOf(dmy(today)) : ''),
+      subtitle: spec.subtitle || (today ? w.asOf(asOfDate(today, lang)) : ''),
       footStart: spec.note || w.rows(rows.length), footEnd: 'GOLD A&S',
     });
     return { height, under: head.under, over: [...parts, ...head.over], markAt: head.markAt };
   });
   return { pages: out, widths, numeric };
+}
+
+
+// ── an update's layout (the golda_board template) ──────────────────────────
+
+/**
+ * Words of an update picture: he and en, and a neutral heading for the other
+ * languages (the template itself is Hebrew).
+ */
+const UPDATE_WORDS = {
+  he: { kicker: 'עדכון מגולדה', foot: (n) => (n === 1 ? 'נושא אחד' : `${n} נושאים`), more: (n) => (n === 1 ? 'ועוד פריט אחד בפירוט המלא' : `ועוד ${n} פריטים בפירוט המלא`), day: (d) => `יום ${d}` },
+  en: { kicker: 'UPDATE FROM GOLDA', foot: (n) => `${n} topic${n === 1 ? '' : 's'}`, more: (n) => `${n} more in the full text`, day: (d) => d },
+};
+const updateWords = (lang) => UPDATE_WORDS[lang] || { ...UPDATE_WORDS.en, kicker: 'GOLDA', more: (n) => wordsOf(lang).more(n), foot: () => 'Golda' };
+// Sizes: the normal ones, and smaller ones (two lines an item) for a long update.
+const UPD = {
+  normal: { head: 32, itemHead: 34, text: 31, note: 28, gap: 44, lines: 3, time: 46, timeW: 132, row: 68, pad: 16, secGap: 30 },
+  compact: { head: 28, itemHead: 30, text: 27, note: 25, gap: 37, lines: 2, time: 40, timeW: 116, row: 54, pad: 11, secGap: 22 },
+};
+const DOT = 30;   // room for the gold dot before an item
+
+/**
+ * Words into lines of at most maxWidth, at most maxLines; what does not fit
+ * goes on the last line, which shrinks, then ends with "…". Each line keeps
+ * the direction of the whole text (a line of English names inside a Hebrew
+ * item still lists them right to left, as lineRuns reads them).
+ */
+function wrapText(text, { size, weight = 400, maxWidth, maxLines = 3, measure, hasDisplay = true }) {
+  const t = clean(text, 600);
+  const base = hasRtl(t) ? 'R' : 'L';
+  const opts = { size, weight, measure, hasDisplay, base };
+  const words = t.split(' ').filter(Boolean);
+  const lines = [];
+  let cur = '';
+  for (let i = 0; i < words.length; i++) {
+    const next = cur ? `${cur} ${words[i]}` : words[i];
+    if (!cur || shapeLine(next, opts).width <= maxWidth) { cur = next; continue; }
+    if (lines.length === maxLines - 1) { cur = `${cur} ${words.slice(i).join(' ')}`; break; }
+    lines.push(cur);
+    cur = words[i];
+  }
+  if (cur) lines.push(cur);
+  return lines.map((l) => fitText(l, { size, min: Math.round(size * 0.84), maxWidth, weight, measure, hasDisplay, base }));
+}
+
+/**
+ * The whole of an update (lib/wa-outbox.js parseUpdate: a title, sections of
+ * items and notes) on ONE picture, for the header of the golda_board
+ * template: a section's heading in gold, a timed item as a row with its time
+ * (like the agenda), "head: the rest" as a bold head with the rest under it,
+ * any other item as wrapped text, notes in a softer colour. Too long for one
+ * picture at the normal sizes → the smaller ones; still too long → the last
+ * items give way to "ועוד N פריטים בפירוט המלא" (the full text follows the
+ * template's button). Returns { pages: [one page], compact, dropped }.
+ */
+function layoutUpdate({ update, today = '', lang = 'he', measure = roughMeasure, hasDisplay = true, hasMark = true }) {
+  const rtl = isRtl(lang);
+  const P = placer(rtl);
+  const uw = updateWords(lang);
+  const sections = (update && update.sections) || [];
+  const fullW = W - 2 * PAD;
+  const fit = (t, size, min, maxWidth, o = {}) => fitText(t, { size, min, maxWidth, measure, hasDisplay, ...o });
+
+  // Blocks in reading order; each can say its height and draw itself at y for a set of sizes.
+  const blocks = [];
+  sections.forEach((sec, si) => {
+    if (sec.head) blocks.push({ kind: 'head', text: sec.head, first: si === 0, section: si });
+    for (const it of sec.items || []) blocks.push({ kind: it.time ? 'time' : it.head ? 'headTail' : 'item', it, section: si });
+    (sec.notes || []).forEach((n, k) => blocks.push({ kind: 'note', text: n, section: si, gapBefore: k === 0 && (sec.items || []).length > 0 }));
+  });
+  // What the footer counts: each item, and the timed rows of a section as one (a day's schedule is one thing).
+  const countable = blocks.filter((b) => b.kind === 'headTail' || b.kind === 'item').length + new Set(blocks.filter((b) => b.kind === 'time').map((b) => b.section)).size;
+
+  const build = (b, m) => {
+    if (b.kind === 'head') {
+      const line = fit(b.text, m.head, 22, fullW, { weight: 700 });
+      const top = b.first ? 6 : m.secGap;
+      return { h: top + capOf(line) + 22, draw: (y) => [
+        P.start(line, PAD, y + top + capOf(line), C.gold),
+        P.rect(PAD, y + top + capOf(line) + 12, fullW, 1.5, `fill="${C.gold}" fill-opacity="0.3"`),
+      ] };
+    }
+    if (b.kind === 'time') {
+      const time = fit(b.it.time.padStart(5, '0'), m.time, 30, m.timeW - 12, { role: 'display', weight: 700 });
+      const game = b.it.kind === 'game';
+      const text = fit(b.it.rest, m.text + 1, Math.round(m.text * 0.8), fullW - m.timeW - 16, { weight: 700 });
+      return { h: m.row, draw: (y) => [
+        P.start(time, PAD, y + Math.round(m.row / 2) + Math.round(capOf(time) / 2), game ? C.gold : C.goldLight || C.gold),
+        P.start(text, PAD + m.timeW + 16, y + Math.round(m.row / 2) + Math.round(capOf(text) / 2), C.white),
+        P.rect(PAD, y + m.row - 1, fullW, 1, `fill="${C.white}" fill-opacity="0.08"`),
+      ] };
+    }
+    if (b.kind === 'headTail') {
+      const head = fit(b.it.head, m.itemHead, Math.round(m.itemHead * 0.75), fullW - DOT, { weight: 700 });
+      const tail = wrapText(b.it.tail, { size: m.text, weight: 400, maxWidth: fullW - DOT, maxLines: m.lines, measure, hasDisplay });
+      const h = m.pad + capOf(head) + tail.length * m.gap + m.pad + 4;
+      return { h, draw: (y) => {
+        const out = [];
+        const hy = y + m.pad + capOf(head);
+        out.push(P.rect(PAD + 4, hy - capOf(head) / 2 - 6, 12, 12, `rx="6" fill="${C.gold}"`));
+        out.push(P.start(head, PAD + DOT, hy, C.white));
+        tail.forEach((l, i) => out.push(P.start(l, PAD + DOT, hy + (i + 1) * m.gap, C.soft, 0.92)));
+        return out;
+      } };
+    }
+    if (b.kind === 'item') {
+      const lines = wrapText(b.it.text, { size: m.text + 1, weight: 400, maxWidth: fullW - DOT, maxLines: m.lines, measure, hasDisplay });
+      const first = capOf(lines[0]);
+      const h = m.pad + first + (lines.length - 1) * m.gap + m.pad + 6;
+      return { h, draw: (y) => {
+        const out = [P.rect(PAD + 4, y + m.pad + first / 2 - 6, 12, 12, `rx="6" fill="${C.gold}"`)];
+        lines.forEach((l, i) => out.push(P.start(l, PAD + DOT, y + m.pad + first + i * m.gap, C.white)));
+        return out;
+      } };
+    }
+    // A note: the softer colour, the full width.
+    const lines = wrapText(b.text, { size: m.note, weight: 400, maxWidth: fullW, maxLines: m.lines + 1, measure, hasDisplay });
+    const first = capOf(lines[0]);
+    const top = m.pad + (b.gapBefore ? Math.round(m.secGap / 2) : 0);
+    const h = top + first + (lines.length - 1) * (m.gap - 4) + m.pad;
+    return { h, draw: (y) => lines.map((l, i) => P.start(l, PAD, y + top + first + i * (m.gap - 4), C.soft, 0.85)) };
+  };
+
+  const room = MAX_H - HEAD_H - FOOT_H - 24;
+  const attempt = (m, keep) => {
+    const shown = blocks.slice(0, keep);
+    // A heading never stands last with nothing under it.
+    while (shown.length && shown[shown.length - 1].kind === 'head') shown.pop();
+    const built = shown.map((b) => build(b, m));
+    const dropped = blocks.slice(shown.length).filter((b) => b.kind !== 'head' && b.kind !== 'note').length;
+    let more = null;
+    if (dropped) {
+      const line = fit(uw.more(dropped), m.note + 2, 20, fullW, { weight: 700 });
+      more = { h: m.secGap + capOf(line) + 10, draw: (y) => [P.start(line, PAD, y + m.secGap + capOf(line), C.gold, 0.95)] };
+    }
+    const total = built.reduce((a, x) => a + x.h, 0) + (more ? more.h : 0);
+    return { built, more, total, dropped };
+  };
+  let mode = 'normal';
+  let got = attempt(UPD.normal, blocks.length);
+  if (got.total > room) { mode = 'compact'; got = attempt(UPD.compact, blocks.length); }
+  for (let keep = blocks.length - 1; got.total > room && keep > 0; keep--) got = attempt(UPD.compact, keep);
+
+  const parts = [];
+  let y = HEAD_H - 6;
+  for (const x of got.built) { parts.push(...x.draw(y)); y += x.h; }
+  if (got.more) { parts.push(...got.more.draw(y)); y += got.more.h; }
+  const height = Math.min(MAX_H, Math.max(y + 24 + FOOT_H, 900));
+  const w = wordsOf(lang);
+  const head = chrome({
+    height, lang, measure, hasDisplay, hasMark,
+    kicker: uw.kicker,
+    title: clean(update && update.title, 120) || uw.kicker,
+    subtitle: today ? `${uw.day(w.days[weekday(today)])} · ${rangeText(today, today, lang)}` : '',
+    footStart: uw.foot(countable), footEnd: 'GOLD A&S',
+  });
+  return { pages: [{ height, under: head.under, over: [...parts, ...head.over], markAt: head.markAt }], compact: mode === 'compact', dropped: got.dropped };
 }
 
 // ── rendering ───────────────────────────────────────────────────────────────
@@ -595,23 +856,22 @@ function pageSvg(page, mark) {
  * Draw a visual answer → { images: [{ bytes (JPG), width, height }], layout, ms }.
  *   kind schedule: { items, from, to, today, who }
  *   kind table:    { spec, today }
+ *   kind update:   { update, today }  (not one of the tool's kinds: the
+ *                  golda_board template's picture, lib/wa-outbox.js)
  */
 async function renderVisual({ kind, lang = 'he', quality = 88, fetchImpl = fetch, env = process.env, ...data }) {
   const t0 = Date.now();
-  if (!KINDS.includes(kind)) throw new Error(`kind must be ${KINDS.join(' or ')}`);
+  if (!KINDS.includes(kind) && kind !== 'update') throw new Error(`kind must be ${KINDS.join(' or ')}`);
   const { Resvg } = await resvgModule();
-  const [bold, regular, tall] = await Promise.all([
-    siteAsset('fonts/Heebo-700.ttf', { fetchImpl, env }), siteAsset('fonts/Heebo-400.ttf', { fetchImpl, env }),
-    siteAsset('fonts/BebasNeue-400.ttf', { fetchImpl, env }).catch(() => null),
-  ]);
+  const kit = await fontKit({ lang, fetchImpl, env, Resvg });
   const mark = await siteAsset('brand-mark.png', { fetchImpl, env }).catch(() => null);
-  const font = { fontBuffers: [bold, regular, tall].filter(Boolean).map((b) => new Uint8Array(b)), defaultFontFamily: 'Heebo', loadSystemFonts: false };
-  const measure = measurer(Resvg, font);
-  const common = { lang, measure, hasDisplay: !!tall, hasMark: !!mark };
-  const layout = kind === 'schedule' ? layoutSchedule({ ...data, ...common }) : layoutTable({ ...data, ...common });
+  const common = { lang, measure: kit.measure, hasDisplay: kit.display, hasMark: !!mark };
+  const layout = kind === 'schedule' ? layoutSchedule({ ...data, ...common }) : kind === 'update' ? layoutUpdate({ ...data, ...common }) : layoutTable({ ...data, ...common });
+  if (kit.missing.size) throw missingError(kit.missing);
   const jpeg = require('jpeg-js');
   const images = layout.pages.map((page) => {
-    const img = new Resvg(pageSvg(page, mark), { fitTo: { mode: 'width', value: W }, font }).render();
+    const svg = pageSvg(page, mark);
+    const img = new Resvg(svg, { fitTo: { mode: 'width', value: W }, font: kit.fontsFor(svg) }).render();
     let q = quality, out;
     do {
       out = jpeg.encode({ data: Buffer.from(img.pixels), width: img.width, height: img.height }, q).data;
@@ -626,16 +886,16 @@ async function renderVisual({ kind, lang = 'he', quality = 88, fetchImpl = fetch
 
 const VISUAL_TOOL_DEF = {
   name: 'visual',
-  description: 'Draw a branded picture (Gold A&S colours, 1080 wide, Hebrew right to left) and send it to the writer with your answer; nobody else gets it. ' +
+  description: 'Draw a branded picture (Gold A&S colours, 1080 wide; Hebrew, Arabic and Persian right to left) and send it to the writer with your answer; nobody else gets it. ' +
     'kind schedule: games and trainings read here from the CRM (matches and trainings, the same data as the Calendar), for players (playerIds), a club (club) or the whole agency (neither). ' +
     'week this (default) or next draws a week board, Sunday to Saturday with today marked; from and until (YYYY-MM-DD, at most 31 days) draws an agenda of the days that have something (a Sunday-Saturday span is a week board). what games or trainings for only one of them. A busy range comes as two or three pictures; nothing in the range → no picture, answer in text. ' +
     'kind table: title, columns (2 to 6) and rows (at most 30, 15 a picture) that you pass, every value copied exactly from tool results you read in this conversation (never invented, estimated or rounded); dates as D.M.YYYY, money and numbers as digits; a game result says who won, our side’s goals first ("ניצחון 2-1 על …", "הפסד 1-2 ל…", "תיקו 1-1 מול …"), never a bare "2-1"; subtitle and note optional (note: where the data is from). ' +
-    'lang en only when the writer wrote in English. Your text with it: one short line on what the picture shows, then the key facts in a few short lines, so the message stands without the picture.',
+    'lang: the language the writer wrote in, when it is one of the enum (he, en, ar, ru, uk, fr, es, pt, de, it, nl, ro, tr, el, am, pl, cs, sr, hr, hu, fa, hi, zh, ja, ko); any other language → en. Table titles, columns and cells in that language too, names as they are. Your text with it: one short line on what the picture shows, then the key facts in a few short lines, so the message stands without the picture.',
   input_schema: {
     type: 'object',
     properties: {
       kind: { type: 'string', enum: KINDS },
-      lang: { type: 'string', enum: ['he', 'en'] },
+      lang: { type: 'string', enum: langs.LANGS },
       playerIds: { type: 'array', items: { type: 'string' }, description: 'schedule: only these players (ids from search/list); at most 12' },
       club: { type: 'string', description: 'schedule: only this club (its games, and our players there)' },
       week: { type: 'string', enum: ['this', 'next'], description: 'schedule: a week board' },
@@ -658,7 +918,7 @@ const VISUAL_TOOL_DEF = {
  * says it as a standing preference (her memory, personal).
  */
 function visualSection(channel = 'whatsapp') {
-  return `- Pictures (visual), your own call, no need to be asked. When the answer is about a span of time with several items (this week's trainings, the next games, a player's week, the agency's weekend, "מה יש לנו השבוע") → visual kind=schedule with the players (playerIds), the club, or neither for the whole agency, and the range (week this/next, or from and until). When it is a list or a comparison of several rows ("למי נגמר החוזה ב-2027", "תשווי בין X ל-Y") → first read the data with your tools, then visual kind=table with exactly those values. The picture goes to the writer right before your text, so your text is one short line on what it shows plus the key facts in two to four short lines (the next game, what stands out), enough to make sense in a notification and without the picture; never repeat every row. A single fact ("מתי המשחק הבא של X?", one date, one number) stays text only, and so does an answer of two or three short lines. "בלי תמונות" / "רק טקסט" / "no pictures" → text only; said as a standing preference ("מעכשיו", "אף פעם", "תמיד") also save it with remember (shared=false), and while a memory says the writer wants no pictures you never call visual for them unless they ask for one. Asked for a picture ("תשלחי כתמונה", "תעשי לי טבלה") → make it. lang en only when the writer wrote in English. The picture goes only to the writer, never to anyone else.${channel === 'app' ? ' In this app chat it shows as an attachment on your answer.' : ''}`;
+  return `- Pictures (visual), your own call, no need to be asked. When the answer is about a span of time with several items (this week's trainings, the next games, a player's week, the agency's weekend, "מה יש לנו השבוע") → visual kind=schedule with the players (playerIds), the club, or neither for the whole agency, and the range (week this/next, or from and until). When it is a list or a comparison of several rows ("למי נגמר החוזה ב-2027", "תשווי בין X ל-Y") → first read the data with your tools, then visual kind=table with exactly those values. The picture goes to the writer right before your text, so your text is one short line on what it shows plus the key facts in two to four short lines (the next game, what stands out), enough to make sense in a notification and without the picture; never repeat every row. A single fact ("מתי המשחק הבא של X?", one date, one number) stays text only, and so does an answer of two or three short lines. "בלי תמונות" / "רק טקסט" / "no pictures" → text only; said as a standing preference ("מעכשיו", "אף פעם", "תמיד") also save it with remember (shared=false), and while a memory says the writer wants no pictures you never call visual for them unless they ask for one. Asked for a picture ("תשלחי כתמונה", "תעשי לי טבלה") → make it. lang = the writer's language when it is one of the 25 the tool takes, English for any other. The picture goes only to the writer, never to anyone else.${channel === 'app' ? ' In this app chat it shows as an attachment on your answer.' : ''}`;
 }
 
 /** The range a schedule call asks for: { from, to } (Israel dates), checked. */
@@ -679,7 +939,7 @@ function scheduleFacts(items, lang) {
   const w = wordsOf(lang);
   const days = [];
   for (const it of items) {
-    const label = `${w.days[weekday(it.date)]} ${dm(it.date)}`;
+    const label = `${w.days[weekday(it.date)]} ${dmOf(it.date, lang)}`;
     if (!days.length || days[days.length - 1].date !== it.date) days.push({ date: it.date, day: label, items: [] });
     days[days.length - 1].items.push([it.time || '--:--', it.kind === 'game' ? w.game : w.training, it.title, it.sub].filter(Boolean).join(' · '));
   }
@@ -695,7 +955,7 @@ function visualTools({ db, state = { outFiles: [] }, now = () => new Date(), ren
   async function visual(input = {}) {
     const kind = input.kind;
     if (!KINDS.includes(kind)) throw new Error(`kind must be ${KINDS.join(' or ')}`);
-    const lang = input.lang === 'en' ? 'en' : 'he';
+    const lang = langs.LANGS.includes(input.lang) ? input.lang : 'he';
     const today = israelDate(now());
     const room = 3 - (state.outFiles || []).length;
     if (room <= 0) throw new Error('this answer already carries three files; answer in text');
@@ -747,6 +1007,6 @@ function visualTools({ db, state = { outFiles: [] }, now = () => new Date(), ren
 }
 
 module.exports = {
-  renderVisual, layoutSchedule, layoutTable, scheduleItems, scheduleFacts, tableSpec, columnWidths, fitText, fitParts, weekOf, rangeOf, rangeText, paginate, dayBlocks,
+  renderVisual, layoutSchedule, layoutTable, layoutUpdate, wrapText, scheduleItems, scheduleFacts, tableSpec, columnWidths, fitText, fitParts, weekOf, rangeOf, rangeText, paginate, dayBlocks,
   visualTools, visualSection, cellLines, VISUAL_TOOL_DEF, KINDS, MAX_H, MAX_PAGES, TABLE_MAX_ROWS, TABLE_ROWS_PER_PAGE, W,
 };

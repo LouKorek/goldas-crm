@@ -7,21 +7,33 @@
 // call that a success, so when Lou was quiet for a day she went silent too.
 //
 // This module makes every proactive message accountable:
-//   deliver(db, {to, body, via, kind, buttons, carryOnly, expiresAt})
+//   deliver(db, {to, body, via, kind, buttons, carryOnly, expiresAt, preview, lang})
 //     buttons (optional, up to three reply buttons under the text) travel with
 //     the message wherever it goes: sent with it now, or kept on the queued
 //     row and sent with it when the window opens. A template carries none.
-//     window open or unknown → send the text, record it in wa_outbox under
-//     Meta's message id (state 'sent'); window closed → keep the full text in
-//     wa_outbox (state 'queued') and send a template instead: golda_brief
-//     carries the update's title and its three main lines (briefOf),
-//     golda_digest (for shorter updates, or while the brief awaits review)
-//     the title and a one-line summary (digestOf), both with a button for the
-//     full text; before they are approved, the pointer template
+//     window open or unknown → send the text (English names and times held
+//     in place inside the Hebrew, isolateText of lib/golda-graphic.js), record
+//     it in wa_outbox under Meta's message id (state 'sent'); window closed →
+//     keep the full text in wa_outbox (state 'queued') and send a template
+//     instead, best first (templateChain):
+//       golda_board   an update with several things: the whole update drawn
+//                     as one picture (boardPicture → lib/golda-visual.js,
+//                     kind update) in the template's header, its title and
+//                     one short sentence under it (digestOf);
+//       golda_brief   the title and three short lines, each one whole idea;
+//                     a schedule is one line, never a list of times (briefOf);
+//       golda_digest  the title and one short sentence: the most important
+//                     thing, then "ועוד N נושאים בפירוט" (digestOf);
+//     all three with a button for the full text. A template parameter holds
+//     no line breaks, so none of them is ever the whole update flattened
+//     into one line. Before they are approved, the pointer template
 //     golda_update or Meta's hello_world (at most one of those per
 //     RE_ENGAGE_GAP_MS per person, since they carry nothing).
-//     carryOnly: only a template that carries the text (brief / digest) may
-//     go; a player is never sent a content-free template.
+//     preview (optional): the sender's own one line for the templates (the
+//     games question: "5 שחקנים שלנו שיחקו אתמול…"), kept on the row.
+//     lang (optional): the picture's language; else the update's letters.
+//     carryOnly: only a template that carries the text (board / brief /
+//     digest) may go; a player is never sent a content-free template.
 //     expiresAt (ms): a queued text not released by then is dropped (a
 //     reminder must not arrive after its training).
 //     ref ({ type, id }, optional): what the message is about (a radar card,
@@ -40,10 +52,11 @@
 //
 // wa_contacts/{phone}: lastInbound, lastReengageAt, lastReengageTemplate,
 //   lastDelivered, lastFailure {at, code, message}.
-// wa_outbox/{id}: to, via, body, kind, buttons, ref, messageId | messageIds, state, queuedAt | sentAt, error, flushedAt.
+// wa_outbox/{id}: to, via, body, kind, buttons, ref, preview, lang, messageId | messageIds, state, queuedAt | sentAt, error, flushedAt.
 const wa = require('./wa-api.js');
 const { digits } = require('./golda-identity.js');
-const { BRIEF, DIGEST, UPDATE, approvedSomewhere } = require('./wa-templates.js');
+const { BOARD, BRIEF, DIGEST, UPDATE, approvedSomewhere } = require('./wa-templates.js');
+const { isolateLine, isolateText } = require('./golda-graphic.js');
 
 const WINDOW_MS = 24 * 3600000;
 const SAFE_MS = WINDOW_MS - 10 * 60000;  // a few minutes' margin; a late 131047 still re-queues (onStatuses)
@@ -67,8 +80,9 @@ const isWindowError = (errors) => (errors || []).some((e) => WINDOW_ERRORS.has(N
 const errorCode = (message) => Number((String(message || '').match(/"code"\s*:\s*(\d+)/) || [])[1]) || 0;
 
 /**
- * Which template goes out when the window is closed. Preference: the digest
- * (carries the content), then the pointer, then Meta's hello_world. Status
+ * Which template goes out when the window is closed. Preference: the board,
+ * the brief and the digest (they carry the content), then the pointer, then
+ * Meta's hello_world. Status
  * comes from app_meta/whatsapp.templates (lib/wa-templates.js) — but the
  * server's token may not be allowed to read it at all (#200), and Meta's
  * review can be long over before we notice. So a template whose status is
@@ -83,26 +97,31 @@ const knownBad = (t) => {
   return known.length > 0 && known.every((st) => SKIP.has(st));
 };
 /**
- * Every template worth trying, best first. With a body that has three lines
- * to show, the brief leads; otherwise the digest.
+ * Every template worth trying, best first. An update with several things
+ * leads with golda_board (the whole update as a picture, a short line under
+ * it); then, with three lines to show, the brief; then the digest; then the
+ * pointer and hello_world. A board that cannot go (its template missing on
+ * the account, the picture not drawn or not uploaded) falls to the next.
+ * `opts.preview`: the sender's own one line for the templates (deliver).
  */
-function templateChain(meta, body = '') {
+function templateChain(meta, body = '', opts = {}) {
   const all = meta?.templates || (meta?.template ? { [meta.template.name]: meta.template } : {});
   const order = [[DIGEST, 'digest'], [UPDATE, null]];
-  if (body && briefOf(body)) order.unshift([BRIEF, 'brief']);
+  if (body && briefOf(body, opts)) order.unshift([BRIEF, 'brief']);
+  if (body && boardable(body, opts)) order.unshift([BOARD, 'board']);
   const chain = [];
   for (const [t, carries] of order) {
     if (knownBad(all[t.name])) continue;
-    chain.push({ name: t.name, language: t.language, own: true, digest: !!carries, ...(carries === 'brief' ? { brief: true } : {}), ...(approvedSomewhere(all[t.name]) ? {} : { optimistic: true }) });
+    chain.push({ name: t.name, language: t.language, own: true, digest: !!carries, ...(carries === 'brief' ? { brief: true } : {}), ...(carries === 'board' ? { board: true } : {}), ...(approvedSomewhere(all[t.name]) ? {} : { optimistic: true }) });
   }
   chain.push({ ...FALLBACK_TEMPLATE, own: false, digest: false });
   return chain;
 }
-function templateFor(meta, body = '') { return templateChain(meta, body)[0]; }
+function templateFor(meta, body = '', opts = {}) { return templateChain(meta, body, opts)[0]; }
 
 /** The next template after `tpl` failed as missing / not approved on this account. */
-function nextTemplate(tpl, meta, body = '') {
-  const chain = templateChain(meta, body);
+function nextTemplate(tpl, meta, body = '', opts = {}) {
+  const chain = templateChain(meta, body, opts);
   const i = chain.findIndex((t) => t.name === tpl.name);
   return chain[i + 1] || { ...FALLBACK_TEMPLATE, own: false, digest: false };
 }
@@ -110,53 +129,192 @@ function nextTemplate(tpl, meta, body = '') {
 const MD = /[*_~`]/g;
 const URL_RE = /https?:\/\/\S+/g;
 const DIGEST_MAX = 640;
+const SENTENCE_MAX = 130;     // the digest's one sentence
+const BRIEF_LINE_MAX = 110;   // a line of the brief
+const BULLET = /^[•\-–·]\s*/;
+const TIME = /^(\d{1,2}:\d{2})(?!\d|:\d)\s*[:·\-–]?\s+(\S.*)$/u;               // "13:30: Yair Shemesh", "19:00 · הפועל – מכבי"
+const KIND_TIME = /^(אימון|משחק)\s*·\s*(\d{1,2}:\d{2})(?!\d)\s*[·:\-–]?\s*(\S.*)$/u;   // "אימון · 14:00 Naveh Salant"
+const SCHEDULE_HEAD = /^(היום|מחר|הערב|השבוע|סוף השבוע|היום ומחר)$/;
+
+/** A template parameter: one line, no markdown or links, at most `max` characters, never ending in a colon. */
+const oneLine = (s) => String(s || '').replace(/‏/g, '').replace(MD, '').replace(URL_RE, '').replace(/[\t\n\r]+/g, ' ').replace(/ {2,}/g, ' ').trim();
+const noTail = (s) => String(s).replace(/[\s:;,·•–\-]+$/u, '').trim();
+function cut(s, max) {
+  const t = noTail(s);
+  if (t.length <= max) return t;
+  return `${noTail(t.slice(0, max - 1).replace(/\s+\S*$/u, ''))}…`;
+}
+/** An item said short: the whole of it when it is short, else its first sentence, else cut at a word. */
+function short(text, max) {
+  const t = noTail(oneLine(text));
+  if (t.length <= Math.min(max, 90)) return t;
+  const first = /^(.{20,}?[.!?])(?=\s+\S)/u.exec(t);
+  if (first && first[1].length <= max) return first[1];
+  return cut(t, max);
+}
+const isolate = (s) => isolateLine(s);
 
 /**
- * The full WhatsApp text as two template parameters: its first line as the
- * title, the rest flattened into one line. Template parameters may not hold
- * newlines, tabs or runs of spaces, and the whole body stays under 1024 chars.
+ * An update as Golda wrote it for WhatsApp, read back into its parts: the
+ * title (the first line), and sections ("*היום:*" and the lines under it),
+ * each with its items (bullet lines) and notes (other lines). Each item knows
+ * its time when it starts with one ("13:30: Yair Shemesh", "אימון · 14:00 …")
+ * and its head when it reads "head: the rest" ("Alon Mahlev: הסכם…").
+ * Markdown, links and the "הכל בבית" line are left out. Used by the
+ * templates' texts below and by the picture (lib/golda-visual.js layoutUpdate).
  */
-function digestOf(body) {
-  const clean = (s) => String(s || '').replace(MD, '').replace(URL_RE, '').replace(/[\t\n\r]+/g, ' ').replace(/ {2,}/g, ' ').replace(/^[•\-–]\s*/, '').trim();
-  const lines = String(body || '').split('\n').map(clean).filter((l) => l && !/^(הכל בבית|פרטים)\s*:?$/.test(l));
-  const title = (lines.shift() || 'עדכון מגולדה').replace(/\s*:\s*$/, '');
-  const parts = [];
-  let header = '';
-  for (const l of lines) {
-    if (/:$/.test(l)) { if (header) parts.push(header); header = l; continue; }   // "היום:" joins the line after it
-    parts.push(header ? `${header} ${l}` : l);
-    header = '';
+function parseUpdate(body) {
+  const lines = String(body || '').replace(/\r/g, '').split('\n');
+  const clean = (s) => String(s || '').replace(/‏/g, '').replace(MD, '').replace(URL_RE, '').replace(/\t+/g, ' ').replace(/ {2,}/g, ' ').trim();
+  let title = '';
+  const sections = [];
+  let cur = null;
+  const open = (head) => { cur = { head, items: [], notes: [] }; sections.push(cur); };
+  for (const raw of lines) {
+    const t = clean(raw);
+    if (!t) continue;
+    if (!title) { title = noTail(t) || t; continue; }
+    if (/^(הכל בבית|פרטים)\s*:?$/.test(t)) continue;
+    const bullet = BULLET.test(t);
+    const text = t.replace(BULLET, '').trim();
+    if (!text) continue;
+    if (!bullet && /:$/.test(text) && text.length <= 40) { open(noTail(text)); continue; }
+    if (!cur) open('');
+    if (bullet) cur.items.push(itemOf(text)); else cur.notes.push(text);
   }
-  if (header) parts.push(header.replace(/\s*:\s*$/, ''));
-  let summary = parts.join(' · ');
-  if (!summary) summary = 'יש עדכון חדש בשבילך.';
-  if (summary.length > DIGEST_MAX) summary = `${summary.slice(0, DIGEST_MAX - 1).replace(/\s+\S*$/, '')}…`;
-  return { title: title.slice(0, 120), summary };
+  return { title: title || 'עדכון מגולדה', sections: sections.filter((s) => s.items.length || s.notes.length) };
+}
+function itemOf(text) {
+  const k = KIND_TIME.exec(text);
+  if (k) return { text, time: k[2], kind: k[1] === 'משחק' ? 'game' : 'training', rest: k[3] };
+  const t = TIME.exec(text);
+  if (t) return { text, time: t[1], rest: t[2], ...(/משחק|\s[–-]\s/.test(t[2]) ? { kind: 'game' } : /אימון/.test(t[2]) ? { kind: 'training' } : {}) };
+  // "head: the rest", when the head is a name or a short title and not a sentence of its own.
+  const i = text.indexOf(': ');
+  // A sentence ends with a word of two letters or more and a full stop; "מ.ס. אשדוד" and "N. N." are abbreviations.
+  if (i > 1 && i <= 70 && text.length - i > 3 && !/[^\s.]{2,}[.!?]\s/u.test(text.slice(0, i))) return { text, head: noTail(text.slice(0, i)), tail: text.slice(i + 2).trim() };
+  return { text };
+}
+const isSchedule = (s) => s.items.length > 0 && s.items.filter((it) => it.time).length >= Math.max(1, Math.ceil(s.items.length * 0.6));
+
+/** A schedule section as one line: "6 אימונים ומשחקים היום, הראשון 13:30 Yair Shemesh". */
+function scheduleLine(s) {
+  const timed = s.items.filter((it) => it.time).sort((a, b) => a.time.padStart(5, '0').localeCompare(b.time.padStart(5, '0')));
+  const n = s.items.length;
+  const first = timed[0];
+  const who = cut(String(first.rest || '').replace(/^(אימון|משחק)\s*[·:]\s*/u, ''), 48);
+  const head = s.head || 'היום';
+  const games = s.items.every((it) => it.kind === 'game'), trainings = s.items.every((it) => it.kind === 'training');
+  if (n === 1) return `${SCHEDULE_HEAD.test(head) ? head : `${head},`} ב-${first.time}: ${who}`;
+  const kinds = games ? `${n} משחקים` : trainings ? `${n} אימונים` : `${n} אימונים ומשחקים`;
+  return `${SCHEDULE_HEAD.test(head) ? `${kinds} ${head}` : `${head}: ${kinds}`}, הראשון ${first.time} ${who}`;
+}
+/**
+ * A message with no bullet lines (a player's reminder: a title and a few
+ * plain lines) is read with each line as an item; otherwise only bullets are
+ * items and the other lines notes. `promoted` says which.
+ */
+function asItems(u) {
+  if (u.sections.some((s) => s.items.length)) return { ...u, promoted: false };
+  return { ...u, promoted: true, sections: u.sections.map((s) => ({ ...s, items: s.notes.map(itemOf), notes: [] })) };
+}
+/** How many things an update holds: each item, and a schedule as one. */
+const topicsOf = (u) => u.sections.reduce((a, s) => a + (isSchedule(s) ? 1 : s.items.length), 0);
+const moreText = (n) => (n === 1 ? 'ועוד נושא אחד בפירוט.' : `ועוד ${n} נושאים בפירוט.`);
+/** The one line a template can hold: the most important item (the first that is not a schedule), else the schedule, else the first note. */
+function leadOf(u) {
+  for (const s of u.sections) for (const it of s.items) if (!isSchedule(s)) return { text: short(it.text, SENTENCE_MAX), topic: true };
+  const sched = u.sections.find(isSchedule);
+  if (sched) return { text: scheduleLine(sched), topic: true };
+  for (const s of u.sections) for (const n of s.notes) return { text: short(s.head && !n.includes(':') ? `${s.head}: ${n}` : n, SENTENCE_MAX), topic: false };
+  return null;
+}
+const endSentence = (s) => (/[.!?…)\p{Extended_Pictographic}]$/u.test(s) ? s : `${s}.`);
+
+/**
+ * The update as golda_digest (and golda_board) show it: its title, and one
+ * short sentence: the single most important thing, then "ועוד N נושאים
+ * בפירוט" when there is more. Never a chain of the whole update: the full
+ * text waits for the button, and on golda_board the picture shows it all.
+ * `preview` (from the sender) replaces the sentence. Template parameters hold
+ * no line breaks; English names, times and numbers keep their place inside
+ * the Hebrew (isolateLine, lib/golda-graphic.js).
+ */
+function digestOf(body, { preview = '' } = {}) {
+  const u = asItems(parseUpdate(body));
+  const title = cut(oneLine(u.title), 120) || 'עדכון מגולדה';
+  let summary = noTail(oneLine(preview));
+  // A short message of plain lines fits whole, as sentences ("הפועל – מכבי · 19:00. תן הכל ותיהנה.").
+  const plain = u.promoted ? u.sections.flatMap((s) => s.items.map((it) => endSentence(noTail(oneLine(it.text))))).join(' ') : '';
+  if (!summary && plain && plain.length <= SENTENCE_MAX) summary = plain;
+  if (!summary) {
+    const lead = leadOf(u);
+    const rest = Math.max(0, topicsOf(u) - (lead && lead.topic ? 1 : 0));
+    summary = lead ? endSentence(lead.text) : 'יש עדכון חדש בשבילך.';
+    if (rest) summary = `${summary} ${moreText(rest)}`;
+  }
+  if (summary.length > DIGEST_MAX) summary = cut(summary, DIGEST_MAX);
+  return { title: isolate(title), summary: isolate(summary) };
 }
 const digestComponents = ({ title, summary }) => [{ type: 'body', parameters: [{ type: 'text', text: title }, { type: 'text', text: summary }] }];
 
-const BRIEF_LINE_MAX = 140;
 /**
- * The update as golda_brief shows it: its title and three lines, each on its
- * own line in the template. The lines are the first section's items (the
- * briefing puts "the most important today" first), then the next sections'.
- * Null when the text has fewer than three lines to show (the digest fits it).
+ * The update as golda_brief shows it: its title and three short lines, each
+ * one whole idea. The first section ("the most important today") leads; a
+ * schedule ("היום:" and its times) is one line ("6 אימונים ומשחקים היום,
+ * הראשון 13:30 Yair Shemesh"), never a list of times. Null when there are
+ * fewer than three things to show, or the sender gave its own one line
+ * (preview): the digest fits those.
  */
-function briefOf(body) {
-  const clean = (s) => String(s || '').replace(MD, '').replace(URL_RE, '').replace(/[\t\n\r]+/g, ' ').replace(/ {2,}/g, ' ').replace(/^[•\-–·]\s*/, '').trim();
-  const lines = String(body || '').split('\n').map(clean).filter((l) => l && !/^(הכל בבית|פרטים)\s*:?$/.test(l));
-  const title = (lines.shift() || 'עדכון מגולדה').replace(/\s*:\s*$/, '');
-  const items = lines.filter((l) => !/:$/.test(l));   // section headers ("היום:") are not lines of their own
-  if (items.length < 3) return null;
-  const cut = (l) => (l.length > BRIEF_LINE_MAX ? `${l.slice(0, BRIEF_LINE_MAX - 1).replace(/\s+\S*$/, '')}…` : l);
-  return { title: title.slice(0, 120), lines: items.slice(0, 3).map(cut) };
+function briefOf(body, { preview = '' } = {}) {
+  if (oneLine(preview)) return null;
+  const u = asItems(parseUpdate(body));
+  const firstPlain = u.sections.findIndex((s) => !isSchedule(s) && s.items.length);
+  const hasSchedule = u.sections.some(isSchedule);
+  const picked = [];
+  u.sections.forEach((s, i) => {
+    if (isSchedule(s)) { picked.push({ order: i === firstPlain ? 0 : 1, at: i, text: scheduleLine(s) }); return; }
+    s.items.forEach((it, k) => picked.push({ order: i === firstPlain && k < (hasSchedule ? 2 : 3) ? 0 : 2, at: i + k / 100, text: short(it.text, BRIEF_LINE_MAX) }));
+  });
+  if (picked.length < 3) return null;
+  const lines = picked.sort((a, b) => a.order - b.order || a.at - b.at).slice(0, 3).map((x) => isolate(cut(oneLine(x.text), BRIEF_LINE_MAX)));
+  return { title: isolate(cut(oneLine(u.title), 120) || 'עדכון מגולדה'), lines };
 }
 const briefComponents = ({ title, lines }) => [{ type: 'body', parameters: [title, ...lines].map((text) => ({ type: 'text', text })) }];
-const componentsFor = (t, body) => {
+
+/** An update long enough for the picture: two things or more (a sender's one line counts with one). */
+function boardable(body, { preview = '' } = {}) {
+  if (!body) return false;
+  const u = parseUpdate(body);
+  const items = u.sections.reduce((a, s) => a + s.items.length, 0);
+  return items >= 2 || (items >= 1 && !!oneLine(preview));
+}
+const boardComponents = (imageId, params) => [{ type: 'header', parameters: [{ type: 'image', image: { id: imageId } }] }, ...digestComponents(params)];
+const componentsFor = (t, body, { preview = '', imageId = null } = {}) => {
   if (!body || !t.digest) return [];
-  if (t.brief) { const b = briefOf(body); if (b) return briefComponents(b); }
-  return digestComponents(digestOf(body));
+  if (t.board) return boardComponents(imageId, digestOf(body, { preview }));
+  if (t.brief) { const b = briefOf(body, { preview }); if (b) return briefComponents(b); }
+  return digestComponents(digestOf(body, { preview }));
 };
+
+/** The language of the picture: the sender's when given, else the update's own letters (Hebrew, Arabic, else English). */
+const langOfText = (body, lang) => {
+  const L = require('./golda-langs.js');
+  if (lang && L.LANGS.includes(lang)) return lang;
+  return /[֐-׿]/.test(body) ? 'he' : /[؀-ۿ]/.test(body) ? 'ar' : 'en';
+};
+/**
+ * golda_board's picture: the whole update drawn like Golda's other pictures
+ * (lib/golda-visual.js, kind update), one JPG that fits one picture.
+ */
+async function boardPicture(body, { lang = '', now = Date.now(), preview = '' } = {}) {
+  const { renderVisual } = require('./golda-visual.js');
+  const { israelDate } = require('@goldas/domain');
+  const u = parseUpdate(body);
+  const r = await renderVisual({ kind: 'update', update: u, lang: langOfText(body, lang), today: israelDate(new Date(now)) });
+  const img = r.images[0];
+  return { bytes: img.bytes, mimeType: img.type || 'image/jpeg', width: img.width, height: img.height, dropped: r.layout?.dropped || 0 };
+}
 
 async function contactRef(db, phone) { return db.collection('wa_contacts').doc(digits(phone)); }
 async function readContact(db, phone) {
@@ -169,15 +327,25 @@ async function readContact(db, phone) {
  * approved, the message carries the update itself and goes out every time;
  * a content-free template (pointer / hello_world) is rate-limited instead.
  */
-async function reengage(db, phone, via, contact, { now = Date.now(), api = wa, log = console.log, body = '', carryOnly = false } = {}) {
+async function reengage(db, phone, via, contact, { now = Date.now(), api = wa, log = console.log, body = '', carryOnly = false, preview = '', lang = '', draw = boardPicture } = {}) {
   const meta = (await db.collection('app_meta').doc('whatsapp').get()).data() || {};
-  let tpl = templateFor(meta, body);
+  const opts = { preview };
+  let tpl = templateFor(meta, body, opts);
   if (carryOnly && !(tpl.digest && body)) return { skipped: 'no template carries the text' };
   // A content-free template is rate-limited; the digest carries the update, so it always goes.
   const recently = now - ms(contact.lastReengageAt) < RE_ENGAGE_GAP_MS;
   if (!(tpl.digest && body) && recently) return { skipped: 'recently' };
   const ref = await contactRef(db, phone);
-  const send = (t) => api.sendTemplate(phone, t.name, t.language, via, componentsFor(t, body));
+  // golda_board's header: the update drawn as one picture, uploaded to WhatsApp for its media id.
+  const picture = async () => {
+    if (!api.uploadImage) throw new Error('no picture upload here');
+    const img = await draw(body, { lang, now, preview });
+    return api.uploadImage({ buffer: img.bytes, mimeType: img.mimeType || 'image/jpeg', filename: 'golda-update.jpg' }, via);
+  };
+  const send = async (t) => {
+    const imageId = t.board ? await picture() : null;
+    return api.sendTemplate(phone, t.name, t.language, via, componentsFor(t, body, { preview, imageId }));
+  };
   try {
     let id;
     for (;;) {
@@ -185,10 +353,12 @@ async function reengage(db, phone, via, contact, { now = Date.now(), api = wa, l
         id = await send(tpl);
         break;
       } catch (e) {
-        if (!tpl.own || !TEMPLATE_MISSING.has(errorCode(e.message))) throw e;
+        // The board falls through on any failure (the picture, its upload, its template); the others when the template is missing.
+        if (!tpl.own || !(tpl.board || TEMPLATE_MISSING.has(errorCode(e.message)))) throw e;
         // Not on this number's account, or not approved yet: the next one down.
         const tried = tpl;
-        tpl = nextTemplate(tpl, meta, body);
+        tpl = nextTemplate(tpl, meta, body, opts);
+        if (tried.board) log(`[wa-outbox] ${tried.name} not sent (${errorCode(e.message) || String(e.message).slice(0, 80)}); trying ${tpl.name}`);
         if (carryOnly && !(tpl.digest && body)) {
           log(`[wa-outbox] ${tried.name} not usable yet (${errorCode(e.message)}); no other template carries the text`);
           return { skipped: 'no template carries the text', tried: tried.name };
@@ -214,19 +384,24 @@ async function reengage(db, phone, via, contact, { now = Date.now(), api = wa, l
 }
 
 /** A text, with its reply buttons when it has any. */
-const sendOut = (api, phone, body, buttons, via) => (buttons && buttons.length && api.sendButtons ? api.sendButtons(phone, body, buttons, via) : api.sendText(phone, body, via));
+// The full text keeps its lines; English names and times inside the Hebrew keep their place (isolateText, lib/golda-graphic.js).
+const sendOut = (api, phone, body, buttons, via) => {
+  const text = isolateText(body);
+  return buttons && buttons.length && api.sendButtons ? api.sendButtons(phone, text, buttons, via) : api.sendText(phone, text, via);
+};
 const cleanButtons = (buttons) => (Array.isArray(buttons) ? buttons.map((b) => String(b || '').trim()).filter(Boolean).slice(0, 3) : []);
 /** What a message is about, as { type, id }; null when it is not given whole. */
 const cleanRef = (ref) => (ref && ref.type && ref.id ? { type: String(ref.type).slice(0, 60), id: String(ref.id).slice(0, 200) } : null);
 
 /** Send a proactive text, or hold it until the person writes. */
-async function deliver(db, { to, body, via = null, kind = 'text', buttons = [], carryOnly = false, expiresAt = null, ref: about = null }, { now = Date.now(), api = wa, log = console.log } = {}) {
+async function deliver(db, { to, body, via = null, kind = 'text', buttons = [], carryOnly = false, expiresAt = null, ref: about = null, preview = '', lang = '' }, { now = Date.now(), api = wa, log = console.log, draw = boardPicture } = {}) {
   const phone = digits(to);
   const contact = await readContact(db, phone);
   const state = windowState(contact, now);
   const taps = cleanButtons(buttons);
   const subject = cleanRef(about);
-  const extra = { ...(taps.length ? { buttons: taps } : {}), ...(Number(expiresAt) > 0 ? { expiresAt: Number(expiresAt) } : {}), ...(carryOnly ? { carryOnly: true } : {}), ...(subject ? { ref: subject } : {}) };
+  const line = oneLine(preview).slice(0, 300);
+  const extra = { ...(taps.length ? { buttons: taps } : {}), ...(Number(expiresAt) > 0 ? { expiresAt: Number(expiresAt) } : {}), ...(carryOnly ? { carryOnly: true } : {}), ...(subject ? { ref: subject } : {}), ...(line ? { preview: line } : {}), ...(lang ? { lang: String(lang).slice(0, 8) } : {}) };
   if (state !== 'closed') {
     const ids = await sendOut(api, phone, body, taps, via);
     for (const id of ids.filter(Boolean)) {
@@ -236,13 +411,13 @@ async function deliver(db, { to, body, via = null, kind = 'text', buttons = [], 
   }
   const ref = db.collection('wa_outbox').doc();
   await ref.set({ to: phone, via, body, kind, ...extra, state: 'queued', queuedAt: now, reason: 'window closed' });
-  const re = await reengage(db, phone, via, contact, { now, api, log, body, carryOnly });
+  const re = await reengage(db, phone, via, contact, { now, api, log, body, carryOnly, preview: line, lang, draw });
   if (re.carried) await ref.set({ teaser: re.template, teasedAt: now }, { merge: true });
   return { state: 'queued', id: ref.id, reengage: re };
 }
 
 /** Webhook: delivery statuses for what was sent. */
-async function onStatuses(db, statuses, { now = Date.now(), api = wa, log = console.log } = {}) {
+async function onStatuses(db, statuses, { now = Date.now(), api = wa, log = console.log, draw = boardPicture } = {}) {
   let handled = 0;
   for (const s of statuses || []) {
     if (!s.id) continue;
@@ -259,7 +434,7 @@ async function onStatuses(db, statuses, { now = Date.now(), api = wa, log = cons
       const contact = (await cref.get()).data() || {};
       await cref.set({ lastFailure: { at: now, code: err.code || 0, message: (err.message || err.title || '').slice(0, 200) } }, { merge: true });
       if (closed) {
-        const re = await reengage(db, row.to, row.via || s.phoneId, contact, { now, api, log, body: row.body, carryOnly: !!row.carryOnly });
+        const re = await reengage(db, row.to, row.via || s.phoneId, contact, { now, api, log, body: row.body, carryOnly: !!row.carryOnly, preview: row.preview || '', lang: row.lang || '', draw });
         if (re.carried) await ref.set({ teaser: re.template, teasedAt: now }, { merge: true });
       }
       continue;
@@ -310,4 +485,4 @@ async function onInbound(db, phone, via, { now = Date.now(), api = wa, log = con
   return { pending: rows.length, flushed };
 }
 
-module.exports = { deliver, onStatuses, onInbound, windowState, templateFor, templateChain, nextTemplate, digestOf, briefOf, isWindowError, reengage, PENDING_BUTTON, FALLBACK_TEMPLATE, WINDOW_MS, SAFE_MS, TEASER_TTL_MS, RE_ENGAGE_GAP_MS, _internal: { errorCode } };
+module.exports = { deliver, onStatuses, onInbound, windowState, templateFor, templateChain, nextTemplate, digestOf, briefOf, parseUpdate, boardable, boardPicture, isWindowError, reengage, PENDING_BUTTON, FALLBACK_TEMPLATE, WINDOW_MS, SAFE_MS, TEASER_TTL_MS, RE_ENGAGE_GAP_MS, _internal: { errorCode } };

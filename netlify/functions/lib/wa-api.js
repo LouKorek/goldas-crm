@@ -208,6 +208,15 @@ async function uploadMedia(from, buffer, mimeType, filename) {
   return (await up.json()).id;
 }
 
+/**
+ * A picture uploaded on its own, for a message that names it by its media id:
+ * the header of the golda_board template (lib/wa-outbox.js). Returns the id.
+ */
+async function uploadImage({ buffer, mimeType = 'image/jpeg', filename = 'image.jpg' }, via) {
+  const from = via || await defaultPhoneId();
+  return uploadMedia(from, buffer, mimeType, filename);
+}
+
 async function sendDocument(to, { buffer, filename, mimeType = 'application/pdf', caption = '' }, via) {
   const from = via || await defaultPhoneId();
   const id = await uploadMedia(from, buffer, mimeType, filename);
@@ -336,4 +345,4 @@ function extractStatuses(payload) {
   return out;
 }
 
-module.exports = { defaultPhoneId, tokenFor, _resetRoutingForTests: () => { _routing = null; }, isAllowed, senderName, validSignature, sendText, splitText, sendTemplate, markRead, sendButtons, sendList, sendDocument, sendImage, sendVoice, sendCtaUrl, splitForButtons, buttonTitles, BUTTON_TITLE_MAX, downloadMedia, extractMessages, extractStatuses, digits };
+module.exports = { defaultPhoneId, tokenFor, _resetRoutingForTests: () => { _routing = null; }, isAllowed, senderName, validSignature, sendText, splitText, sendTemplate, markRead, sendButtons, sendList, sendDocument, sendImage, uploadImage, sendVoice, sendCtaUrl, splitForButtons, buttonTitles, BUTTON_TITLE_MAX, downloadMedia, extractMessages, extractStatuses, digits };

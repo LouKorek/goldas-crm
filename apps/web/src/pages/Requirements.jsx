@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { listenCollection, addDoc_, updateDoc_, deleteDoc_, restoreDoc_, PATHS } from 'lib/db';
 import { listenPlayers } from 'data/players';
 import { topMatches, daysAway, STAGE_LABELS } from '@goldas/domain';
-import { t, relDays, tl } from 'lib/i18n';
+import { t, relDays, tl, locale } from 'lib/i18n';
 import { POSITIONS, CONTACT_ROLES, COUNTRIES, fmtDate } from 'lib/constants';
 import { Modal, Field, ChipGroup, SortTh, SearchInput, FilterBar, PageHeader, ExportMenu,
          Empty, Spinner, useConfirm, PhoneDisplay, PhoneActions, RowActions, NumberInput, DateInput } from 'components/ui/UI';
@@ -669,9 +669,9 @@ function RequirementView({ req, players, onClose }) {
   ) : null;
 
   const feeDisplay = req.transferFee && req.transferFee !== 'Not specified'
-    ? `€${Number(req.transferFee).toLocaleString()}` : (req.transferFee || '—');
+    ? `€${Number(req.transferFee).toLocaleString(locale())}` : (req.transferFee || '—');
   const salDisplay = req.salary && req.salary !== 'Not specified'
-    ? t('{money}/mo', { money: `€${Number(req.salary).toLocaleString()}` }) : (req.salary || '—');
+    ? t('{money}/mo', { money: `€${Number(req.salary).toLocaleString(locale())}` }) : (req.salary || '—');
   const ageDisplay = req.ageNotSpecified ? 'Not specified'
     : (req.ageMin && req.ageMax ? `${req.ageMin}–${req.ageMax}` : req.ageMin || req.ageMax || '—');
 
@@ -922,9 +922,9 @@ export default function Requirements() {
               <div className="m-meta" style={{ marginTop: 6 }}>
                 {p.requiredPosition && <span style={{ color: 'var(--gold)', fontWeight: 600 }}>{p.requiredPosition}</span>}
                 {!p.ageNotSpecified && (p.ageMin || p.ageMax) && <span>{p.ageMin && p.ageMax ? `${p.ageMin}–${p.ageMax}` : p.ageMin || p.ageMax}</span>}
-                {(p.transferFee && p.transferFee !== 'Not specified') && <span>€{Number(p.transferFee).toLocaleString()}</span>}
-                {(p.salary && p.salary !== 'Not specified') && <span>{t('{money}/mo', { money: `€${Number(p.salary).toLocaleString()}` })}</span>}
-                {matchCount[p.id] > 0 && <span style={{ color: 'var(--green-ok)', fontWeight: 700 }}>{matchCount[p.id]} {t('matches')}</span>}
+                {(p.transferFee && p.transferFee !== 'Not specified') && <span>€{Number(p.transferFee).toLocaleString(locale())}</span>}
+                {(p.salary && p.salary !== 'Not specified') && <span>{t('{money}/mo', { money: `€${Number(p.salary).toLocaleString(locale())}` })}</span>}
+                {matchCount[p.id] > 0 && <span style={{ color: 'var(--green-ok)', fontWeight: 700 }}>{t('Fitting players: {n}', { n: matchCount[p.id] })}</span>}
                 {!isOpenReq(p) && <span className="m-sub">{reqStatusLabel(p.status)}</span>}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
@@ -1027,14 +1027,14 @@ export default function Requirements() {
                     {/* Max transfer fee */}
                     <td style={{ color: 'var(--text-2)', fontSize: 12 }}>
                       {p.transferFee && p.transferFee !== 'Not specified'
-                        ? `€${Number(p.transferFee).toLocaleString()}`
+                        ? `€${Number(p.transferFee).toLocaleString(locale())}`
                         : (p.transferFee === 'Not specified' ? '—' : p.transferFee || '—')}
                     </td>
 
                     {/* Max salary */}
                     <td style={{ color: 'var(--text-2)', fontSize: 12 }}>
                       <span className="bidi">{p.salary && p.salary !== 'Not specified'
-                        ? t('{money}/mo', { money: `€${Number(p.salary).toLocaleString()}` })
+                        ? t('{money}/mo', { money: `€${Number(p.salary).toLocaleString(locale())}` })
                         : (p.salary === 'Not specified' ? '—' : p.salary || '—')}</span>
                     </td>
                     <td style={{ textAlign: 'center' }}>{matchCount[p.id] ? <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--green-ok)', fontWeight: 700 }}>{matchCount[p.id]}</span> : <span style={{ color: 'var(--text-3)' }}>—</span>}</td>

@@ -24,6 +24,7 @@ const { can, israelDate, daysBetween, playerName, addDays } = require('@goldas/d
 const { chatOf, nudge } = require('./golda-nudge.js');
 const { awaitsAnswer } = require('./golda-effort.js');
 const graphic = require('./golda-graphic.js');
+const langs = require('./golda-langs.js');
 const { graphicEvents, buildGraphicOffer } = require('./golda-proactive.js');
 
 const META = ['app_meta', 'goldaGraphicOffers'];
@@ -42,14 +43,14 @@ const isImage = (m) => !!m && /^image\/(jpeg|png|webp)$/.test(m.mimeType || '') 
 
 const INSTAGRAM_TOOL_DEF = {
   name: 'instagram_graphic',
-  description: "Make a branded Instagram picture in the Gold A&S colours for a player, with a ready caption, and hand both to the writer (never posted, never sent to anyone else; the writer uploads it himself). kind: signing (club; defaults to his current club in the CRM), goal (opponent required unless his goal is in the CRM's match data of the last week; score (teamGoals and opponentGoals, his team first; shown as a win, loss or draw so it is clear whose result it is), minute and competition only when the writer said them), birthday (the age comes from his date of birth), custom (headline: one short line such as \"זימון ראשון לנבחרת\" / \"Player of the month\"). size post (1080x1350, default) or story (1080x1920). lang he (default) or en. Uses the player's photo from the CRM, or the photo sent with this message when there is one (photo=none: a card of words). The caption is written from the facts; pass caption only when the writer dictated wording or asked to change it. The picture and the caption go out right after your answer as two messages; your text is one short line.",
+  description: "Make a branded Instagram picture in the Gold A&S colours for a player, with a ready caption, and hand both to the writer (never posted, never sent to anyone else; the writer uploads it himself). kind: signing (club; defaults to his current club in the CRM), goal (opponent required unless his goal is in the CRM's match data of the last week; score (teamGoals and opponentGoals, his team first; shown as a win, loss or draw so it is clear whose result it is), minute and competition only when the writer said them), birthday (the age comes from his date of birth), custom (headline: one short line such as \"זימון ראשון לנבחרת\" / \"Player of the month\"). size post (1080x1350, default) or story (1080x1920). lang: the writer's language when it is one of the enum (he is the default), any other → en; the picture and the caption are in that language, names as they are. Uses the player's photo from the CRM, or the photo sent with this message when there is one (photo=none: a card of words). The caption is written from the facts; pass caption only when the writer dictated wording or asked to change it. The picture and the caption go out right after your answer as two messages; your text is one short line.",
   input_schema: {
     type: 'object',
     properties: {
       playerId: { type: 'string' },
       kind: { type: 'string', enum: graphic.KINDS },
       size: { type: 'string', enum: ['post', 'story'] },
-      lang: { type: 'string', enum: ['he', 'en'] },
+      lang: { type: 'string', enum: langs.LANGS },
       club: { type: 'string', description: 'signing: the club he signed for, as the writer said it' },
       opponent: { type: 'string', description: 'goal: the team he scored against' },
       teamGoals: { type: 'integer', description: "goal: the final score, goals of the player's team (with opponentGoals; the picture says it as a win, loss or draw). Only when the writer said the score and it is clear which number is whose; otherwise ask him" },
@@ -111,7 +112,7 @@ function instagramTools({ db, identity = {}, role, media = null, state = { outFi
     if (!graphic.KINDS.includes(kind)) throw new Error(`kind must be one of: ${graphic.KINDS.join(', ')}`);
     const size = input.size || 'post';
     if (!graphic.SIZES[size]) throw new Error('size must be post or story');
-    const lang = input.lang === 'en' ? 'en' : 'he';
+    const lang = langs.LANGS.includes(input.lang) ? input.lang : 'he';
     // A picture of a schedule or a table (lib/golda-visual.js) is sent the same way but is not an Instagram graphic.
     if ((state.outFiles || []).filter((f) => f.graphic && !f.visual).length >= MAX_GRAPHICS || (state.outFiles || []).length >= 3) throw new Error('at most two graphics per answer');
 
