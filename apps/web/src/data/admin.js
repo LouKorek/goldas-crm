@@ -40,6 +40,7 @@ export const JOBS = [
   { name: 'golda-research', he: 'תחקיר עומק של גולדה (PDF)', when: 'לפי בקשה; תחקיר שנתקע נבדק כל 10 דקות', run: 'golda-research' },
   { name: 'fifa-windows', he: 'בדיקת חלונות ההעברות של FIFA', when: 'שבועי, יום שני 04:00 UTC', run: 'fifa-windows' },
   { name: 'fifa-watch', he: 'מעקב אחר ספריית FIFA', when: 'שבועי, יום שני 04:30 UTC', run: 'fifa-watch' },
+  { name: 'fifa-checklist', he: 'רשימות ההעברה מול סגירת החלון', when: 'יומי, 04:15 UTC', run: 'fifa-checklist' },
 ];
 
 // ── WhatsApp: the server's own Meta key and Golda's move to her number ──

@@ -26,6 +26,7 @@ const DYNAMIC = [
   'Task {n} days overdue',
   'Sync linked no matches: {detail}',
   'Night job "{name}" failed: {error}',
+  'FIFA update: {title}',
   '{money} (balance)',
   '{money} from {name}',
   '{money} (balance) from {name}',

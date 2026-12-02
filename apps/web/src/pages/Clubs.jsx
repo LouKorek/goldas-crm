@@ -9,11 +9,13 @@ import RecordMail from 'components/mail/RecordMail';
 import { PageHeader, Empty, Spinner, SearchInput, Modal, Field, RowActions, useConfirm, toast } from 'components/ui/UI';
 import { ClubLogoOrAvatar } from 'pages/Requirements';
 import Icon from 'components/ui/Icons';
-import { useRole } from 'lib/roleContext';
+import { useRole, useCan } from 'lib/roleContext';
 import { fmtDate, calcAge } from 'lib/constants';
 import { t } from 'lib/i18n';
 
-const EMPTY = { name: '', country: 'Israel', leagueTier: '', website: '', emailDomain: '', notes: '', logoUrl: '' };
+const EMPTY = { name: '', country: 'Israel', leagueTier: '', website: '', emailDomain: '', notes: '', logoUrl: '', trainingCategory: '' };
+// FIFA's training category of the club (Annexe 4), read by the FIFA calculator and the deal simulator; empty = unknown.
+const TRAINING_CATEGORIES = ['I', 'II', 'III', 'IV'];
 
 // Everything in the CRM that mentions a club, grouped by the club's key.
 function useClubWorld() {
@@ -69,6 +71,7 @@ export default function Clubs() {
   const [saving, setSaving] = useState(false);
   const { confirm, dialog } = useConfirm();
   const { canEdit } = useRole();
+  const canSetCategory = useCan('manage_settings');
 
   const rows = useMemo(() => clubs
     .map((c) => ({ ...c, world: byKey[c.key] || { players: [], candidates: [], reqs: [], contacts: [], matches: [], deals: [] } }))
@@ -94,6 +97,8 @@ export default function Clubs() {
     setSaving(true);
     try {
       const data = { name, key, country: form.country, leagueTier: form.leagueTier, website: form.website, emailDomain, notes: form.notes, logoUrl: form.logoUrl };
+      // Only an admin sets the training category; the others' saves leave it as it is.
+      if (canSetCategory) data.trainingCategory = TRAINING_CATEGORIES.includes(form.trainingCategory) ? form.trainingCategory : '';
       if (modal === 'add') { await addDoc_(PATHS.CLUBS, { ...data, aliases: [] }); toast.success(`"${name}" added.`); }
       else { await updateDoc_(PATHS.CLUBS, modal.edit.id, data); toast.success(t("Club updated.")); }
       setModal(null);
@@ -162,6 +167,7 @@ export default function Clubs() {
 
 function ClubModal({ modal, setModal, form, setForm, save, saving }) {
   const s = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const canSetCategory = useCan('manage_settings');
   return (
     <Modal title={modal === 'add' ? 'Add Club' : `Edit: ${form.name}`} onClose={() => setModal(null)}
       footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>{t("Cancel")}</button>
@@ -169,6 +175,14 @@ function ClubModal({ modal, setModal, form, setForm, save, saving }) {
       <Field label={t("Club name")} required><input value={form.name} onChange={s('name')} placeholder={t("Hapoel Tel Aviv")} /></Field>
       <Field label={t("Country")}><input value={form.country} onChange={s('country')} /></Field>
       <Field label={t("League tier")}><input value={form.leagueTier} onChange={s('leagueTier')} placeholder={t("Tier 1")} /></Field>
+      {canSetCategory && (
+        <Field label={t('Training category')} hint={t('Empty for an Israeli club whose category is unknown: both III and IV are shown.')}>
+          <select value={form.trainingCategory || ''} onChange={s('trainingCategory')}>
+            <option value="">{t('Unknown')}</option>
+            {TRAINING_CATEGORIES.map((c) => <option key={c} value={c}>{t('Category {c}', { c })}</option>)}
+          </select>
+        </Field>
+      )}
       <Field label={t("Website")}><input value={form.website} onChange={s('website')} placeholder="https://" /></Field>
       <Field label={t('E-mail domain')} hint={t('Mail from and to addresses at this domain shows on the club. Not a free service like gmail.com.')}>
         <input value={form.emailDomain || ''} onChange={s('emailDomain')} placeholder="maccabi-haifa.co.il" dir="ltr" autoComplete="off" />
@@ -199,7 +213,7 @@ function ClubDetail({ club, world, canEdit, onEdit, modal, setModal, form, setFo
     <div>
       <PageHeader
         title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}><ClubLogoOrAvatar name={club.name} size={40} src={club.logoUrl} onResolved={(u) => saveClubLogo(club, u)} />{club.name}</span>}
-        subtitle={[club.country, club.leagueTier, isYouthName(club.name) ? 'Youth' : ''].filter(Boolean).join(' · ') || 'Club'}
+        subtitle={[club.country, club.leagueTier, club.trainingCategory ? `${t('Training category')}: ${club.trainingCategory}` : '', isYouthName(club.name) ? 'Youth' : ''].filter(Boolean).join(' · ') || 'Club'}
         action={<div style={{ display: 'flex', gap: 8 }}>
           <Link to="/clubs" className="btn btn-secondary" style={{ height: 36, textDecoration: 'none' }}>{t("All clubs")}</Link>
           {canEdit && <button className="btn btn-primary" onClick={onEdit} style={{ height: 36 }}><Icon name="edit" size={12} /><span className="btn-text">{t("Edit")}</span></button>}

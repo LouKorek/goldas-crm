@@ -2121,11 +2121,14 @@ const ES = {
   'FIFA library': 'Biblioteca FIFA',
   'National-team eligibility': 'Elegibilidad para la selección',
   'Deal simulator': 'Simulador de traspaso',
-  'This screen is being built.': 'Esta pantalla está en construcción.',
   'FIFA transfer windows check': 'Revisión de las ventanas de traspasos FIFA',
   'Weekly, Monday 04:00 UTC': 'Semanal, lunes 04:00 UTC',
   'FIFA library watch': 'Seguimiento de la biblioteca FIFA',
   'Weekly, Monday 04:30 UTC': 'Semanal, lunes 04:30 UTC',
+  'FIFA update: {title}': 'Novedad de la FIFA: {title}',
+  'FIFA updates': 'Novedades de la FIFA',
+  'Transfer checklists before a window closes': 'Listas de control de traspasos antes del cierre de un periodo',
+  'Daily, 04:15 UTC': 'Diario, 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

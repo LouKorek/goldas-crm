@@ -213,3 +213,16 @@ test('the list separator is native to each language', () => {
   assert.equal(i18n.listSep('ru'), ', ');
   assert.equal(['a', 'b', 'c'].join(i18n.listSep('ja')), 'a、b、c');
 });
+
+test('he: 1 takes the singular ("בעוד 1 יום"), 2 and up the plural', async () => {
+  await i18n.loadLanguage('he');
+  i18n.setLang('he');
+  assert.equal(i18n.t('in {n} days', { n: 1 }), 'בעוד 1 יום');
+  assert.equal(i18n.t('in {n} days', { n: 2 }), 'בעוד 2 ימים');
+  assert.equal(i18n.t('in {n} days', { n: 14 }), 'בעוד 14 ימים');
+  assert.equal(i18n.t('Opens in {n} days', { n: 1 }), 'נפתח בעוד 1 יום');
+  assert.equal(i18n.t('Open: closes in {n} days', { n: 1 }), 'פתוח: נסגר בעוד 1 יום');
+  assert.equal(i18n.t('Window closes in {n} days ({date})', { n: 1, date: '10/02/27' }), 'החלון נסגר בעוד 1 יום (10/02/27)');
+  assert.equal(i18n.t('{n} days', { n: 1 }), '1 יום');
+  assert.equal(i18n.fixCounts('לפני 1 שבועות, 3 חודשים', 'he'), 'לפני 1 שבוע, 3 חודשים');
+});

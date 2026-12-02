@@ -2051,11 +2051,14 @@ const CS = {
   'FIFA library': 'Knihovna FIFA',
   'National-team eligibility': 'Způsobilost pro reprezentaci',
   'Deal simulator': 'Simulátor transferu',
-  'This screen is being built.': 'Tato obrazovka se ještě připravuje.',
   'FIFA transfer windows check': 'Kontrola přestupních oken FIFA',
   'Weekly, Monday 04:00 UTC': 'Týdně, pondělí 04:00 UTC',
   'FIFA library watch': 'Sledování knihovny FIFA',
   'Weekly, Monday 04:30 UTC': 'Týdně, pondělí 04:30 UTC',
+  'FIFA update: {title}': 'Novinka FIFA: {title}',
+  'FIFA updates': 'Novinky FIFA',
+  'Transfer checklists before a window closes': 'Kontrolní seznamy přestupů před uzavřením okna',
+  'Daily, 04:15 UTC': 'Denně 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

@@ -2122,11 +2122,14 @@ const RO = {
   'FIFA library': 'Biblioteca FIFA',
   'National-team eligibility': 'Eligibilitate pentru echipa națională',
   'Deal simulator': 'Simulator de transfer',
-  'This screen is being built.': 'Acest ecran este în construcție.',
   'FIFA transfer windows check': 'Verificarea perioadelor de transfer FIFA',
   'Weekly, Monday 04:00 UTC': 'Săptămânal, luni 04:00 UTC',
   'FIFA library watch': 'Urmărirea bibliotecii FIFA',
   'Weekly, Monday 04:30 UTC': 'Săptămânal, luni 04:30 UTC',
+  'FIFA update: {title}': 'Noutate FIFA: {title}',
+  'FIFA updates': 'Noutăți FIFA',
+  'Transfer checklists before a window closes': 'Listele de verificare ale transferurilor înainte de închiderea perioadei',
+  'Daily, 04:15 UTC': 'Zilnic, 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

@@ -2121,11 +2121,14 @@ const FA = {
   'FIFA library': 'کتابخانه FIFA',
   'National-team eligibility': 'واجد شرایط بودن برای تیم ملی',
   'Deal simulator': 'شبیه‌ساز قرارداد',
-  'This screen is being built.': 'این صفحه در دست ساخت است.',
   'FIFA transfer windows check': 'بررسی پنجره‌های نقل‌وانتقالات FIFA',
   'Weekly, Monday 04:00 UTC': 'هفتگی، دوشنبه 04:00 UTC',
   'FIFA library watch': 'پیگیری کتابخانه FIFA',
   'Weekly, Monday 04:30 UTC': 'هفتگی، دوشنبه 04:30 UTC',
+  'FIFA update: {title}': 'به‌روزرسانی FIFA: {title}',
+  'FIFA updates': 'به‌روزرسانی‌های FIFA',
+  'Transfer checklists before a window closes': 'فهرست‌های بررسی انتقال پیش از بسته شدن پنجره',
+  'Daily, 04:15 UTC': 'روزانه، 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

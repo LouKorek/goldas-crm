@@ -2120,11 +2120,14 @@ const HE = {
   'FIFA library': 'ספריית FIFA',
   'National-team eligibility': 'זכאות לנבחרת',
   'Deal simulator': 'סימולטור עסקה',
-  'This screen is being built.': 'המסך הזה עוד בבנייה.',
   'FIFA transfer windows check': 'בדיקת חלונות ההעברות של FIFA',
   'Weekly, Monday 04:00 UTC': 'שבועי, יום שני 04:00 UTC',
   'FIFA library watch': 'מעקב אחר ספריית FIFA',
   'Weekly, Monday 04:30 UTC': 'שבועי, יום שני 04:30 UTC',
+  'FIFA update: {title}': 'עדכון FIFA: {title}',
+  'FIFA updates': 'עדכוני FIFA',
+  'Transfer checklists before a window closes': 'רשימות ההעברה מול סגירת החלון',
+  'Daily, 04:15 UTC': 'יומי, 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

@@ -2051,11 +2051,14 @@ const ZH = {
   'FIFA library': 'FIFA 文库',
   'National-team eligibility': '国家队参赛资格',
   'Deal simulator': '交易模拟器',
-  'This screen is being built.': '此页面正在建设中。',
   'FIFA transfer windows check': 'FIFA 转会窗口检查',
   'Weekly, Monday 04:00 UTC': '每周一 04:00 UTC',
   'FIFA library watch': 'FIFA 文库监测',
   'Weekly, Monday 04:30 UTC': '每周一 04:30 UTC',
+  'FIFA update: {title}': 'FIFA 更新：{title}',
+  'FIFA updates': 'FIFA 更新',
+  'Transfer checklists before a window closes': '转会窗口关闭前的转会清单',
+  'Daily, 04:15 UTC': '每天 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

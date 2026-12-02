@@ -9,6 +9,10 @@
 //   addFinding(db, { key, source, title, detail, touches, severity })
 //   listFindings(db, { state, source })      newest first
 //   markFinding(db, id, state, by)            open | seen | done | dismissed
+//
+// The open ones are mirrored to app_meta/fifaFindings (newest first, short
+// fields only) after every change, so the app's bell reads one document
+// instead of the collection (the fifa_update alert of engines/alerts.ts).
 const crypto = require('crypto');
 
 const FINDINGS = 'fifa_findings';
@@ -16,6 +20,23 @@ const SEVERITIES = ['info', 'warning', 'critical'];
 const STATES = ['open', 'seen', 'done', 'dismissed'];
 
 const findingsCol = (db) => db.collection(FINDINGS);
+const MIRROR = 'fifaFindings';
+const MIRROR_MAX = 50;
+/** The deal a finding is about, when its touches name one ('deals/<id>'). */
+const dealOf = (touches) => {
+  const t = (Array.isArray(touches) ? touches : []).find((x) => typeof x === 'string' && x.startsWith('deals/'));
+  return t ? t.slice('deals/'.length) : '';
+};
+/** app_meta/fifaFindings ← the open findings, for the bell. */
+async function mirrorOpen(db, now = new Date()) {
+  const snap = await findingsCol(db).where('state', '==', 'open').get();
+  const open = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+    .slice(0, MIRROR_MAX)
+    .map((f) => ({ id: f.id, source: f.source || '', title: f.title || '', severity: f.severity || 'info', state: 'open', createdAt: f.createdAt || '', ...(dealOf(f.touches) ? { dealId: dealOf(f.touches) } : {}) }));
+  await db.collection('app_meta').doc(MIRROR).set({ open, at: now.toISOString() });
+  return open.length;
+}
 /** A stable document id for a finding's key (keys may hold any character). */
 const findingId = (key) => crypto.createHash('sha256').update(String(key)).digest('hex').slice(0, 40);
 
@@ -32,6 +53,7 @@ async function addFinding(db, { key, source = '', title = '', detail = '', touch
     severity: SEVERITIES.includes(severity) ? severity : 'info',
     state: 'open', createdAt: now.toISOString(), updatedAt: now.toISOString(),
   });
+  await mirrorOpen(db, now).catch(() => {});
   return { id: ref.id, added: true };
 }
 
@@ -52,7 +74,8 @@ async function markFinding(db, id, state, by = '', now = new Date()) {
   const snap = await ref.get();
   if (!snap.exists) throw new Error('finding not found');
   await ref.set({ state, updatedAt: now.toISOString(), updatedBy: String(by || '') }, { merge: true });
+  await mirrorOpen(db, now).catch(() => {});
   return { id: ref.id, state };
 }
 
-module.exports = { addFinding, listFindings, markFinding, findingId, SEVERITIES, STATES, FINDINGS };
+module.exports = { addFinding, listFindings, markFinding, mirrorOpen, findingId, SEVERITIES, STATES, FINDINGS, MIRROR };

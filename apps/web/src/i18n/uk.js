@@ -2090,11 +2090,14 @@ const UK = {
   'FIFA library': 'Бібліотека FIFA',
   'National-team eligibility': 'Право виступати за збірну',
   'Deal simulator': 'Симулятор угоди',
-  'This screen is being built.': 'Цей екран ще в розробці.',
   'FIFA transfer windows check': 'Перевірка трансферних вікон FIFA',
   'Weekly, Monday 04:00 UTC': 'Щотижня, понеділок 04:00 UTC',
   'FIFA library watch': 'Відстеження бібліотеки FIFA',
   'Weekly, Monday 04:30 UTC': 'Щотижня, понеділок 04:30 UTC',
+  'FIFA update: {title}': 'Оновлення FIFA: {title}',
+  'FIFA updates': 'Оновлення FIFA',
+  'Transfer checklists before a window closes': 'Чек-листи трансферів перед закриттям вікна',
+  'Daily, 04:15 UTC': 'Щодня, 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

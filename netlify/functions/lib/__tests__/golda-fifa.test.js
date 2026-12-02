@@ -45,3 +45,22 @@ test('a finding is written once per key and can be marked', async () => {
   await assert.rejects(addFinding(db, { title: 'no key' }));
   await assert.rejects(markFinding(db, first.id, 'gone'));
 });
+
+test('the bell\'s mirror: app_meta/fifaFindings holds the open findings, with the deal a checklist finding is about', async () => {
+  const db = fakeDb();
+  const now = new Date('2027-02-03T04:00:00Z');
+  const a = await addFinding(db, { key: 'w1', source: 'fifa-windows', title: 'Sources disagree', severity: 'warning', touches: ['fifa_windows/ISR'] }, now);
+  await addFinding(db, { key: 'c1', source: 'deal-desk', title: 'Noam: 3 open items', severity: 'critical', touches: ['deals/d1'] }, new Date('2027-02-03T05:00:00Z'));
+  await addFinding(db, { key: 'e1', source: 'fifa-watch', title: 'New edition', touches: [{ kind: 'deals', count: 2, names: ['x', 'y'] }] }, new Date('2027-02-03T06:00:00Z'));
+  let m = db.read('app_meta', 'fifaFindings');
+  assert.deepEqual(m.open.map((f) => f.source), ['fifa-watch', 'deal-desk', 'fifa-windows'], 'newest first');
+  assert.equal(m.open.find((f) => f.source === 'deal-desk').dealId, 'd1');
+  assert.equal(m.open.find((f) => f.source === 'fifa-watch').dealId, undefined);
+  await markFinding(db, a.id, 'done', 'lou.korek@gmail.com', now);
+  m = db.read('app_meta', 'fifaFindings');
+  assert.equal(m.open.length, 2);
+  // The engine reads the mirror as it is.
+  const { computeAlerts, alertPath } = require('@goldas/domain');
+  const r = computeAlerts({ findings: m.open, now: new Date('2027-02-04T08:00:00Z') });
+  assert.deepEqual(r.byType.fifa_update.map((x) => alertPath(x)).sort(), ['/fifa/library', '/market/deals?deal=d1']);
+});

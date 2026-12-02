@@ -2121,11 +2121,14 @@ const TR = {
   'FIFA library': 'FIFA kütüphanesi',
   'National-team eligibility': 'Milli takım uygunluğu',
   'Deal simulator': 'Transfer simülatörü',
-  'This screen is being built.': 'Bu ekran hâlâ yapım aşamasında.',
   'FIFA transfer windows check': 'FIFA transfer dönemleri kontrolü',
   'Weekly, Monday 04:00 UTC': 'Haftalık, Pazartesi 04:00 UTC',
   'FIFA library watch': 'FIFA kütüphanesi takibi',
   'Weekly, Monday 04:30 UTC': 'Haftalık, Pazartesi 04:30 UTC',
+  'FIFA update: {title}': 'FIFA güncellemesi: {title}',
+  'FIFA updates': 'FIFA güncellemeleri',
+  'Transfer checklists before a window closes': 'Transfer dönemi kapanmadan önce transfer kontrol listeleri',
+  'Daily, 04:15 UTC': 'Her gün, 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

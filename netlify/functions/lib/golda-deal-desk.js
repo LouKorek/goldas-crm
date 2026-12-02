@@ -245,7 +245,7 @@ function tools(ctx) {
       // The regulation pointers of lib/regulations.js, for a deal like this one (nothing is written).
       deps.regulationFlags = () => {
         const hypothetical = { ...(deal || {}), stage: (deal && deal.stage) || 'Negotiation', closedAt: null, deletedAt: null, ...(scenario.expectedRegistration ? { expectedRegistration: scenario.expectedRegistration } : {}) };
-        const r = regulationFlags({ player, deal: hypothetical, club, today, money });
+        const r = regulationFlags({ player, deal: hypothetical, club, today, money, windows: associations });
         // Each flag's line without its own closing disclaimer: the answer ends with one.
         const text = (f) => f.line.split('\n').filter((l) => l !== DISCLAIMER).join(' ');
         return { flags: r.flags.map((f) => ({ id: f.id, text: text(f) })), notVerified: r.notVerified.map((n) => n.topic || n.id), missing: r.missing.map((m) => m.he) };

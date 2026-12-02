@@ -2051,11 +2051,14 @@ const KO = {
   'FIFA library': 'FIFA 자료실',
   'National-team eligibility': '국가대표 자격',
   'Deal simulator': '거래 시뮬레이터',
-  'This screen is being built.': '이 화면은 준비 중입니다.',
   'FIFA transfer windows check': 'FIFA 이적 기간 점검',
   'Weekly, Monday 04:00 UTC': '매주 월요일 04:00 UTC',
   'FIFA library watch': 'FIFA 자료실 모니터링',
   'Weekly, Monday 04:30 UTC': '매주 월요일 04:30 UTC',
+  'FIFA update: {title}': 'FIFA 업데이트: {title}',
+  'FIFA updates': 'FIFA 업데이트',
+  'Transfer checklists before a window closes': '이적 기간 마감 전 이적 체크리스트',
+  'Daily, 04:15 UTC': '매일 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

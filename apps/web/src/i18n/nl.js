@@ -2122,11 +2122,14 @@ const NL = {
   'FIFA library': 'FIFA-bibliotheek',
   'National-team eligibility': 'Speelgerechtigheid voor het nationale team',
   'Deal simulator': 'Dealsimulator',
-  'This screen is being built.': 'Dit scherm wordt nog gebouwd.',
   'FIFA transfer windows check': 'Controle van de FIFA-transferperiodes',
   'Weekly, Monday 04:00 UTC': 'Wekelijks, maandag 04:00 UTC',
   'FIFA library watch': 'FIFA-bibliotheek volgen',
   'Weekly, Monday 04:30 UTC': 'Wekelijks, maandag 04:30 UTC',
+  'FIFA update: {title}': 'FIFA-update: {title}',
+  'FIFA updates': 'FIFA-updates',
+  'Transfer checklists before a window closes': 'Transferchecklists voordat een transferperiode sluit',
+  'Daily, 04:15 UTC': 'Dagelijks, 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

@@ -2121,11 +2121,14 @@ const HI = {
   'FIFA library': 'FIFA लाइब्रेरी',
   'National-team eligibility': 'राष्ट्रीय टीम पात्रता',
   'Deal simulator': 'डील सिम्युलेटर',
-  'This screen is being built.': 'यह स्क्रीन अभी बन रही है।',
   'FIFA transfer windows check': 'FIFA ट्रांसफ़र विंडो जाँच',
   'Weekly, Monday 04:00 UTC': 'साप्ताहिक, सोमवार 04:00 UTC',
   'FIFA library watch': 'FIFA लाइब्रेरी निगरानी',
   'Weekly, Monday 04:30 UTC': 'साप्ताहिक, सोमवार 04:30 UTC',
+  'FIFA update: {title}': 'FIFA अपडेट: {title}',
+  'FIFA updates': 'FIFA अपडेट',
+  'Transfer checklists before a window closes': 'विंडो बंद होने से पहले ट्रांसफ़र चेकलिस्ट',
+  'Daily, 04:15 UTC': 'रोज़ाना, 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

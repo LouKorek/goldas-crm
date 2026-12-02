@@ -2122,11 +2122,14 @@ const EL = {
   'FIFA library': 'Βιβλιοθήκη FIFA',
   'National-team eligibility': 'Δικαίωμα συμμετοχής στην εθνική ομάδα',
   'Deal simulator': 'Προσομοιωτής συμφωνίας',
-  'This screen is being built.': 'Αυτή η οθόνη είναι υπό κατασκευή.',
   'FIFA transfer windows check': 'Έλεγχος μεταγραφικών περιόδων FIFA',
   'Weekly, Monday 04:00 UTC': 'Εβδομαδιαία, Δευτέρα 04:00 UTC',
   'FIFA library watch': 'Παρακολούθηση βιβλιοθήκης FIFA',
   'Weekly, Monday 04:30 UTC': 'Εβδομαδιαία, Δευτέρα 04:30 UTC',
+  'FIFA update: {title}': 'Ενημέρωση FIFA: {title}',
+  'FIFA updates': 'Ενημερώσεις FIFA',
+  'Transfer checklists before a window closes': 'Λίστες ελέγχου μεταγραφής πριν κλείσει μια περίοδος',
+  'Daily, 04:15 UTC': 'Καθημερινά, 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

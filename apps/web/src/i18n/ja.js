@@ -2051,11 +2051,14 @@ const JA = {
   'FIFA library': 'FIFA ライブラリ',
   'National-team eligibility': '代表資格',
   'Deal simulator': '取引シミュレーター',
-  'This screen is being built.': 'この画面は準備中です。',
   'FIFA transfer windows check': 'FIFA 移籍期間のチェック',
   'Weekly, Monday 04:00 UTC': '毎週月曜 04:00 UTC',
   'FIFA library watch': 'FIFA ライブラリの監視',
   'Weekly, Monday 04:30 UTC': '毎週月曜 04:30 UTC',
+  'FIFA update: {title}': 'FIFA の更新: {title}',
+  'FIFA updates': 'FIFA の更新',
+  'Transfer checklists before a window closes': '移籍期間終了前の移籍チェックリスト',
+  'Daily, 04:15 UTC': '毎日 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

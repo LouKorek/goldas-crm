@@ -366,6 +366,11 @@ Object.assign(COUNT_ROWS, {
     ['भेजा गया संदेश', 'भेजे गए संदेश'], ['उम्मीदवार देखा गया', 'उम्मीदवार देखे गए'], ['नया', 'नए'],
     ['प्रतिनिधित्व वाला खिलाड़ी', 'प्रतिनिधित्व वाले खिलाड़ी'],
   ]),
+  // Hebrew: 1 takes the singular ("בעוד 1 יום"), every other number the
+  // plural the dictionary writes ("בעוד 2 ימים", "בעוד 14 ימים").
+  he: twoForms([
+    ['יום', 'ימים'], ['שבוע', 'שבועות'], ['חודש', 'חודשים'], ['שנה', 'שנים'], ['שעה', 'שעות'], ['דקה', 'דקות'],
+  ]),
   // Amharic: a number may take the singular or the plural, and the dictionary
   // writes the plural; 1 (and 0) take the singular.
   am: twoForms([

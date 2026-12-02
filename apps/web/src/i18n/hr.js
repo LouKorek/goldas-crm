@@ -2051,11 +2051,14 @@ const HR = {
   'FIFA library': 'FIFA knjižnica',
   'National-team eligibility': 'Pravo nastupa za reprezentaciju',
   'Deal simulator': 'Simulator transfera',
-  'This screen is being built.': 'Ovaj je zaslon još u izradi.',
   'FIFA transfer windows check': 'Provjera prijelaznih rokova FIFA',
   'Weekly, Monday 04:00 UTC': 'Tjedno, ponedjeljak 04:00 UTC',
   'FIFA library watch': 'Praćenje FIFA knjižnice',
   'Weekly, Monday 04:30 UTC': 'Tjedno, ponedjeljak 04:30 UTC',
+  'FIFA update: {title}': 'Novost FIFA-e: {title}',
+  'FIFA updates': 'Novosti FIFA-e',
+  'Transfer checklists before a window closes': 'Popisi za provjeru transfera prije zatvaranja prijelaznog roka',
+  'Daily, 04:15 UTC': 'Dnevno, 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

@@ -2051,11 +2051,14 @@ const HU = {
   'FIFA library': 'FIFA-könyvtár',
   'National-team eligibility': 'Válogatottsági jogosultság',
   'Deal simulator': 'Ügyletszimulátor',
-  'This screen is being built.': 'Ez a képernyő még készül.',
   'FIFA transfer windows check': 'A FIFA átigazolási időszakainak ellenőrzése',
   'Weekly, Monday 04:00 UTC': 'Hetente, hétfő 04:00 UTC',
   'FIFA library watch': 'A FIFA-könyvtár figyelése',
   'Weekly, Monday 04:30 UTC': 'Hetente, hétfő 04:30 UTC',
+  'FIFA update: {title}': 'FIFA-frissítés: {title}',
+  'FIFA updates': 'FIFA-frissítések',
+  'Transfer checklists before a window closes': 'Átigazolási ellenőrzőlisták az átigazolási időszak vége előtt',
+  'Daily, 04:15 UTC': 'Naponta, 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

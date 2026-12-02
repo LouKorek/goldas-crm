@@ -2121,11 +2121,14 @@ const AM = {
   'FIFA library': 'የFIFA ቤተ መጻሕፍት',
   'National-team eligibility': 'ለብሔራዊ ቡድን ብቁነት',
   'Deal simulator': 'የስምምነት አስመሳይ',
-  'This screen is being built.': 'ይህ ገጽ በግንባታ ላይ ነው።',
   'FIFA transfer windows check': 'የFIFA የዝውውር መስኮቶች ፍተሻ',
   'Weekly, Monday 04:00 UTC': 'በየሳምንቱ፣ ሰኞ 04:00 UTC',
   'FIFA library watch': 'የFIFA ቤተ መጻሕፍት ክትትል',
   'Weekly, Monday 04:30 UTC': 'በየሳምንቱ፣ ሰኞ 04:30 UTC',
+  'FIFA update: {title}': 'የFIFA ዝማኔ፦ {title}',
+  'FIFA updates': 'የFIFA ዝማኔዎች',
+  'Transfer checklists before a window closes': 'መስኮቱ ከመዘጋቱ በፊት የዝውውር ማረጋገጫ ዝርዝሮች',
+  'Daily, 04:15 UTC': 'በየቀኑ 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

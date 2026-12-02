@@ -2051,11 +2051,14 @@ const SR = {
   'FIFA library': 'FIFA biblioteka',
   'National-team eligibility': 'Pravo nastupa za reprezentaciju',
   'Deal simulator': 'Simulator transfera',
-  'This screen is being built.': 'Ovaj ekran je još u izradi.',
   'FIFA transfer windows check': 'Provera prelaznih rokova FIFA',
   'Weekly, Monday 04:00 UTC': 'Nedeljno, ponedeljak 04:00 UTC',
   'FIFA library watch': 'Praćenje FIFA biblioteke',
   'Weekly, Monday 04:30 UTC': 'Nedeljno, ponedeljak 04:30 UTC',
+  'FIFA update: {title}': 'Novost FIFA: {title}',
+  'FIFA updates': 'Novosti FIFA',
+  'Transfer checklists before a window closes': 'Kontrolne liste transfera pre zatvaranja prelaznog roka',
+  'Daily, 04:15 UTC': 'Dnevno, 04:15 UTC',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,
