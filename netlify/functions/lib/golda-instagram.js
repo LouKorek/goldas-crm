@@ -42,7 +42,7 @@ const isImage = (m) => !!m && /^image\/(jpeg|png|webp)$/.test(m.mimeType || '') 
 
 const INSTAGRAM_TOOL_DEF = {
   name: 'instagram_graphic',
-  description: "Make a branded Instagram picture in the Gold A&S colours for a player, with a ready caption, and hand both to the writer (never posted, never sent to anyone else; the writer uploads it himself). kind: signing (club; defaults to his current club in the CRM), goal (opponent required unless his goal is in the CRM's match data of the last week; score, minute and competition only when the writer said them), birthday (the age comes from his date of birth), custom (headline: one short line such as \"זימון ראשון לנבחרת\" / \"Player of the month\"). size post (1080x1350, default) or story (1080x1920). lang he (default) or en. Uses the player's photo from the CRM, or the photo sent with this message when there is one (photo=none: a card of words). The caption is written from the facts; pass caption only when the writer dictated wording or asked to change it. The picture and the caption go out right after your answer as two messages; your text is one short line.",
+  description: "Make a branded Instagram picture in the Gold A&S colours for a player, with a ready caption, and hand both to the writer (never posted, never sent to anyone else; the writer uploads it himself). kind: signing (club; defaults to his current club in the CRM), goal (opponent required unless his goal is in the CRM's match data of the last week; score (teamGoals and opponentGoals, his team first; shown as a win, loss or draw so it is clear whose result it is), minute and competition only when the writer said them), birthday (the age comes from his date of birth), custom (headline: one short line such as \"זימון ראשון לנבחרת\" / \"Player of the month\"). size post (1080x1350, default) or story (1080x1920). lang he (default) or en. Uses the player's photo from the CRM, or the photo sent with this message when there is one (photo=none: a card of words). The caption is written from the facts; pass caption only when the writer dictated wording or asked to change it. The picture and the caption go out right after your answer as two messages; your text is one short line.",
   input_schema: {
     type: 'object',
     properties: {
@@ -52,7 +52,8 @@ const INSTAGRAM_TOOL_DEF = {
       lang: { type: 'string', enum: ['he', 'en'] },
       club: { type: 'string', description: 'signing: the club he signed for, as the writer said it' },
       opponent: { type: 'string', description: 'goal: the team he scored against' },
-      score: { type: 'string', description: 'goal: the final score as the writer said it, e.g. "2-1"' },
+      teamGoals: { type: 'integer', description: "goal: the final score, goals of the player's team (with opponentGoals; the picture says it as a win, loss or draw). Only when the writer said the score and it is clear which number is whose; otherwise ask him" },
+      opponentGoals: { type: 'integer', description: 'goal: the final score, goals of the opponent' },
       minute: { type: 'string', description: 'goal: the minute, digits' },
       competition: { type: 'string', description: 'goal: the league or cup, when said' },
       goals: { type: 'integer', description: 'goal: how many he scored in the match (default: from the match data, else 1)' },
@@ -131,7 +132,13 @@ function instagramTools({ db, identity = {}, role, media = null, state = { outFi
         throw new Error(g ? `against whom did he score: ${g.match.homeTeam} or ${g.match.awayTeam}? ask the writer in one short question` : 'against whom did he score? ask the writer in one short question');
       }
       facts.goals = Math.max(1, Math.min(9, Number(input.goals) || g?.goals || 1));
-      facts.score = squash(input.score, 12);
+      const given = [input.teamGoals, input.opponentGoals].filter((v) => v !== undefined && v !== null && v !== '');
+      if (given.length === 1) throw new Error('the score needs both numbers: ask the writer how many his team scored and how many the opponent did');
+      if (given.length === 2) {
+        if (!graphic.resultText({ ours: input.teamGoals, theirs: input.opponentGoals })) throw new Error('teamGoals and opponentGoals are whole numbers');
+        facts.teamGoals = Number(input.teamGoals);
+        facts.opponentGoals = Number(input.opponentGoals);
+      }
       facts.minute = squash(String(input.minute ?? '').replace(/[^\d+]/g, ''), 6);
       facts.competition = squash(input.competition, 40);
       if (g) from.match = `${g.match.homeTeam} – ${g.match.awayTeam} on ${g.match.date} (the CRM's match data)`;

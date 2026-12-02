@@ -166,6 +166,13 @@ test('a table is checked: 2 to 6 columns, a title, at most 30 rows, short rows f
   assert.deepEqual(v.tableSpec({ title: 'x', columns: ['a', 'b', 'c'], rows: [['1']] }).rows, [['1', '', '']]);
 });
 
+test('a game result in a table says who won; a bare score next to a team is sent back to be reworded', () => {
+  const t = (cell, col = 'הערה') => () => v.tableSpec({ title: 'x', columns: ['שחקן', col], rows: [['נועם', cell]] });
+  assert.throws(t('נגד Hapoel 2-1'), /who won/);
+  assert.throws(t('2:1', 'תוצאה'), /who won/);
+  for (const ok of ['ניצחון 2-1 על Hapoel', 'הפסד 1-2 ל-Hapoel', 'Won 2-1 vs Hapoel', '30.6.2027', '18:30 נגד Hapoel', 'גילאי 16-18']) assert.doesNotThrow(t(ok), ok);
+});
+
 test('table: 15 rows a picture, the first column on the right in Hebrew, dates and numbers centred, widths fill the table', () => {
   const spec = v.tableSpec({ title: 'חוזים שמסתיימים ב-2027', columns: ['שחקן', 'מועדון', 'סיום חוזה'],
     rows: Array.from({ length: 20 }, (_, i) => [`Player ${i}`, 'Maccabi Netanya', `30.6.2027`]) });

@@ -443,6 +443,14 @@ const ROW_H = 78, HEAD_ROW_H = 70, CELL_PAD = 18;
 const NUMERIC = /^[\d\s.,:/\-+%₪$€()]+$/;
 
 /** A table from Golda's values, checked: { title, subtitle, columns, rows, note }. */
+// A score with no word saying whose it is ("נגד Hapoel 2-1") leaves the reader
+// guessing who won; a result in a table always says win, loss or draw.
+const SCORE_IN_TEXT = /(^|[^\d.:/-])(\d{1,2} ?[-–] ?\d{1,2}|\d{1,2} ?: ?\d)(?![\d.:/-])/;
+const RESULT_WORD = /ניצחון|הפסד|תיקו|ניצח|הפסיד|\b(won|lost|drew|win|loss|draw)\b|فوز|خسارة|تعادل/i;
+const GAME_WORD = /נגד|מול|\bvs\b|against|ضد/i;
+const RESULT_COLUMN = /תוצא|result|score|نتيجة/i;
+const bareResult = (v, column = '') => SCORE_IN_TEXT.test(v) && !RESULT_WORD.test(v) && (GAME_WORD.test(v) || RESULT_COLUMN.test(column));
+
 function tableSpec(input = {}) {
   const title = clean(input.title, 80);
   if (!title) throw new Error('a table needs a title');
@@ -452,6 +460,9 @@ function tableSpec(input = {}) {
   if (!rows.length) throw new Error('a table needs at least one row');
   if (rows.length > TABLE_MAX_ROWS) throw new Error(`at most ${TABLE_MAX_ROWS} rows; answer the rest in text or split the question`);
   for (const r of rows) while (r.length < columns.length) r.push('');
+  rows.forEach((r, i) => r.forEach((v, c) => {
+    if (bareResult(v, columns[c])) throw new Error(`row ${i + 1}: a game result must say who won, our side's goals first and the opponent named: "ניצחון 2-1 על …" / "הפסד 1-2 ל…" / "תיקו 1-1 מול …" (English: "Won 2-1 vs …"); if you do not know which number is whose, leave the score out or ask`);
+  }));
   return { title, subtitle: clean(input.subtitle, 100), columns, rows, note: clean(input.note, 100) };
 }
 
@@ -572,7 +583,7 @@ const VISUAL_TOOL_DEF = {
   description: 'Draw a branded picture (Gold A&S colours, 1080 wide, Hebrew right to left) and send it to the writer with your answer; nobody else gets it. ' +
     'kind schedule: games and trainings read here from the CRM (matches and trainings, the same data as the Calendar), for players (playerIds), a club (club) or the whole agency (neither). ' +
     'week this (default) or next draws a week board, Sunday to Saturday with today marked; from and until (YYYY-MM-DD, at most 31 days) draws an agenda of the days that have something (a Sunday-Saturday span is a week board). what games or trainings for only one of them. A busy range comes as two or three pictures; nothing in the range → no picture, answer in text. ' +
-    'kind table: title, columns (2 to 6) and rows (at most 30, 15 a picture) that you pass, every value copied exactly from tool results you read in this conversation (never invented, estimated or rounded); dates as D.M.YYYY, money and numbers as digits; subtitle and note optional (note: where the data is from). ' +
+    'kind table: title, columns (2 to 6) and rows (at most 30, 15 a picture) that you pass, every value copied exactly from tool results you read in this conversation (never invented, estimated or rounded); dates as D.M.YYYY, money and numbers as digits; a game result says who won, our side’s goals first ("ניצחון 2-1 על …", "הפסד 1-2 ל…", "תיקו 1-1 מול …"), never a bare "2-1"; subtitle and note optional (note: where the data is from). ' +
     'lang en only when the writer wrote in English. Your text with it: one short line on what the picture shows, then the key facts in a few short lines, so the message stands without the picture.',
   input_schema: {
     type: 'object',
