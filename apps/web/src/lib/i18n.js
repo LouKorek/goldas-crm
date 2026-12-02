@@ -249,15 +249,151 @@ const COUNT_ROWS = {
 const SR_LATIN = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ђ: 'đ', е: 'e', ж: 'ž', з: 'z', и: 'i', ј: 'j', к: 'k', л: 'l', љ: 'lj', м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ћ: 'ć', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'č', џ: 'dž', ш: 'š' };
 COUNT_ROWS.sr = COUNT_ROWS.sr.concat(COUNT_ROWS.sr.map((row) => row.map((w) => [...w].map((c) => SR_LATIN[c] ?? c).join(''))));
 
+// Languages with one form for 1 and one for every other number (Intl:
+// one / other). Each row here is [singular, plural]: the dictionary writes the
+// plural after a number ("{n} réunions") and 1 gets the singular ("1 réunion").
+// A third word is the text the dictionary writes when it is neither: "done"
+// is "terminé", and it counts tasks, so 1 terminée, 5 terminées. French puts 0
+// with 1 ("0 réunion"), as French does; Portuguese 0 takes the plural (pluralIndex).
+// A noun that is the same in both (mois, gol, Spieler, uur) needs no row.
+const twoForms = (rows) => rows.map(([one, other, written]) => [one, other, other, written]);
+// Romanian: 1 takes the singular, 0, 2–19 and 101–119 the plural ("19 zile"),
+// 20 and up "de" and the plural ("20 de zile", "120 de zile"). The dictionary
+// writes the plain plural.
+const roForms = (rows) => rows.map(([one, other, written]) => [one, other, `de ${other}`, written ?? other]);
+Object.assign(COUNT_ROWS, {
+  fr: twoForms([
+    ['jour', 'jours'], ['dernier jour', 'derniers jours'], ['semaine', 'semaines'], ['heure', 'heures'],
+    ['minute', 'minutes'], ['seconde', 'secondes'], ['an', 'ans'], ['façon', 'façons'], ['match', 'matchs'],
+    ['but', 'buts'], ['passe décisive', 'passes décisives'], ['ligne', 'lignes'], ['première ligne', 'premières lignes'],
+    ['transaction', 'transactions'], ['transaction clôturée', 'transactions clôturées'], ['paiement', 'paiements'],
+    ['message', 'messages'], ['message envoyé', 'messages envoyés'], ['adresse', 'adresses'], ['domaine', 'domaines'],
+    ['appel', 'appels'], ['question', 'questions'], ['exécution', 'exécutions'], ['dernière exécution', 'dernières exécutions'],
+    ['entraînement', 'entraînements'], ['vidéo', 'vidéos'], ['crédit', 'crédits'], ['conversation', 'conversations'],
+    ['jeton', 'jetons'], ['fichier', 'fichiers'], ['contact', 'contacts'], ['joueur', 'joueurs'],
+    ['joueur représenté', 'joueurs représentés'], ['réunion', 'réunions'], ['besoin', 'besoins'],
+    ['besoin ouvert', 'besoins ouverts'], ['club', 'clubs'], ['candidat', 'candidats'], ['ouverte', 'ouvertes'],
+    ['terminée', 'terminées', 'terminé'], ['suivi', 'suivis'], ['nouveau', 'nouveaux'],
+  ]),
+  es: twoForms([
+    ['día', 'días'], ['semana', 'semanas'], ['hora', 'horas'], ['minuto', 'minutos'], ['segundo', 'segundos'],
+    ['mes', 'meses'], ['año', 'años'], ['forma', 'formas'], ['vez', 'veces'], ['partido', 'partidos'], ['gol', 'goles'],
+    ['asistencia', 'asistencias'], ['línea', 'líneas'], ['operación', 'operaciones'], ['operación cerrada', 'operaciones cerradas'],
+    ['pago', 'pagos'], ['mensaje', 'mensajes'], ['correo enviado', 'correos enviados'], ['dirección', 'direcciones'],
+    ['dominio', 'dominios'], ['llamada', 'llamadas'], ['pregunta', 'preguntas'], ['ejecución', 'ejecuciones'],
+    ['entrenamiento', 'entrenamientos'], ['vídeo', 'vídeos'], ['crédito', 'créditos'], ['conversación', 'conversaciones'],
+    ['token', 'tokens'], ['archivo', 'archivos'], ['jugador', 'jugadores'], ['jugador representado', 'jugadores representados'],
+    ['reunión', 'reuniones'], ['necesidad', 'necesidades'], ['necesidad abierta', 'necesidades abiertas'], ['club', 'clubes'],
+    ['candidato', 'candidatos'], ['abierta', 'abiertas'], ['hecha', 'hechas', 'hecho'], ['nuevo', 'nuevos'],
+  ]),
+  pt: twoForms([
+    ['dia', 'dias'], ['semana', 'semanas'], ['hora', 'horas'], ['minuto', 'minutos'], ['segundo', 'segundos'],
+    ['mês', 'meses'], ['ano', 'anos'], ['forma', 'formas'], ['vez', 'vezes'], ['jogo', 'jogos'], ['gol', 'gols'],
+    ['assistência', 'assistências'], ['linha', 'linhas'], ['negociação', 'negociações'], ['negociação fechada', 'negociações fechadas'],
+    ['pagamento', 'pagamentos'], ['mensagem', 'mensagens'], ['e-mail enviado', 'e-mails enviados'], ['endereço', 'endereços'],
+    ['domínio', 'domínios'], ['chamada', 'chamadas'], ['pergunta', 'perguntas'], ['execução', 'execuções'],
+    ['treino', 'treinos'], ['vídeo', 'vídeos'], ['crédito', 'créditos'], ['conversa', 'conversas'], ['token', 'tokens'],
+    ['arquivo', 'arquivos'], ['jogador', 'jogadores'], ['jogador representado', 'jogadores representados'],
+    ['reunião', 'reuniões'], ['demanda', 'demandas'], ['demanda aberta', 'demandas abertas'], ['clube', 'clubes'],
+    ['candidato', 'candidatos'], ['aberta', 'abertas'], ['concluída', 'concluídas', 'concluído'],
+    ['acompanhado', 'acompanhados'], ['novo', 'novos'], ['parada', 'paradas'],
+  ]),
+  it: twoForms([
+    ['giorno', 'giorni'], ['settimana', 'settimane'], ['ora', 'ore'], ['minuto', 'minuti'], ['secondo', 'secondi'],
+    ['mese', 'mesi'], ['anno', 'anni'], ['modo', 'modi'], ['volta', 'volte'], ['partita', 'partite'], ['riga', 'righe'],
+    ['trattativa', 'trattative'], ['trattativa chiusa', 'trattative chiuse'], ['pagamento', 'pagamenti'],
+    ['messaggio', 'messaggi'], ['e-mail inviata', 'e-mail inviate'], ['indirizzo', 'indirizzi'], ['dominio', 'domini'],
+    ['chiamata', 'chiamate'], ['domanda', 'domande'], ['esecuzione', 'esecuzioni'], ['allenamento', 'allenamenti'],
+    ['credito', 'crediti'], ['conversazione', 'conversazioni'], ['giocatore', 'giocatori'],
+    ['giocatore assistito', 'giocatori assistiti'], ['riunione', 'riunioni'], ['richiesta', 'richieste'],
+    ['richiesta aperta', 'richieste aperte'], ['candidato', 'candidati'], ['aperta', 'aperte'], ['fatta', 'fatte', 'fatto'],
+    ['monitorato', 'monitorati'], ['nuovo', 'nuovi'], ['ferma', 'ferme'],
+  ]),
+  de: twoForms([
+    ['Tag', 'Tage'], ['Tag', 'Tagen'], ['Woche', 'Wochen'], ['Stunde', 'Stunden'], ['Minute', 'Minuten'],
+    ['Sekunde', 'Sekunden'], ['Monat', 'Monate'], ['Monat', 'Monaten'], ['Jahr', 'Jahre'], ['Jahr', 'Jahren'],
+    ['Schreibweise', 'Schreibweisen'], ['Kandidat', 'Kandidaten'], ['Spiel', 'Spiele'], ['Tor', 'Tore'],
+    ['Vorlage', 'Vorlagen'], ['Zeile', 'Zeilen'], ['Zahlung', 'Zahlungen'], ['Kontaktadresse', 'Kontaktadressen'],
+    ['Vereinsdomain', 'Vereinsdomains'], ['Aufruf', 'Aufrufe'], ['Frage', 'Fragen'], ['Durchlauf', 'Durchläufe'],
+    ['Spielervideo', 'Spielervideos'], ['Credit', 'Credits'], ['Gespräch', 'Gespräche'], ['Token', 'Tokens'],
+    ['Nachricht', 'Nachrichten'], ['Training', 'Trainings'], ['Termin', 'Termine'], ['Deal', 'Deals'],
+    ['Verein', 'Vereine'], ['Datei', 'Dateien'], ['vertretener Spieler', 'vertretene Spieler'],
+    ['Anfrage', 'Anfragen'], ['offene Anfrage', 'offene Anfragen'], ['wartet zu lange', 'warten zu lange'],
+  ]),
+  nl: twoForms([
+    ['dag', 'dagen'], ['week', 'weken'], ['minuut', 'minuten'], ['seconde', 'seconden'], ['maand', 'maanden'],
+    ['manier', 'manieren'], ['kandidaat', 'kandidaten'], ['wedstrijd', 'wedstrijden'], ['doelpunt', 'doelpunten'],
+    ['assist', 'assists'], ['regel', 'regels'], ['contactadres', 'contactadressen'], ['clubdomein', 'clubdomeinen'],
+    ['aanroep', 'aanroepen'], ['vraag', 'vragen'], ['ronde', 'rondes'], ['spelersvideo', "spelersvideo's"],
+    ['gesprek', 'gesprekken'], ['token', 'tokens'], ['bericht', 'berichten'], ['training', 'trainingen'],
+    ['afspraak', 'afspraken'], ['deal', 'deals'], ['club', 'clubs'], ['speler', 'spelers'],
+    ['vertegenwoordigde speler', 'vertegenwoordigde spelers'], ['aanvraag', 'aanvragen'], ['open aanvraag', 'open aanvragen'],
+    ['wacht te lang', 'wachten te lang'],
+  ]),
+  ro: roForms([
+    ['zi', 'zile'], ['săptămână', 'săptămâni'], ['oră', 'ore'], ['minut', 'minute'], ['secundă', 'secunde'],
+    ['lună', 'luni'], ['an', 'ani'], ['fel', 'feluri'], ['dată', 'ori'], ['meci', 'meciuri'], ['gol', 'goluri'],
+    ['pasă decisivă', 'pase decisive'], ['rând', 'rânduri'], ['tranzacție', 'tranzacții'], ['adresă', 'adrese'],
+    ['domeniu', 'domenii'], ['întrebare', 'întrebări'], ['rulare', 'rulări'], ['antrenament', 'antrenamente'],
+    ['videoclip', 'videoclipuri'], ['credit', 'credite'], ['conversație', 'conversații'], ['token', 'tokeni'],
+    ['mesaj', 'mesaje'], ['jucător', 'jucători'], ['jucător reprezentat', 'jucători reprezentați'],
+    ['întâlnire', 'întâlniri'], ['cerere', 'cereri'], ['cerere deschisă', 'cereri deschise'], ['club', 'cluburi'],
+    ['candidat', 'candidați'], ['deschisă', 'deschise'], ['finalizată', 'finalizate', 'finalizat'],
+    ['monitorizat', 'monitorizați'], ['nou', 'noi'],
+  ]),
+  // Greek: the form of the case the dictionary writes (nominative or
+  // accusative: σε 1 ημέρα; genitive: καθυστέρηση 1 ημέρας). Where a masculine
+  // noun's nominative and accusative differ, the one its strings need: a count
+  // in a list or label (1 αγώνας, 1 υποψήφιος), a length of time (1 μήνα).
+  el: twoForms([
+    ['ημέρα', 'ημέρες'], ['ημέρας', 'ημερών'], ['εβδομάδα', 'εβδομάδες'], ['ώρα', 'ώρες'], ['ώρας', 'ωρών'],
+    ['λεπτό', 'λεπτά'], ['δευτερόλεπτο', 'δευτερόλεπτα'], ['μήνα', 'μήνες'], ['χρόνος', 'χρόνια'], ['έτος', 'έτη'],
+    ['έτους', 'ετών'], ['τρόπο', 'τρόπους'], ['υποψήφιος', 'υποψήφιοι'], ['υποψήφιος σημειώθηκε ως προβληθείς', 'υποψήφιοι σημειώθηκαν ως προβληθέντες'],
+    ['φορά', 'φορές'], ['αγώνας', 'αγώνες'], ['γραμμή', 'γραμμές'], ['πληρωμή', 'πληρωμές'], ['διεύθυνση', 'διευθύνσεις'],
+    ['τομέας', 'τομείς'], ['κλήση', 'κλήσεις'], ['ερώτηση', 'ερωτήσεις'], ['εκτέλεση', 'εκτελέσεις'],
+    ['εκτέλεσης', 'εκτελέσεων'], ['συνομιλία', 'συνομιλίες'], ['μήνυμα', 'μηνύματα'], ['token', 'tokens'],
+    ['συμφωνία', 'συμφωνίες'], ['παίκτης', 'παίκτες'], ['εκπροσωπούμενος παίκτης', 'εκπροσωπούμενοι παίκτες'],
+    ['προπόνηση', 'προπονήσεις'], ['συνάντηση', 'συναντήσεις'], ['ανοιχτό αίτημα', 'ανοιχτά αιτήματα'],
+    ['σύλλογος', 'σύλλογοι'], ['ανοιχτή', 'ανοιχτές'], ['ολοκληρώθηκε', 'ολοκληρώθηκαν', 'ολοκληρώθηκε'],
+    ['νέος', 'νέοι'], ['περιμένει πολύ', 'περιμένουν πολύ'],
+  ]),
+  // Hindi: only the nouns that change (दिन, मैच, खिलाड़ी, संदेश do not). The
+  // dictionary writes them in the direct case (1 महीना, 1 घंटा बाकी); an
+  // oblique plural before a postposition gives the oblique singular (1 दिन में).
+  hi: twoForms([
+    ['महीना', 'महीने'], ['महीने', 'महीनों'], ['घंटा', 'घंटे'], ['घंटे', 'घंटों'], ['दिन', 'दिनों'],
+    ['पंक्ति', 'पंक्तियाँ'], ['प्रश्न', 'प्रश्नों'], ['संपर्क पता', 'संपर्क पते'], ['फ़ाइल', 'फ़ाइलें'], ['ज़रूरत', 'ज़रूरतें'], ['खुली ज़रूरत', 'खुली ज़रूरतें'],
+    ['भेजा गया संदेश', 'भेजे गए संदेश'], ['उम्मीदवार देखा गया', 'उम्मीदवार देखे गए'], ['नया', 'नए'],
+    ['प्रतिनिधित्व वाला खिलाड़ी', 'प्रतिनिधित्व वाले खिलाड़ी'],
+  ]),
+  // Amharic: a number may take the singular or the plural, and the dictionary
+  // writes the plural; 1 (and 0) take the singular.
+  am: twoForms([
+    ['ቀን', 'ቀናት'], ['ሰዓት', 'ሰዓታት'], ['ሳምንት', 'ሳምንታት'], ['ወር', 'ወራት'], ['ዓመት', 'ዓመታት'], ['ደቂቃ', 'ደቂቃዎች'],
+    ['መንገድ', 'መንገዶች'], ['ንቁ ማንቂያ', 'ንቁ ማንቂያዎች'], ['እጩ', 'እጩዎች'], ['ጨዋታ', 'ጨዋታዎች'], ['ግብ', 'ግቦች'],
+    ['አሲስት', 'አሲስቶች'], ['መስመር', 'መስመሮች'], ['ስምምነት', 'ስምምነቶች'], ['የተዘጋ ስምምነት', 'የተዘጉ ስምምነቶች'],
+    ['ክፍያ', 'ክፍያዎች'], ['ግንኙነት', 'ግንኙነቶች'], ['እርምጃ', 'እርምጃዎች'], ['መልእክት', 'መልእክቶች'], ['መልዕክት', 'መልዕክቶች'],
+    ['የተላከ መልእክት', 'የተላኩ መልእክቶች'], ['የግንኙነት አድራሻ', 'የግንኙነት አድራሻዎች'], ['የክለብ ዶሜይን', 'የክለብ ዶሜይኖች'], ['ጥሪ', 'ጥሪዎች'], ['ጥያቄ', 'ጥያቄዎች'],
+    ['ዙር', 'ዙሮች'], ['የተጫዋች ቪዲዮ', 'የተጫዋች ቪዲዮዎች'], ['ሥራ', 'ሥራዎች'], ['ውይይት', 'ውይይቶች'], ['ቶከን', 'ቶከኖች'],
+    ['ፋይል', 'ፋይሎች'], ['ልምምድ', 'ልምምዶች'], ['ስብሰባ', 'ስብሰባዎች'], ['ተጫዋች', 'ተጫዋቾች'],
+    ['የምንወክለው ተጫዋች', 'የምንወክላቸው ተጫዋቾች'], ['ፍላጎት', 'ፍላጎቶች'], ['ክፍት ፍላጎት', 'ክፍት ፍላጎቶች'], ['ክለብ', 'ክለቦች'],
+  ]),
+});
+
 // code → { the word the dictionary writes: [form for one, few, the rest] }
 const COUNTED = Object.fromEntries(Object.entries(COUNT_ROWS).map(([code, rows]) => [code,
   Object.fromEntries(rows.map(([one, few, rest, written]) => [written ?? rest, [one, few, rest]]))]));
 const PLURAL_RULES = {};
 const COUNT_RX = {};
 /** Which of a noun's three forms ([one, few, the rest]) the number n takes in a language. */
+// Intl puts 0 with 1 in Portuguese, but a count of zero takes the plural
+// there ("0 dias", "0 jogadores").
+const ZERO_TAKES_PLURAL = new Set(['pt']);
 export const pluralIndex = (code, n) => {
+  const a = Math.abs(Number(n));
+  if (a === 0 && ZERO_TAKES_PLURAL.has(code)) return 2;
   PLURAL_RULES[code] ??= new Intl.PluralRules(code);
-  const c = PLURAL_RULES[code].select(Math.abs(Number(n)));
+  const c = PLURAL_RULES[code].select(a);
   return c === 'one' ? 0 : c === 'few' ? 1 : 2;
 };
 /**

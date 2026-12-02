@@ -1,5 +1,6 @@
 // Counted nouns in the languages whose nouns change with the number in front
-// of them (ru uk pl cs sr hr), and the list separator of each language.
+// of them (ru uk pl cs sr hr; 1 against the rest in fr es pt it de nl el hi am;
+// ro with "de" from 20), and the list separator of each language.
 // The dictionary writes a noun after a number in its form for 5; lib/i18n.js
 // gives each number its own form (COUNT_ROWS). Run: npm run test:web
 import { test } from 'node:test';
@@ -110,6 +111,99 @@ for (const [code, sample] of [
     assert.equal(`21 ${i18n.unitFor(21, 'yrs')}`, sample[4]);
   });
 }
+
+// Languages with a singular for 1 and a plural for every other number. Per
+// language: the noun as the dictionary writes it, its form for 1, its form for
+// the rest (2, 5, 21).
+const TWO_FORMS = {
+  fr: [['jours', 'jour', 'jours'], ['réunions', 'réunion', 'réunions'], ['passes décisives', 'passe décisive', 'passes décisives'], ['terminé', 'terminée', 'terminées']],
+  es: [['días', 'día', 'días'], ['veces', 'vez', 'veces'], ['operaciones cerradas', 'operación cerrada', 'operaciones cerradas'], ['meses', 'mes', 'meses']],
+  pt: [['dias', 'dia', 'dias'], ['reuniões', 'reunião', 'reuniões'], ['e-mails enviados', 'e-mail enviado', 'e-mails enviados'], ['meses', 'mês', 'meses']],
+  it: [['giorni', 'giorno', 'giorni'], ['volte', 'volta', 'volte'], ['richieste aperte', 'richiesta aperta', 'richieste aperte'], ['partite', 'partita', 'partite']],
+  de: [['Tage', 'Tag', 'Tage'], ['Tagen', 'Tag', 'Tagen'], ['Monaten', 'Monat', 'Monaten'], ['offene Anfragen', 'offene Anfrage', 'offene Anfragen'], ['Nachrichten', 'Nachricht', 'Nachrichten']],
+  nl: [['dagen', 'dag', 'dagen'], ['maanden', 'maand', 'maanden'], ['wedstrijden', 'wedstrijd', 'wedstrijden'], ["spelersvideo's", 'spelersvideo', "spelersvideo's"]],
+  el: [['ημέρες', 'ημέρα', 'ημέρες'], ['ημερών', 'ημέρας', 'ημερών'], ['αγώνες', 'αγώνας', 'αγώνες'], ['εκπροσωπούμενοι παίκτες', 'εκπροσωπούμενος παίκτης', 'εκπροσωπούμενοι παίκτες']],
+  hi: [['महीने', 'महीना', 'महीने'], ['दिनों', 'दिन', 'दिनों'], ['पंक्तियाँ', 'पंक्ति', 'पंक्तियाँ'], ['नए', 'नया', 'नए']],
+  am: [['ቀናት', 'ቀን', 'ቀናት'], ['ስምምነቶች', 'ስምምነት', 'ስምምነቶች'], ['ክፍያዎች', 'ክፍያ', 'ክፍያዎች'], ['የተላኩ መልእክቶች', 'የተላከ መልእክት', 'የተላኩ መልእክቶች']],
+};
+for (const [code, nouns] of Object.entries(TWO_FORMS)) {
+  test(`${code}: 1 takes the singular, 2, 5 and 21 the plural`, () => {
+    for (const [written, one, other] of nouns) {
+      for (const n of [1, 2, 5, 21]) {
+        const want = n === 1 ? one : other;
+        assert.equal(i18n.fixCounts(`— ${n} ${written} —`, code), `— ${n} ${want} —`, `${code}: ${n} ${written}`);
+        assert.equal(i18n.fixCounts(`${n} ${written}`, code), `${n} ${want}`, `${code}: ${n} ${written} (no-break space)`);
+      }
+    }
+  });
+}
+
+test('zero: French and Hindi take the singular (Intl), Portuguese the plural', () => {
+  assert.equal(i18n.fixCounts('0 réunions', 'fr'), '0 réunion');
+  assert.equal(i18n.fixCounts('0 dias', 'pt'), '0 dias');
+  assert.equal(i18n.fixCounts('0 días', 'es'), '0 días');
+  assert.equal(i18n.fixCounts('0 Tage', 'de'), '0 Tage');
+});
+
+test('ro: 1 singular, 2–19 and 101–119 the plural, 20 and up "de" and the plural', () => {
+  const want = { 1: ['zi', 'meci', 'pasă decisivă'], 2: ['zile', 'meciuri', 'pase decisive'], 19: ['zile', 'meciuri', 'pase decisive'], 20: ['de zile', 'de meciuri', 'de pase decisive'], 101: ['zile', 'meciuri', 'pase decisive'], 120: ['de zile', 'de meciuri', 'de pase decisive'] };
+  for (const [n, forms] of Object.entries(want)) {
+    ['zile', 'meciuri', 'pase decisive'].forEach((written, i) => {
+      assert.equal(i18n.fixCounts(`${n} ${written}`, 'ro'), `${n} ${forms[i]}`, `ro: ${n} ${written}`);
+    });
+  }
+  // A text that already says "de" is left alone.
+  assert.equal(i18n.fixCounts('90 de zile', 'ro'), '90 de zile');
+  assert.equal(i18n.fixCounts('în 20 de zile', 'ro'), 'în 20 de zile');
+});
+
+for (const [code, key, vars, want] of [
+  ['fr', 'in {n} days', { n: 1 }, 'dans 1 jour'],
+  ['es', 'in {n} days', { n: 1 }, 'en 1 día'],
+  ['pt', 'in {n} days', { n: 1 }, 'em 1 dia'],
+  ['it', 'in {n} days', { n: 1 }, 'tra 1 giorno'],
+  ['de', 'in {n} days', { n: 1 }, 'in 1 Tag'],
+  ['nl', 'in {n} days', { n: 1 }, 'over 1 dag'],
+  ['ro', 'in {n} days', { n: 1 }, 'în 1 zi'],
+  ['ro', 'in {n} days', { n: 20 }, 'în 20 de zile'],
+  ['el', 'in {n} days', { n: 1 }, 'σε 1 ημέρα'],
+  ['hi', 'One line per row, up to {n} lines.', { n: 1 }, 'हर बात के लिए एक पंक्ति, अधिकतम 1 पंक्ति।'],
+  ['am', '{n} payments', { n: 1 }, '1 ክፍያ'],
+]) {
+  test(`${code}: t('${key}') with n=${vars.n}`, async () => {
+    await i18n.loadLanguage(code);
+    i18n.setLang(code);
+    assert.equal(i18n.t(key, vars), want);
+  });
+}
+
+test('a label built as "<n> <word>" reads right with and without a number', async () => {
+  await i18n.loadLanguage('fr');
+  i18n.setLang('fr');
+  assert.equal(i18n.t('meetings'), 'réunions');
+  assert.equal(i18n.fixCounts(`1 ${i18n.t('meetings')}`), '1 réunion');
+  assert.equal(i18n.fixCounts(`3 ${i18n.t('meetings')}`), '3 réunions');
+  assert.equal(i18n.unitFor(1, 'days'), 'jour');
+  assert.equal(i18n.unitFor(210, 'days'), 'jours');
+  await i18n.loadLanguage('ro');
+  i18n.setLang('ro');
+  assert.equal(i18n.t('days'), 'zile');
+  assert.equal(i18n.unitFor(1, 'days'), 'zi');
+  assert.equal(i18n.unitFor(210, 'days'), 'zile'); // 210: 10 left over, so no "de"
+  assert.equal(i18n.unitFor(220, 'days'), 'de zile');
+  assert.equal(`25 ${i18n.unitFor(25, 'yrs')}`, '25 de ani');
+});
+
+test('tr, hu, fa: the dictionary writes the singular after a number', async () => {
+  for (const [code, key] of [['tr', 'candidates across all markets'], ['hu', 'candidates across all markets'], ['fa', 'candidates across all markets']]) {
+    await i18n.loadLanguage(code);
+    i18n.setLang(code);
+    assert.equal(i18n.fixCounts(`5 ${i18n.t(key)}`), `5 ${i18n.t(key)}`);
+  }
+  await i18n.loadLanguage('tr');
+  i18n.setLang('tr');
+  assert.equal(i18n.t('candidates across all markets'), 'aday, tüm pazarlarda');
+});
 
 test('the list separator is native to each language', () => {
   assert.equal(i18n.listSep('zh'), '、');

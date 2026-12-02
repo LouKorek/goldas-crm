@@ -830,7 +830,7 @@ const TR = {
   'Waiting for the next computer sync.': 'Bir sonraki bilgisayar senkronizasyonu bekleniyor.',
   'Weekdays': 'Haftanın günleri',
   'by cohort': 'doğum yılına göre',
-  'candidates across all markets': 'tüm pazarlardaki adaylar',
+  'candidates across all markets': 'aday, tüm pazarlarda',
   'd': 'g',
   'deals': 'anlaşma',
   'e.g. U17 training, fitness session': 'ör. U17 antrenmanı, kondisyon çalışması',
