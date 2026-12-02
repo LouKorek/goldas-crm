@@ -174,9 +174,11 @@ const splitSpaces = (s) => String(s).split(/( +)/).filter(Boolean);
  * Fonts: measure.kit (lib/golda-fonts.js) when the real fonts are loaded; the
  * families are chosen the same way without it (roughMeasure, in tests).
  */
-function shapeLine(text, { size, role = 'body', weight = 700, spacing = 0, measure, hasDisplay = true }) {
+function shapeLine(text, { size, role = 'body', weight = 700, spacing = 0, measure, hasDisplay = true, base: given = null }) {
   const kit = measure && measure.kit;
-  const base = hasRtl(text) ? 'R' : 'L';
+  // A line is right to left when it has a right-to-left letter, unless the
+  // caller says otherwise (a cover's "Nationality : مصر" reads from its first letter).
+  const base = given === 'R' || given === 'L' ? given : hasRtl(text) ? 'R' : 'L';
   // Bebas Neue sets the Latin capitals of a display line, never next to Hebrew or Arabic.
   const display = role === 'display' && hasDisplay && base !== 'R';
   const home = display ? F.bebas : F.heebo;
@@ -256,7 +258,9 @@ function drawLine(line, { cx, y, fill, opacity = 1 }) {
       return;
     }
     const sp = r.spacing ?? line.spacing;
-    const attrs = `font-family="${r.family}" font-weight="${r.weight}" font-size="${line.size}"${sp ? ` letter-spacing="${sp}"` : ''}`;
+    // Two spaces in a row (" · " set wide) stay two: SVG would fold them into one and the rest of the piece would slide.
+    const keep = /  /.test(r.t) ? ' xml:space="preserve"' : '';
+    const attrs = `font-family="${r.family}" font-weight="${r.weight}" font-size="${line.size}"${sp ? ` letter-spacing="${sp}"` : ''}${keep}`;
     parts.push(`<text x="${x.toFixed(1)}" y="${Math.round(y)}" ${attrs} fill="${fill}"${op}>${esc(r.t)}</text>`);
   };
   if (line.base === 'R') {

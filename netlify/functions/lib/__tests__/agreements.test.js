@@ -12,6 +12,8 @@ const { fakeDb, stubFirestore, recorder, OWNER, MANAGER } = require('./fake-fire
 const admin = stubFirestore();
 
 const ag = require('../agreements.js');
+const langs = require('../golda-langs.js');
+const { israelDate } = require('@goldas/domain');
 const { agreementTools } = require('../golda-agreement.js');
 const { idOf, sha256 } = require('../public-link.js');
 const { toolsFor, systemPrompt } = require('../wa-agent.js');
@@ -485,7 +487,7 @@ test('the agency signature is drawn once and goes on the agreements its admin ma
   assert.equal(made.view.agencySigned, true);
 });
 
-test('the signed PDF is a real PDF, in Hebrew and in English', { timeout: 60000 }, async () => {
+test('the signed PDF is a real PDF, in Hebrew and in English, with its number and the day on every page', { timeout: 60000 }, async () => {
   const root = path.resolve(__dirname, '../../../..');
   const esbuild = require('esbuild');
   const out = esbuild.buildSync({
@@ -494,7 +496,14 @@ test('the signed PDF is a real PDF, in Hebrew and in English', { timeout: 60000 
   });
   const m = { exports: {} };
   new Function('module', 'exports', 'require', out.outputFiles[0].text)(m, m.exports, require); // eslint-disable-line no-new-func
-  const load = () => ({ buildAgreementPdf: m.exports.m.buildAgreementPdf, fonts: m.exports.fonts, jsPDF: m.exports.jspdf.jsPDF });
+  const seen = [];
+  const Recording = function Recording(...args) {
+    const doc = new m.exports.jspdf.jsPDF(...args);
+    const text = doc.text.bind(doc);
+    doc.text = (t, ...rest) => { seen.push([doc.getCurrentPageInfo().pageNumber, [].concat(t).join('\n')]); return text(t, ...rest); };
+    return doc;
+  };
+  const load = () => ({ buildAgreementPdf: m.exports.m.buildAgreementPdf, fonts: m.exports.fonts, jsPDF: Recording });
   const db = await withTemplates(seed());
   await ag.saveSignature(db, { email: OWNER.email, name: OWNER.name, png: SIG, now: NOW });
   for (const [playerId, lang, extra] of [['p1', 'he', {}], ['p2', 'en', { guardianName: 'Rina Cohen' }]]) {
@@ -508,6 +517,16 @@ test('the signed PDF is a real PDF, in Hebrew and in English', { timeout: 60000 
     const file = await ag.loadFile(db, `agr_${made.id}`);
     assert.ok(file.buffer.subarray(0, 5).toString() === '%PDF-', lang);
     assert.ok(file.buffer.length > 5000, lang);
+    // Every page: its number (the page's own) and, just before it, the day it was signed.
+    const back = (t) => (lang === 'he' ? [...t].reverse().join('').replace(/\d+/g, (d) => [...d].reverse().join('')) : t);
+    const day = langs.dateLong(israelDate(new Date(NOW)), lang);
+    const pages = new Set(seen.map(([p]) => p));
+    for (const p of pages) {
+      const onPage = seen.filter(([q]) => q === p).map(([, t]) => back(t));
+      assert.ok(onPage.some((t) => t === `${lang === 'he' ? 'הופק ב-' : 'Made '}${day}  ·  `), `${lang} page ${p}: the day`);
+      assert.ok(onPage.some((t) => (lang === 'he' ? /^עמוד \d+ מתוך \d+$/ : /^Page \d+ of \d+$/).test(t)), `${lang} page ${p}: the number`);
+    }
+    seen.length = 0;
     if (process.env.AGREEMENT_PDF_OUT) require('fs').writeFileSync(path.join(process.env.AGREEMENT_PDF_OUT, `agreement-${lang}.pdf`), file.buffer);
   }
 });

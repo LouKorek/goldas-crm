@@ -550,12 +550,15 @@ function defaultLoad() {
 /** The signed agreement as a PDF: { buffer, filename, mimeType }. */
 async function agreementPdf(a, { load = defaultLoad, logo } = {}) {
   const { buildAgreementPdf, fonts, jsPDF } = load();
-  const { logoDataUrl } = require('./golda-pdf.js');
+  const { logoDataUrl, stampFooter } = require('./golda-pdf.js');
   const { doc, filename } = await buildAgreementPdf(jsPDF, fonts, {
     id: a.id, lang: a.lang, text: a.text, playerName: a.playerName, templateVersion: a.templateVersion, agencyName: a.agencyName,
     createdAt: a.createdAt, createdBy: a.createdBy, agencySignature: a.agencySignature,
     signers: a.signers, signedAt: a.signedAt, signedDevice: a.signedDevice, shownHash: a.shownHash, linkId: a.signedLinkId,
   }, { logo: logo === undefined ? await logoDataUrl() : logo });
+  // The page number already ends every page's footer; the day it was signed goes just
+  // before it, in the same grey type (the owner's rule: page and date on every page).
+  stampFooter(doc, { lang: a.lang === 'en' ? 'en' : 'he', today: israelDate(new Date(a.signedAt || Date.now())), align: 'beside', y: doc.internal.pageSize.getHeight() - 28, size: 7.8, colour: [0x8A, 0x8A, 0x8A], margin: 52 });
   return { buffer: Buffer.from(doc.output('arraybuffer')), filename, mimeType: 'application/pdf' };
 }
 

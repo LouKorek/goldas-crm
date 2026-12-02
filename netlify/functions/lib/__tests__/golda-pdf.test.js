@@ -32,6 +32,43 @@ test('the CV comes out as a real PDF, in English and in Hebrew', { timeout: 6000
   }
 });
 
+/** A jsPDF whose documents note every text they are given (a Hebrew one in the order it is drawn, right to left). */
+const recording = (jsPDF, seen) => function Recording(...args) {
+  const doc = new jsPDF(...args);
+  const text = doc.text.bind(doc);
+  doc.text = (t, ...rest) => { seen.push([doc.getCurrentPageInfo().pageNumber, [].concat(t).join('\n')]); return text(t, ...rest); };
+  return doc;
+};
+const flip = (s) => [...s].reverse().join('');
+
+test('the footer of every page of the CV: its number and the day it was made, in English and in Hebrew', { timeout: 60000 }, async () => {
+  for (const lang of ['en', 'he']) {
+    const seen = [];
+    const rec = () => ({ ...load(), jsPDF: recording(load().jsPDF, seen) });
+    await playerCvPdf(player, { lang, logo: null, load: rec, season: null, today: '2026-12-02' });
+    const foot = seen.filter(([, t]) => /2026/.test(t) && (lang === 'en' ? /Page/.test(t) : /דומע/.test(t)));
+    assert.equal(foot.length, 1, `${lang}: one page, one footer`);
+    if (lang === 'en') assert.equal(foot[0][1], 'Page 1 of 1  ·  Made December 2, 2026');
+    else {
+      // Drawn right to left: read back, it says the page and the day, the page first.
+      assert.match(flip(foot[0][1]), /^עמוד 1 מתוך 1 {2}· {2}הופק ב-.* בדצמבר/);
+      assert.match(foot[0][1], /2026/);
+    }
+  }
+});
+
+test('stampFooter numbers every page and dates it; beside a number the page already has, only the day', () => {
+  const { stampFooter } = require('../golda-pdf.js');
+  const seen = [];
+  const doc = new (recording(load().jsPDF, seen))({ unit: 'pt', format: 'a4' });
+  doc.addPage(); doc.addPage();
+  stampFooter(doc, { lang: 'en', today: '2026-12-02' });
+  assert.deepEqual(seen.map(([p, t]) => [p, t]), [1, 2, 3].map((p) => [p, `Page ${p} of 3  ·  Made December 2, 2026`]));
+  seen.length = 0;
+  stampFooter(doc, { lang: 'en', today: '2026-07-09', align: 'beside' });
+  assert.deepEqual(seen.map(([, t]) => t), Array(3).fill('Made July 9, 2026  ·  '));
+});
+
 test('a Hebrew name stays in the file name; characters files cannot hold are dropped', { timeout: 60000 }, async () => {
   const r = await playerCvPdf({ ...player, fullName: 'אסף / כהן' }, { lang: 'he', logo: null, load });
   assert.equal(r.filename, 'אסף  כהן - Gold A&S.pdf');
