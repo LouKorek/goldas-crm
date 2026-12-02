@@ -91,11 +91,11 @@ const TERMS = { kind: 'percent', percent: 10, base: 'salary', currency: 'EUR' };
 
 // ── hidden until the merge ──
 
-test('FORECAST_READY is off; with the runtime switch off the module answers as the stub did', async () => {
-  assert.equal(forecast.FORECAST_READY, false);
-  assert.deepEqual(forecast.TOOL_DEFS, []);
+test('FORECAST_READY is on (three money tools); with the runtime switch off the module answers as the stub did', async () => {
+  assert.equal(forecast.FORECAST_READY, true);
+  assert.deepEqual(forecast.TOOL_DEFS.map((d) => d.name), ['commission_forecast', 'commission_review', 'commission_save']);
   assert.deepEqual(forecast.READ, []);
-  assert.deepEqual(forecast.ACTIONS, {});
+  assert.deepEqual(forecast.ACTIONS, { commission_forecast: 'money', commission_review: 'money', commission_save: 'money' });
   on(false);
   try {
     const db = world();

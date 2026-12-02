@@ -91,11 +91,11 @@ const NEW_KNEE = { playerId: 'p2', type: 'ligament', bodyPart: 'knee', side: 'ri
 
 // ── hidden until the merge ──
 
-test('INJURIES_READY is off: TOOL_DEFS, READ, ACTIONS empty; with the runtime switch off it answers as the stub did', async () => {
-  assert.equal(injuries.INJURIES_READY, false);
-  assert.deepEqual(injuries.TOOL_DEFS, []);
-  assert.deepEqual(injuries.READ, []);
-  assert.deepEqual(injuries.ACTIONS, {});
+test('INJURIES_READY is on: three tools, one read; with the runtime switch off it answers as the stub did', async () => {
+  assert.equal(injuries.INJURIES_READY, true);
+  assert.deepEqual(injuries.TOOL_DEFS.map((d) => d.name), ['injury_list', 'injury_review', 'injury_save']);
+  assert.deepEqual(injuries.READ, ['injury_list']);
+  assert.deepEqual(injuries.ACTIONS, { injury_review: 'edit', injury_save: 'edit' });
   on(false);
   try {
     const db = world();

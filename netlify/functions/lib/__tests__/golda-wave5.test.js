@@ -6,8 +6,8 @@
 // card; the generic Golda tools never write the new fields and never show the
 // commission terms to a role without 'money'; the three new alert types have
 // their labels, order and once-per-event keys; the schemas know the new shapes.
-// The checks that depend on a flag hold while it is off, so the merge step only
-// adds its own. All people, clubs and deals are invented.
+// The checks that depend on a flag have an off branch (the scaffold) and an on
+// branch (the merge, which switched all four on). All people, clubs and deals are invented.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
@@ -48,7 +48,19 @@ test('the four wave 5 modules are registered with the registry shape and their o
     assert.ok(work.MODULES.includes(m), flag);
     assert.equal(typeof m[flag], 'boolean', flag);
     for (const k of ['TOOL_DEFS', 'READ', 'ACTIONS', 'tools', 'section', ...extra]) assert.ok(k in m, `${flag}: ${k}`);
-    if (m[flag]) continue;
+    if (m[flag]) {
+      // Switched on by the merge: the tools reach the model, each with an implementation; a player's own Golda never hears of them.
+      const names = m.TOOL_DEFS.map((d) => d.name);
+      assert.ok(names.length > 0, `${flag} on: its tools reach the model`);
+      assert.deepEqual(Object.keys(m.tools({ db: fakeDb(), role: 'admin', state: { pending: {} }, identity: WRITER, turnId: 1 })).sort(), [...names].sort(), flag);
+      for (const n of m.READ) assert.ok(names.includes(n), `${flag}: ${n}`);
+      for (const n of Object.keys(m.ACTIONS)) assert.ok(names.includes(n), `${flag}: ${n}`);
+      for (const ch of ['whatsapp', 'app']) {
+        assert.notEqual(m.section('admin', ch), '', `${flag}: an admin hears of it`);
+        assert.equal(m.section('player', ch), '', `${flag}: a player never does`);
+      }
+      continue;
+    }
     assert.deepEqual(m.TOOL_DEFS, [], `${flag} off: no definition reaches the model`);
     assert.deepEqual(m.READ, []);
     assert.deepEqual(m.ACTIONS, {});
@@ -57,7 +69,7 @@ test('the four wave 5 modules are registered with the registry shape and their o
   }
 });
 
-test('while off, the stubs answer empty and write or send nothing', async () => {
+test('the stubs (off) and the packages (on) answer empty on an empty world and write or send nothing', async () => {
   const db = fakeDb({ players: { p1: { fullName: 'Amir Fiktivi', stage: 'represented' } } });
   const send = async () => assert.fail('nothing is sent');
   if (!injuries.INJURIES_READY) {
@@ -68,6 +80,28 @@ test('while off, the stubs answer empty and write or send nothing', async () => 
   if (!forecast.FORECAST_READY) {
     assert.deepEqual(await forecast.forecastFor(db, { months: 12, now: new Date() }), { rows: [], byMonth: [], byQuarter: [], totals: [], undated: [], noFigure: [] });
     assert.equal((await forecast.http({ httpMethod: 'GET', queryStringParameters: { kind: 'forecast' } }, {})).statusCode, 404);
+  }
+  if (injuries.INJURIES_READY) {
+    // Switched on: no media and no matches give no hint and no card; the feed reads for any signed-in role.
+    assert.deepEqual(await injuries.hintsFor(db, { now: new Date() }), []);
+    const card = await injuries.hintCard(db, OWNER, new Date('2026-11-25T12:30:00Z'), { hour: 14, send, job: { note() {} } });
+    assert.ok(!card.sent && !card.failed, 'nothing to propose: the hour stays free');
+    for (const role of ['admin', 'manager', 'viewer']) {
+      const r = await injuries.http({ httpMethod: 'GET', queryStringParameters: { kind: 'injuries' } }, { auth: { user: { email: `${role}@test.example`, role } }, db });
+      assert.equal(r.statusCode, 200, role);
+      assert.deepEqual(JSON.parse(r.body), { hints: [], canEdit: role !== 'viewer' }, role);
+    }
+    assert.equal((await injuries.http({ httpMethod: 'GET' }, { auth: { user: { email: 'p@test.example', role: 'player' } }, db })).statusCode, 403, 'never a player');
+  }
+  if (forecast.FORECAST_READY) {
+    // Switched on: money only; no deals give an empty forecast.
+    for (const role of ['manager', 'viewer', 'player']) {
+      assert.equal((await forecast.http({ httpMethod: 'GET', queryStringParameters: { kind: 'forecast' } }, { auth: { user: { email: `${role}@test.example`, role } }, db })).statusCode, 403, role);
+    }
+    const r = await forecast.http({ httpMethod: 'GET', queryStringParameters: { kind: 'forecast', months: '12' } }, { auth: { user: { email: 'admin@test.example', role: 'admin' } }, db });
+    assert.equal(r.statusCode, 200);
+    const body = JSON.parse(r.body);
+    for (const k of ['rows', 'byMonth', 'byQuarter', 'totals', 'undated', 'noFigure']) assert.deepEqual(body[k], [], k);
   }
   assert.deepEqual(db.all('app_meta'), [], 'no hint state is written');
   assert.deepEqual(db.all('audit'), []);

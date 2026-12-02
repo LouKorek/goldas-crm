@@ -28,7 +28,7 @@ import {
 
 const FACTOR_LABEL = {
   age: 'Age', level: 'Level', minutes: 'Minutes', need: 'Fit to requests',
-  contract: 'Contract', progress: 'Progress', passport: 'Passport', profile: 'Profile',
+  contract: 'Contract', progress: 'Pipeline progress', passport: 'Passport', profile: 'Profile',
 };
 const FACTOR_HINT = {
   age: 'Younger scores higher',

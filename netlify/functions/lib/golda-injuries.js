@@ -54,7 +54,7 @@ const {
 } = require('@goldas/domain');
 const taps = require('./golda-taps.js');
 
-const INJURIES_READY = false;
+const INJURIES_READY = true;
 const flags = { on: INJURIES_READY };
 const on = () => flags.on === true;
 

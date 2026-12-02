@@ -36,7 +36,7 @@ const {
   stageOfPlayer, playerName, israelDate, playerMatchRows, summarizeStats,
 } = require('@goldas/domain');
 
-const PLAN_READY = false;
+const PLAN_READY = true;
 const flags = { on: PLAN_READY };
 const on = () => flags.on === true;
 

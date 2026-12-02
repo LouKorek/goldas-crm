@@ -34,6 +34,9 @@ const Finance = lazy(() => import('pages/Finance'));
 const Notifications = lazy(() => import('pages/Notifications'));
 const Home = lazy(() => import('pages/Home'));
 const Golda = lazy(() => import('pages/Golda'));
+// Wave 5: the prospect ranking and the commission forecast (admin only, as in App.jsx).
+const ProspectRanking = lazy(() => import('pages/ProspectRanking'));
+const CommissionForecast = lazy(() => import('components/finance/CommissionForecast'));
 // ?role=viewer shows the screens as someone who may not edit; ?role=manager as an editor who is not an admin.
 const asRole = new URLSearchParams(location.search).get('role') || 'admin';
 const role = asRole === 'viewer'
@@ -53,6 +56,8 @@ const App = () => (
           <Route path="market/requirements" element={<Requirements />} />
           <Route path="market/deals" element={<Deals />} />
           <Route path="finance" element={<Finance />} />
+          <Route path="finance/forecast" element={role.role === 'admin' ? <CommissionForecast /> : <Navigate to="/home/today" replace />} />
+          <Route path="scouting/ranking" element={<ProspectRanking />} />
           <Route path="contacts" element={<Contacts />} />
           <Route path="clubs" element={<Clubs />} />
           <Route path="clubs/:id" element={<Clubs />} />

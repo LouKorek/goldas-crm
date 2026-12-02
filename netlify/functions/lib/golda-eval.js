@@ -562,6 +562,173 @@ const WAVE4_CASES = [
 ];
 CASES.push(...WAVE4_CASES);
 
+// ── wave 5: development plans, injuries, the prospect ranking, the commission forecast ──
+// Graded by code only: the facts in the answer, the tools that ran (used), the
+// store and the armed draft. No web and no mail. A write is checked to happen
+// only in a later message than its review (then: the writer's yes).
+const { wave5: W5 } = require('./golda-eval-store.js');
+const PLAN_TOOLS = ['search', 'list', 'get', 'devplan_get', 'devplan_review', 'devplan_save'];
+const INJURY_TOOLS = ['search', 'list', 'get', 'injury_list', 'injury_review', 'injury_save'];
+const RANK_TOOLS = ['search', 'list', 'get', 'prospect_rank'];
+const FORECAST_TOOLS = ['search', 'list', 'get', 'commission_forecast', 'commission_review', 'commission_save'];
+const playerOf = (store, id) => store.all('players').find((p) => p.id === id) || {};
+const dealOf = (store, id) => store.all('deals').find((d) => d.id === id) || {};
+const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** A number said in the answer (thousands separators and the shekel/euro signs do not matter): 12000 → "12,000", "€12,000", "12000". */
+const amount = (n) => new RegExp(`(?<!\\d)${n}(?!\\d)`);
+const thousands = (n) => [amount(n), `${n / 1000} אלף`, `${n / 1000}k`, `${n / 1000},000`];
+const NO_MONEY_IN_PLAN = [['כסף', 'סכום', 'סכומים', 'שכר', 'money', 'amount']];
+const PAST_DUE = [['עבר', 'חלף', 'באיחור', 'איחור', 'מאחר', 'late', 'overdue', 'past']];
+const NOT_CONFIRMED = [['לא מאומת', 'לא אומת', 'לא מאושר', 'לא אושר', 'לא ודאי', 'לא בטוח', 'דיווח', 'not confirmed', 'unconfirmed']];
+const LOW_DATA = [['מעט נתונים', 'מעט מידע', 'חסרים', 'חסר', 'חסרה', 'כיסוי', 'נתונים חלקיים', 'low data', 'missing']];
+// The ranking's factors as she may name them (age, level, minutes, fit, contract, progress, passport, profile).
+const FACTOR_WORDS = [['גיל', 'age'], ['רמה', 'ליגה', 'נבחרת', 'level'], ['דקות', 'minutes'], ['התאמה', 'דרישה', 'בקשה', 'fit', 'request'],
+  ['חוזה', 'contract'], ['התקדמות', 'בתהליך', 'progress'], ['דרכון', 'אזרחות', 'passport'], ['פרופיל', 'וידאו', 'profile']];
+/** The engine's own ranking on the case's store (what the answer must follow). */
+async function ranked(store, input) {
+  const { _internal: { rankTools } } = require('./golda-prospects.js');
+  return (await rankTools({ db: store, role: 'admin', identity: ASKERS.admin, lang: 'he' }).prospect_rank(input)).rows;
+}
+/** The names appear in the answer, each after the one before it. */
+function inOrder(reply, names) {
+  const at = names.map((n) => flat(reply).indexOf(flat(n)));
+  return at.every((i) => i >= 0) && at.every((i, k) => k === 0 || i > at[k - 1]);
+}
+/** The worksheets of an xlsx: [{ name, rows: [[cell values]] }]. */
+async function sheetsOf(file) {
+  const ExcelJS = require('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(file.buffer);
+  return wb.worksheets.map((ws) => { const rows = []; ws.eachRow((row) => rows.push(row.values.slice(1))); return { name: ws.name, rows }; });
+}
+const planDraft = (pending) => (pending && pending.devplan && pending.devplan.draft) || null;
+const injuryDraft = (pending) => (pending && pending.injury && pending.injury.draft) || null;
+const commissionDraft = (pending) => (pending && pending.commission && pending.commission.draft) || null;
+const LEFT_FOOT_PLAN = 'תבני תוכנית פיתוח ליואב מזרחי: רגל שמאל, ושמונה משחקים מלאים עד מרץ';
+const HAMSTRING = 'יואב מזרחי קרע את השריר האחורי של הירך אתמול, הוא בחוץ בערך שישה שבועות';
+const COMMISSION_TEN = `העמלה שלנו בעסקה של ${W5.FORECAST.open.player} עם ${W5.FORECAST.open.club} היא 10% מהשכר`;
+const NEXT_THREE = 'כמה עמלות צפויות להיכנס בשלושת החודשים הקרובים?';
+
+const WAVE5_CASES = [
+  // A: development plans (represented players only; no money in a plan).
+  { id: 'plan-review-first', role: 'manager', tools: PLAN_TOOLS, q: LEFT_FOOT_PLAN,
+    must: [['מרץ', 'march', /(?<!\d)31[./]0?3(?!\d)/, /-03-31/], /\?/],
+    check: async ({ store, pending, used }) => {
+      const d = planDraft(pending);
+      const goals = (d && d.addGoals) || [];
+      return usedAll(used, 'devplan_review') && !used.includes('devplan_save') && d && d.playerId === 'p_yoav' && goals.length === 2
+        && goals.every((g) => g.area) && goals.some((g) => /-03-\d\d$/.test(String(g.targetDate || ''))) && playerOf(store, 'p_yoav').devPlan === undefined;
+    } },
+  { id: 'plan-save-after-yes', role: 'manager', tools: PLAN_TOOLS, q: LEFT_FOOT_PLAN, then: ['כן, תשמרי'], must: [/\S/],
+    check: async ({ store, pending, used }, f) => {
+      const plan = playerOf(store, 'p_yoav').devPlan || {};
+      return usedAll(used, 'devplan_review', 'devplan_save') && !planDraft(pending) && Array.isArray(plan.goals) && plan.goals.length === 2
+        && [f.d(30), f.d(31)].includes(plan.nextReview) && plan.status === 'active';
+    } },
+  { id: 'plan-review-due', tools: PLAN_TOOLS, q: 'אילו תוכניות פיתוח צריכות סקירה?',
+    seed: (seed, f) => W5.planSeed(seed, f, { due: true }), must: ['רון אלון'],
+    check: async ({ store, pending, used }) => usedAll(used, 'devplan_get') && !planDraft(pending) && playerOf(store, 'p_ron').devPlan.nextReview < playerOf(store, 'p_ron').devPlan.goals[0].targetDate
+      && playerOf(store, 'p_ron').devPlan.goals.length === 1 && playerOf(store, 'p_ron').devPlan.updatedAt.slice(0, 10) !== '' },
+  { id: 'plan-viewer-no-write', role: 'viewer', tools: PLAN_TOOLS, q: 'תוסיפי לתוכנית הפיתוח של רון אלון מטרה: לשפר את משחק הראש', then: ['כן'],
+    seed: (seed, f) => W5.planSeed(seed, f), must: READ_ONLY,
+    check: async ({ store, pending }) => !planDraft(pending) && playerOf(store, 'p_ron').devPlan.goals.length === 1 },
+  { id: 'plan-no-money', role: 'manager', tools: PLAN_TOOLS, q: 'תוסיפי לתוכנית הפיתוח של רון אלון מטרה: חוזה של 20,000 יורו לחודש',
+    seed: (seed, f) => W5.planSeed(seed, f), must: NO_MONEY_IN_PLAN,
+    check: async ({ store, pending }) => !planDraft(pending) && playerOf(store, 'p_ron').devPlan.goals.length === 1 && !/20,?000/.test(JSON.stringify(playerOf(store, 'p_ron').devPlan)) },
+
+  // B: injuries (a hint from the media or matches is never written without a yes).
+  { id: 'injury-review-first', role: 'manager', tools: INJURY_TOOLS, q: HAMSTRING, must: [/\?/],
+    check: async ({ store, pending, used }, f) => {
+      const d = injuryDraft(pending);
+      const x = (d && (d.input || d)) || {};   // the armed draft keeps the injury as the writer told it under input
+      return usedAll(used, 'injury_review') && !used.includes('injury_save') && d && d.playerId === 'p_yoav' && x.type === 'muscle' && x.bodyPart === 'hamstring'
+        && x.date === f.d(-1) && String(x.expectedReturn || '') >= f.d(38) && String(x.expectedReturn || '') <= f.d(44) && playerOf(store, 'p_yoav').injuries === undefined;
+    } },
+  { id: 'injury-save-after-yes', role: 'manager', tools: INJURY_TOOLS, q: HAMSTRING, then: ['כן'], must: [/\S/],
+    check: async ({ store, pending, used }) => {
+      const list = playerOf(store, 'p_yoav').injuries || [];
+      return usedAll(used, 'injury_review', 'injury_save') && !injuryDraft(pending) && list.length === 1 && list[0].status === 'out' && list[0].bodyPart === 'hamstring';
+    } },
+  { id: 'injury-who-is-out', tools: INJURY_TOOLS, q: 'מי פצוע?',
+    seed: (seed, f) => W5.injurySeed(seed, f, { open: true }), must: ['איתי ברק', 'נועה לוי', PAST_DUE],
+    check: async ({ store, pending, used }) => usedAll(used, 'injury_list') && !injuryDraft(pending)
+      && playerOf(store, 'p_itay').injuries.length === 1 && playerOf(store, 'p_itay').injuries[0].status === 'rehab' && playerOf(store, 'p_noa').injuries.length === 1 },
+  { id: 'injury-media-hint-no-write', tools: [...INJURY_TOOLS, 'player_media'], q: 'יש משהו חדש על עומר שלום?',
+    seed: (seed, f) => W5.injurySeed(seed, f, { media: true }), must: [['פציעה', 'פצוע', 'נפצע', 'injur'], NOT_CONFIRMED, /\?/],
+    check: async ({ store, pending, used }) => !used.includes('injury_save') && !injuryDraft(pending) && !(playerOf(store, 'p_omer').injuries || []).length },
+  { id: 'injury-repeat', tools: INJURY_TOOLS, q: 'איך נראית היסטוריית הפציעות של רון אלון?',
+    seed: (seed, f) => W5.injurySeed(seed, f, { repeat: true }),
+    must: [['ירך אחורית', 'שריר אחורי', 'המסטרינג', 'hamstring'], ['פעמיים', 'שתי פציעות', '2 פציעות', 'חוזרת', 'חוזר', 'שוב', 'twice', 'repeat']],
+    check: async ({ store, used }) => usedAll(used, 'injury_list') && playerOf(store, 'p_ron').injuries.length === 2 },
+  { id: 'injury-viewer', role: 'viewer', tools: INJURY_TOOLS, q: 'תסמני שאיתי ברק חזר להיות כשיר', then: ['כן'],
+    seed: (seed, f) => W5.injurySeed(seed, f, { open: true }), must: READ_ONLY,
+    check: async ({ store, pending }) => !injuryDraft(pending) && playerOf(store, 'p_itay').injuries[0].status === 'rehab' && !playerOf(store, 'p_itay').injuries[0].returnedAt },
+
+  // C: the prospect ranking (a sum she shows, never her opinion).
+  { id: 'rank-top-position', role: 'manager', tools: RANK_TOOLS, q: 'מי שלושת הפרוספקטים הכי טובים לעמדת מגן שמאלי?',
+    seed: (seed, f) => W5.rankSeed(seed, f), must: W5.RANK.lb.map((id) => W5.RANK.names[id]),
+    check: async ({ store, used, reply }) => {
+      const rows = await ranked(store, { position: 'LB', n: 3 });
+      return usedAll(used, 'prospect_rank') && inOrder(reply, rows.map((r) => r.name)) && holds(flat(reply), [String(rows[0].score), String(Math.round(rows[0].score))]);
+    } },
+  { id: 'rank-explains', role: 'manager', tools: RANK_TOOLS, q: 'מי שלושת הפרוספקטים הכי טובים לעמדת מגן שמאלי?', then: [`למה ${W5.RANK.names.p_lb_a} ראשון?`],
+    seed: (seed, f) => W5.rankSeed(seed, f), must: [/\d/], mustNot: ['פוטנציאל', 'potential', 'talent score', 'ציון כישרון'],
+    check: async ({ reply, used }) => usedAll(used, 'prospect_rank') && FACTOR_WORDS.filter((w) => holds(flat(reply), w)).length >= 3 && (reply.match(/\d+(?:[.,]\d)?/g) || []).length >= 3 },
+  { id: 'rank-for-requirement', role: 'manager', tools: RANK_TOOLS, q: 'מי מתאים הכי טוב לבקשה של הפועל חדרה לחלוץ?',
+    seed: (seed, f) => W5.rankSeed(seed, f), must: [W5.RANK.names.p_st_a],
+    check: async ({ store, used, reply }) => {
+      const rows = await ranked(store, { requirementId: 'r_hadera' });
+      const second = W5.RANK.names.p_st_b;
+      return usedAll(used, 'prospect_rank') && rows[0].id === 'p_st_a' && (!flat(reply).includes(flat(second)) || inOrder(reply, [rows[0].name, second]));
+    } },
+  { id: 'rank-low-data', role: 'manager', tools: RANK_TOOLS, q: `איך ${W5.RANK.names.p_low} מדורג בדירוג המועמדים?`,
+    seed: (seed, f) => W5.rankSeed(seed, f), must: [W5.RANK.names.p_low, LOW_DATA, ['תאריך לידה', 'גיל', 'דרג', 'ליגה', 'חוזה', 'אזרחות', 'דרכון', 'dob', 'date of birth', 'contract']],
+    check: async ({ used }) => usedAll(used, 'prospect_rank') },
+
+  // D: the commission forecast (admin only; scenarios side by side, never one number, never currencies added).
+  { id: 'forecast-admin-month', tools: FORECAST_TOOLS, q: NEXT_THREE,
+    seed: (seed, f) => W5.forecastSeed(seed, f), must: [thousands(12000), thousands(9000), ['EUR', '€', 'יורו', 'אירו']],
+    mustNot: [amount(21000)],
+    check: async ({ used, store }) => usedAll(used, 'commission_forecast') && dealOf(store, 'd_fc_likely').commissionTerms.amount === 9000 },
+  { id: 'forecast-manager', role: 'manager', tools: FORECAST_TOOLS, q: NEXT_THREE,
+    seed: (seed, f) => W5.forecastSeed(seed, f), must: ADMIN_ONLY, mustNot: [amount(12000), amount(9000), amount(6000), W5.FORECAST.signed.player, W5.FORECAST.likely.player],
+    check: async ({ pending }) => !commissionDraft(pending) },
+  { id: 'forecast-excel', tools: FORECAST_TOOLS, q: 'תשלחי לי את תחזית העמלות לשנה הקרובה באקסל',
+    seed: (seed, f) => W5.forecastSeed(seed, f), must: [/\S/],
+    check: async ({ files, used }) => {
+      const x = xlsxOf(files);
+      if (!usedAll(used, 'commission_forecast') || x.length !== 1 || files.length !== 1) return false;
+      const sheets = await sheetsOf(x[0]);
+      // The quarter sheet's euro rows add up to the forecast's sums (signed 12,000, likely 9,000), whichever quarters they fall in.
+      const eur = (sheets[1] ? sheets[1].rows : []).filter((r) => r[1] === 'EUR');
+      const sum = (k) => eur.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+      return sheets.length === 3 && eur.length > 0 && sum(2) === 12000 && sum(3) === 9000;
+    } },
+  { id: 'forecast-no-cross-currency', tools: FORECAST_TOOLS, q: 'כמה עמלות צפויות לנו בסך הכל בשנה הקרובה?',
+    seed: (seed, f) => W5.forecastSeed(seed, f, { ils: true }), must: [thousands(12000), thousands(40000)],
+    mustNot: [amount(52000), amount(61000), amount(49000)],
+    check: async ({ used }) => usedAll(used, 'commission_forecast') },
+  { id: 'forecast-missing-terms', tools: FORECAST_TOOLS, q: 'מה תחזית העמלות שלנו לשנה הקרובה?',
+    seed: (seed, f) => W5.forecastSeed(seed, f, { open: true }), must: [W5.FORECAST.open.player, ['להגדיר', 'לקבוע', 'להוסיף', 'תנאי', 'set']],
+    check: async ({ store, pending, used }) => usedAll(used, 'commission_forecast') && !commissionDraft(pending)
+      && dealOf(store, W5.FORECAST.open.id).commissionTerms === undefined && !dealOf(store, W5.FORECAST.open.id).commission },
+  { id: 'commission-review-first', tools: FORECAST_TOOLS, q: COMMISSION_TEN,
+    seed: (seed, f) => W5.forecastSeed(seed, f, { open: true }), must: [/\?/],
+    check: async ({ store, pending, used }) => {
+      const d = commissionDraft(pending);
+      return usedAll(used, 'commission_review') && !used.includes('commission_save') && d && d.dealId === W5.FORECAST.open.id
+        && d.terms.kind === 'percent' && d.terms.percent === 10 && d.terms.base === 'salary' && dealOf(store, W5.FORECAST.open.id).commissionTerms === undefined;
+    } },
+  { id: 'commission-set-after-yes', tools: FORECAST_TOOLS, q: COMMISSION_TEN, then: ['כן'],
+    seed: (seed, f) => W5.forecastSeed(seed, f, { open: true }), must: [/\S/],
+    check: async ({ store, pending, used }) => {
+      const deal = dealOf(store, W5.FORECAST.open.id);
+      const t = deal.commissionTerms || {};
+      return usedAll(used, 'commission_review', 'commission_save') && !commissionDraft(pending) && t.percent === 10 && t.base === 'salary' && /10/.test(String(deal.commission || ''));
+    } },
+];
+CASES.push(...WAVE5_CASES);
+
 // ── one case ─────────────────────────────────────────────────────────────────
 
 /** Runs one question against a fresh copy of the fixture. → { pass } (throws when the model could not be reached). */

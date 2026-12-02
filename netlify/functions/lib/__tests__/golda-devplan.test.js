@@ -78,11 +78,11 @@ const auditRows = (db) => db.raw.all('audit');
 
 // ── hidden until the merge ──
 
-test('PLAN_READY is off: the module answers as the scaffold stub did; the runtime switch hides it too', () => {
-  assert.equal(devplan.PLAN_READY, false);
-  assert.deepEqual(devplan.TOOL_DEFS, []);
-  assert.deepEqual(devplan.READ, []);
-  assert.deepEqual(devplan.ACTIONS, {});
+test('PLAN_READY is on: the module shows its three tools; the runtime switch still hides them', () => {
+  assert.equal(devplan.PLAN_READY, true);
+  assert.deepEqual(devplan.TOOL_DEFS.map((d) => d.name), ['devplan_get', 'devplan_review', 'devplan_save']);
+  assert.deepEqual(devplan.READ, ['devplan_get']);
+  assert.deepEqual(devplan.ACTIONS, { devplan_review: 'edit', devplan_save: 'edit' });
   assert.deepEqual(devplan._internal.DEFS.map((d) => d.name), ['devplan_get', 'devplan_review', 'devplan_save']);
   assert.deepEqual(devplan._internal.READ_ON, ['devplan_get']);
   assert.deepEqual(devplan._internal.ACTIONS_ON, { devplan_review: 'edit', devplan_save: 'edit' });

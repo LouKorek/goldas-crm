@@ -29,7 +29,7 @@ const {
   stageOfPlayer, categoryFromPlayer, clubKey, RANK_FACTORS, RANK_WEIGHT_MAX, RANK_TOUCH_DAYS, POSITIONS, CATEGORIES,
 } = require('@goldas/domain');
 
-const RANK_READY = false;
+const RANK_READY = true;
 
 const SETTINGS = ['settings', 'prospectRank'];
 const N_DEFAULT = 10;

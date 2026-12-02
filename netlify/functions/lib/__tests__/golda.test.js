@@ -52,7 +52,7 @@ test('a viewer gets read tools only; a manager edits; only roles with run_sync g
   const names = (role) => toolsFor(role).map((t) => t.name);
   // The FIFA wave's reading tools (lib/golda-fifa.js), wave 2's file tools (lib/golda-files.js),
   // wave 3's project_status and wave 4's meeting_brief and player_media (lib/golda-work.js) are open to every role.
-  assert.deepEqual(names('viewer').sort(), ['agreement_list', 'alerts_today', 'changes', 'chart', 'check_schedule', 'club_brief', 'contract_review', 'deal_simulate', 'eligibility_check', 'excel', 'fifa_document', 'fifa_library', 'forget', 'get', 'list', 'live_page_list', 'meeting_brief', 'network_cold', 'network_path', 'opportunities', 'outreach_link', 'outreach_prepare', 'overview', 'player_brief', 'player_checklist', 'player_media', 'player_pdf', 'project_status', 'read_file', 'regulation_check', 'remember', 'search', 'solidarity_contribution', 'suggest_matches', 'training_compensation', 'transfer_checklist', 'transfer_windows', 'visual', 'voice_reply', 'writing_style', 'youtube_style']);
+  assert.deepEqual(names('viewer').sort(), ['agreement_list', 'alerts_today', 'changes', 'chart', 'check_schedule', 'club_brief', 'contract_review', 'deal_simulate', 'devplan_get', 'eligibility_check', 'excel', 'fifa_document', 'fifa_library', 'forget', 'get', 'injury_list', 'list', 'live_page_list', 'meeting_brief', 'network_cold', 'network_path', 'opportunities', 'outreach_link', 'outreach_prepare', 'overview', 'player_brief', 'player_checklist', 'player_media', 'player_pdf', 'project_status', 'prospect_rank', 'read_file', 'regulation_check', 'remember', 'search', 'solidarity_contribution', 'suggest_matches', 'training_compensation', 'transfer_checklist', 'transfer_windows', 'visual', 'voice_reply', 'writing_style', 'youtube_style']);
   assert.ok(!names('viewer').includes('youtube_upload'), 'a viewer reads the style but never uploads');
   for (const w of ['project_plan', 'project_open', 'project_update', 'call_review', 'call_save']) {
     assert.ok(!names('viewer').includes(w), `a viewer never gets ${w}`);
@@ -61,6 +61,15 @@ test('a viewer gets read tools only; a manager edits; only roles with run_sync g
   assert.ok(names('manager').includes('update') && names('manager').includes('delete') && names('manager').includes('sync_fixtures'));
   // Wave 4's offers from mail are money: an admin only, never a manager or a viewer.
   for (const w of ['mail_offers', 'offer_review', 'offer_open']) {
+    assert.ok(!names('viewer').includes(w) && !names('manager').includes(w), `only an admin gets ${w}`);
+    assert.ok(names('admin').includes(w), `an admin gets ${w}`);
+  }
+  // Wave 5: plans and injuries are edited by a manager, read by a viewer; the commission forecast is money.
+  for (const w of ['devplan_review', 'devplan_save', 'injury_review', 'injury_save']) {
+    assert.ok(!names('viewer').includes(w), `a viewer never gets ${w}`);
+    assert.ok(names('manager').includes(w), `a manager gets ${w}`);
+  }
+  for (const w of ['commission_forecast', 'commission_review', 'commission_save']) {
     assert.ok(!names('viewer').includes(w) && !names('manager').includes(w), `only an admin gets ${w}`);
     assert.ok(names('admin').includes(w), `an admin gets ${w}`);
   }

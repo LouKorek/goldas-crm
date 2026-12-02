@@ -14,7 +14,7 @@
 const KEYS = [
   // Factor names and hints (the weights panel, the bars, the why panel).
   'Fit to requests',
-  'Progress',
+  'Pipeline progress',
   'Younger scores higher',
   'League tier and national team',
   'Share of the minutes this season',

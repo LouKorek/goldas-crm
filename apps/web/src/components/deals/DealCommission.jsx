@@ -98,7 +98,7 @@ function TermsModal({ deal, onClose, onSaved }) {
         <Field label={t('Expected close')} hint={t('Empty = a date assumed from the stage')}>
           <DateInput value={f.expectedClose} onChange={set('expectedClose')} />
         </Field>
-        <Field label={t('Note')} error={tried && bad('note') ? t('Up to {n} characters.', { n: FORECAST_LIMITS.noteChars }) : ''}>
+        <Field label={t('Note')} error={tried && bad('note') ? t('At most {n} characters.', { n: FORECAST_LIMITS.noteChars }) : ''}>
           <input value={f.note} maxLength={FORECAST_LIMITS.noteChars} onChange={(e) => set('note')(e.target.value)} />
         </Field>
       </div>

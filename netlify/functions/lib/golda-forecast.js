@@ -37,7 +37,7 @@ const { can, forecastCommission, forecastLater, filterForecast, forecastSheets, 
   buildWorkbook, workbookFileName, XLSX_MIME, STAGE_SCENARIO, SCENARIOS } = require('@goldas/domain');
 const langs = require('./golda-langs.js');
 
-const FORECAST_READY = false;
+const FORECAST_READY = true;
 const flags = { on: FORECAST_READY };
 const on = () => flags.on === true;
 

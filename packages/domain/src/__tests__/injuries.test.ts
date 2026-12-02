@@ -43,7 +43,8 @@ const REHAB_TWO_MISSED = /still marked in rehab · 2 matches missed$/;
 // https://regex101.com/?regex=%D7%94%D7%99%D7%94%20%D7%A6%D7%A4%D7%95%D7%99%20%D7%9C%D7%97%D7%96%D7%95%D7%A8&testString=%D7%94%D7%99%D7%94%20%D7%A6%D7%A4%D7%95%D7%99%20%D7%9C%D7%97%D7%96%D7%95%D7%A8
 const HE_LATE = /היה צפוי לחזור/;
 
-const INJ = (over: Partial<Injury> & Record<string, unknown> = {}): Record<string, unknown> => ({
+// Raw input on purpose: cleanInjury reads unknown values (wrong kinds, extra keys) safely.
+const INJ = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   id: 'i1', type: 'muscle', bodyPart: 'hamstring', date: d(LAST_WEEK), status: 'out', source: 'team', note: '', ...over,
 });
 const PLAYER = (injuries: Array<Record<string, unknown>>, over: Record<string, unknown> = {}) => ({
