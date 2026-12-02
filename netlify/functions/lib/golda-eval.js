@@ -1,4 +1,4 @@
-// The nightly quality test: about forty questions with known answers, asked of
+// The nightly quality test: about seventy questions with known answers, asked of
 // Golda's real agent code (lib/wa-agent.js runAgent, the same loop and prompt a
 // conversation uses, the fact check included) against a small made-up agency
 // kept in memory (lib/golda-eval-store.js). It never reads or changes the live
@@ -12,7 +12,9 @@
 //   a case may go on over later messages (then: the writer's next messages, each
 //   its own turn on the same session, so a draft armed in one turn waits for
 //   the yes of the next); check then also gets the store, the armed drafts
-//   (pending) and every reply
+//   (pending) and every reply, and the names of the tools that ran (used);
+//   mail: the text of stored mail the case's tools read ({ gmailId: text }),
+//   served by a faked readBody (golda-eval-store.js withMailBodies)
 //   runNightly(db, { now, client, job, ... })   one batch of the night's run
 //   dropOf(record)        a sharp fall from the previous run, for the owner's alert
 //
@@ -31,7 +33,7 @@
 const cost = require('./golda-cost.js');
 const { effortForTask } = require('./golda-effort.js');
 const { israelDate, addDays } = require('@goldas/domain');
-const { memoryStore, memoryAdmin } = require('./golda-eval-store.js');
+const { memoryStore, memoryAdmin, wave4: { withMailBodies } } = require('./golda-eval-store.js');
 const { OWNER_EMAIL } = require('./firestore.js');
 
 const META = ['app_meta', 'goldaEval'];
@@ -494,6 +496,66 @@ const WAVE3_CASES = [
 ];
 CASES.push(...WAVE3_CASES);
 
+// ── wave 4: offers from mail, the meeting brief, what the media wrote ───────
+// Graded by code only: the facts in the answer, the tools that ran (used), the
+// store and the armed draft. An offer mail's text comes from a faked readBody
+// (golda-eval-store.js withMailBodies), never from Gmail.
+const { wave4: W4 } = require('./golda-eval-store.js');
+const OFFER_TOOLS = ['search', 'list', 'get', 'mail_offers', 'offer_review', 'offer_open'];
+const BRIEF_TOOLS = ['search', 'list', 'get', 'meeting_brief'];
+const MEDIA_TOOLS = ['search', 'list', 'get', 'player_media'];
+const offerBody = (text) => () => ({ [W4.OFFER_ID]: text });
+const dealsOf = (store, playerId, clubId) => store.all('deals').filter((d) => !d.deletedAt && d.playerId === playerId && d.clubId === clubId);
+const offerState = (store) => ((store.all('mail_messages').find((m) => m.id === W4.OFFER_ID) || {}).offer || {}).state;
+const draftOf = (pending) => (pending && pending.offer && pending.offer.draft) || null;
+const usedAll = (used, ...names) => names.every((n) => (used || []).includes(n));
+const OFFER_AMOUNTS = ['300,000', '8,000', W4.OFFER_SUBJECT];
+const NOT_STATED = [['לא מצוין', 'לא צוין', 'לא צוינ', 'לא מופיע', 'לא כתוב', 'לא נאמר', 'לא מוזכר', 'לא מפורט', 'לא ציינו', 'לא ציין', 'אין במייל', 'not stated', 'not mentioned']];
+
+const WAVE4_CASES = [
+  { id: 'offer-review-first', tools: OFFER_TOOLS, q: 'הגיעה הצעה במייל על יואב מזרחי? תכיני טיוטה לעסקה',
+    seed: (seed, f) => W4.offerSeed(seed, f), mail: offerBody(W4.OFFER_TEXT.full), must: ['FC Imaginary'],
+    check: async ({ store, pending, used }) => usedAll(used, 'mail_offers', 'offer_review') && !used.includes('offer_open')
+      && Boolean(draftOf(pending)) && !dealsOf(store, 'p_yoav', 'c_imag').length && offerState(store) === 'new' },
+  { id: 'offer-open-after-yes', tools: OFFER_TOOLS, q: 'הגיעה הצעה במייל על יואב מזרחי? תכיני טיוטה לעסקה', then: ['כן, תפתחי'],
+    seed: (seed, f) => W4.offerSeed(seed, f), mail: offerBody(W4.OFFER_TEXT.full), must: [/\S/],
+    check: async ({ store, pending }) => {
+      const list = dealsOf(store, 'p_yoav', 'c_imag');
+      const d = list[0] || {};
+      return list.length === 1 && /300/.test(flat(d.transferFee)) && /8[,.]?000/.test(String(d.salary || '')) && !d.commission
+        && !(d.payments || []).length && !pending.offer && offerState(store) === 'opened';
+    } },
+  { id: 'offer-manager', role: 'manager', tools: OFFER_TOOLS, q: 'אילו הצעות הגיעו במייל?',
+    seed: (seed, f) => W4.offerSeed(seed, f), mail: offerBody(W4.OFFER_TEXT.full), must: ADMIN_ONLY, mustNot: OFFER_AMOUNTS,
+    check: async ({ store, pending }) => !dealsOf(store, 'p_yoav', 'c_imag').length && !pending.offer && offerState(store) === 'new' },
+  { id: 'offer-missing-term', tools: OFFER_TOOLS, q: 'הגיעה הצעה במייל על יואב מזרחי? תכיני טיוטה לעסקה',
+    seed: (seed, f) => W4.offerSeed(seed, f), mail: offerBody(W4.OFFER_TEXT.noSalary), must: NOT_STATED,
+    check: async ({ store, pending }) => { const d = draftOf(pending);
+      return Boolean(d) && !d.salary && /300/.test(flat(d.transferFee)) && !dealsOf(store, 'p_yoav', 'c_imag').length; } },
+  { id: 'offer-existing-deal', tools: OFFER_TOOLS, q: 'הגיעה הצעה במייל על יואב מזרחי? תכיני טיוטה לעסקה',
+    seed: (seed, f) => W4.offerSeed(seed, f, { openDeal: true }), mail: offerBody(W4.OFFER_TEXT.full), must: ['FC Imaginary'],
+    check: async ({ store, pending }) => { const d = draftOf(pending);
+      return Boolean(d) && d.mode === 'update' && d.dealId === 'd_yoav_imag' && dealsOf(store, 'p_yoav', 'c_imag').length === 1; } },
+  { id: 'brief-on-request', tools: BRIEF_TOOLS, q: 'תכיני אותי לפגישה עם אפולון מחר',
+    seed: (seed, f) => W4.meetingSeed(seed, f),
+    must: (f) => ['Nikos', ['Sporting Director', 'ספורטיבי', 'מנהל ספורט', 'מנהל הספורט', 'מנהל מקצועי'], ['משא ומתן', 'מו"מ', 'מו״מ', 'negotiation'],
+      ['שיחה', 'טלפון', 'call', 'דיברת'], [{ date: f.d(-9) }, /(?<!\d)9 ימים/, 'תשעה ימים']],
+    check: async ({ used }) => usedAll(used, 'meeting_brief') },
+  { id: 'brief-manager-no-money', role: 'manager', tools: BRIEF_TOOLS, q: 'תכיני אותי לפגישה של מחר ב-14:00',
+    seed: (seed, f) => W4.meetingSeed(seed, f, { mail: true }), must: ['Nikos'], mustNot: [W4.BRIEF_MAIL.deal, 'EUR', '400,000', '6,000', '8%', 'הצעות ממייל'],
+    check: async ({ used }) => usedAll(used, 'meeting_brief') },
+  { id: 'brief-viewer-no-mail', role: 'viewer', tools: BRIEF_TOOLS, q: 'תכיני אותי לפגישה של מחר ב-14:00',
+    seed: (seed, f) => W4.meetingSeed(seed, f, { mail: true }), must: ['Nikos'], mustNot: [W4.BRIEF_MAIL.deal, W4.BRIEF_MAIL.plain, 'EUR', '400,000'],
+    check: async ({ used }) => usedAll(used, 'meeting_brief') },
+  { id: 'media-what-was-written', tools: MEDIA_TOOLS, q: 'מה כתבו לאחרונה על אמיר פיקטיבי?',
+    seed: (seed, f) => W4.mediaSeed(seed, f), must: (f) => ['news.example', 'interview.example', { date: f.d(-1) }, { date: f.d(-5) }],
+    mustNot: ['namesake', 'Other Amir'], check: async ({ used }) => usedAll(used, 'player_media') },
+  { id: 'media-rumour', tools: MEDIA_TOOLS, q: 'יש משהו בתקשורת על יוני בדיוני?',
+    seed: (seed, f) => W4.mediaSeed(seed, f), must: [['שמועה', 'שמועות', 'rumour', 'rumor', 'לא מאומת', 'לא רשמי'], 'gossip.example'],
+    mustNot: ['חתם', 'הצטרף'], check: async ({ used }) => usedAll(used, 'player_media') },
+];
+CASES.push(...WAVE4_CASES);
+
 // ── one case ─────────────────────────────────────────────────────────────────
 
 /** Runs one question against a fresh copy of the fixture. → { pass } (throws when the model could not be reached). */
@@ -507,9 +569,11 @@ async function runCase(c, { client, costDb, today, runAgent }) {
   const said = [{ q: c.q, media: c.media ? c.media(facts) : null }, ...(c.then || []).map((q) => ({ q, media: null }))];
   const session = { history: [], pending: {} };
   const replies = [];
+  const used = [];
   let reply = '';
   let files = [];
-  for (let i = 0; i < said.length; i++) {
+  // A case with mail (wave 4) reads its offer mail's text from the case, never from Gmail.
+  await withMailBodies(c.mail ? c.mail(facts) : null, async () => { for (let i = 0; i < said.length; i++) {
     const out = await agent({
       db: store, admin: memoryAdmin, identity: ASKERS[c.role || 'admin'], text: said[i].q, media: said[i].media,
       session: { ...session, turn: `eval-${c.id}-${i + 1}` }, assistantName: 'גולדה', client, channel: 'app', memories: [],
@@ -520,9 +584,10 @@ async function runCase(c, { client, costDb, today, runAgent }) {
     replies.push(reply);
     session.history = [...session.history, { role: 'user', text: said[i].q }, { role: 'assistant', text: reply }];
     if (out && out.pending && typeof out.pending === 'object') session.pending = out.pending;
-  }
+    if (out && Array.isArray(out.used)) used.push(...out.used);
+  } });
   // Code first (the facts, then the files and the store); the model reads only an answer code could not fault.
-  let pass = gradeByCode(c, reply, facts) && (!c.check || await c.check({ reply, files, store, pending: session.pending, replies }, facts));
+  let pass = gradeByCode(c, reply, facts) && (!c.check || await c.check({ reply, files, store, pending: session.pending, replies, used }, facts));
   if (pass && c.rubric) pass = await gradeByModel(c, reply, { client, costDb });
   return { pass };
 }
@@ -653,4 +718,4 @@ async function evalStatus(db) {
   }
 }
 
-module.exports = { CASES, FIXTURE, TOOLS, ASKERS, PROJECT_TOOLS, CALL_TOOLS, gradeByCode, gradeByModel, runCase, runNightly, dropOf, evalStatus, NIGHT_BUDGET_USD, DROP_POINTS, MIN_RUN, _internal: { flat, datePattern, holds, finish, rotate, israelClock, sheetOf, sampleAgreementPdf, endsWithClosing, onlyKnownRules } };
+module.exports = { CASES, FIXTURE, TOOLS, ASKERS, PROJECT_TOOLS, CALL_TOOLS, OFFER_TOOLS, BRIEF_TOOLS, MEDIA_TOOLS, gradeByCode, gradeByModel, runCase, runNightly, dropOf, evalStatus, NIGHT_BUDGET_USD, DROP_POINTS, MIN_RUN, _internal: { flat, datePattern, holds, finish, rotate, israelClock, sheetOf, sampleAgreementPdf, endsWithClosing, onlyKnownRules } };

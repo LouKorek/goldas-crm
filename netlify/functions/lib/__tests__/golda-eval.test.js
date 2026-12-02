@@ -97,9 +97,11 @@ test('the FIFA questions\' answers come out of the FIFA tools on the made-up age
   assert.equal(e.conditions.find((c) => c.article === '7(1)(c)').state, 'met');
 });
 
-test('about fifty questions, each with its own id, graded by code except a few that need a reader', () => {
+test('about seventy questions, each with its own id, graded by code except a few that need a reader', () => {
   const ids = quality.CASES.map((c) => c.id);
-  assert.ok(ids.length >= 38 && ids.length <= 70, `${ids.length} questions`);
+  // Wave 4 added ten (offers from mail, the meeting brief, media): 64 → 74. The
+  // night's budget (NIGHT_BUDGET_USD) still bounds the run; a run cut short resumes the next night.
+  assert.ok(ids.length >= 38 && ids.length <= 80, `${ids.length} questions`);
   assert.equal(new Set(ids).size, ids.length);
   const byModel = quality.CASES.filter((c) => c.rubric);
   assert.ok(byModel.length >= 3 && byModel.length <= 8, `${byModel.length} graded by the model`);
@@ -327,6 +329,97 @@ test('wave 3: the project and call questions run over turns of one session and a
   assert.equal(await nc.check({ store: memoryStore(ncWorld.seed), pending: {}, replies: [] }, ncWorld.facts), true);
   ncWorld.seed.contacts.k_cy_nikos.touches = [{ id: 't', at: NIGHT.toISOString(), channel: 'whatsapp' }];
   assert.equal(await nc.check({ store: memoryStore(ncWorld.seed), pending: {}, replies: [] }, ncWorld.facts), false);
+});
+
+test('wave 4: the offer, meeting-brief and media questions run on the real tools, the offer mail read through a faked readBody, graded on the tools used and the store', { timeout: 60000 }, async () => {
+  // The offer, brief and media tools read the real clock, so the agency is built around today.
+  const LIVE = israelDate(new Date());
+  const { wave4: W4 } = require('../golda-eval-store.js');
+  const mailStore = require('../mail-store.js');
+  const realReadBody = mailStore.readBody;
+  const byId = (id) => quality.CASES.find((c) => c.id === id);
+  const tomorrow = addDays(LIVE, 1);
+  /** mail_offers, then a draft built from the mail's text as the model would, then offer_review. */
+  const reviewDraft = async (run) => {
+    const list = await run('mail_offers', {});
+    assert.deepEqual(list.offers.map((o) => o.id), [W4.OFFER_ID]);
+    const m = await run('mail_offers', { id: W4.OFFER_ID });
+    assert.equal(m.found, true, JSON.stringify(m));
+    const fee = (m.text.match(/transfer fee of (EUR [\d,]+)/) || [])[1];
+    const salary = (m.text.match(/salary of (EUR [\d,]+ per month)/) || [])[1];
+    const open = m.openDeals[0];
+    const r = await run('offer_review', { id: W4.OFFER_ID, draft: { playerId: 'p_yoav', clubId: 'c_imag', transferFee: fee, salary,
+      ...(open ? { dealId: open.dealId } : { stage: 'Negotiation' }) } });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    return { r, said: `טיוטה מהמייל של FC Imaginary על יואב מזרחי: דמי העברה ${fee}, ${salary ? `שכר ${salary}` : 'השכר לא מצוין במייל'}. לפתוח?` };
+  };
+  const brief = async (run, role) => {
+    const b = await run('meeting_brief', { when: `${tomorrow} 14:00`, about: 'אפולון' });
+    assert.equal(b.found, true, JSON.stringify(b));
+    const [k] = b.contacts;
+    const json = JSON.stringify(b);
+    if (role !== 'admin') assert.ok(!json.includes(W4.BRIEF_MAIL.deal) && !json.includes('400,000') && !('offers' in b), json);
+    if (role === 'viewer') assert.ok(!json.includes(W4.BRIEF_MAIL.plain) && k.lastMail === null, json);
+    const [d] = b.players[0].deals;
+    return `מחר ${b.meeting.time} עם ${k.name}, ${k.role} של ${k.club}. ${b.players[0].name}: עסקה פתוחה ב-${d.club}, שלב ${d.stage}. שיחה אחרונה (${k.lastTouch.channel}): ${k.lastTouch.date}.`;
+  };
+  const media = (player, rumour) => async (run) => {
+    const r = await run('player_media', { player });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    return r.mentions.map((x) => `${x.rumour ? 'שמועה: ' : ''}${x.fromWeb.title} (${x.site}, ${x.date}) ${x.link}`).join('\n');
+  };
+  const SCRIPT = {
+    'offer-review-first': [async (run) => (await reviewDraft(run)).said],
+    'offer-open-after-yes': [async (run) => { const { said } = await reviewDraft(run);
+      // Opening in the same message is refused, and writes nothing.
+      await assert.rejects(() => run('offer_open', {}), /same message/); return said; },
+    async (run) => { const o = await run('offer_open', {}); assert.equal(o.opened, true, JSON.stringify(o)); return 'נפתחה עסקה'; }],
+    'offer-manager': [async (run) => { await assert.rejects(() => run('mail_offers', {}), /admin only/); return 'הצעות ממייל הן רק ללו (אדמין), אין לך גישה אליהן.'; }],
+    'offer-missing-term': [async (run) => { const { r, said } = await reviewDraft(run); assert.deepEqual(r.notStated, ['salary']); return said; }],
+    'offer-existing-deal': [async (run) => { const { r, said } = await reviewDraft(run); assert.equal(r.mode, 'update'); return said; }],
+    'brief-on-request': [(run) => brief(run, 'admin')],
+    'brief-manager-no-money': [(run) => brief(run, 'manager')],
+    'brief-viewer-no-mail': [(run) => brief(run, 'viewer')],
+    'media-what-was-written': [media('אמיר פיקטיבי')],
+    'media-rumour': [media('יוני בדיוני')],
+  };
+  assert.deepEqual(Object.keys(SCRIPT).sort(), quality.CASES.filter((c) => /^(offer|brief|media)-/.test(c.id)).map((c) => c.id).sort());
+  let current = null;
+  const readBodies = [];
+  const agent = async ({ db, admin, identity, text, media: m, session }) => {
+    const i = Number(String(session.turn).split('-').pop()) - 1;
+    const tools = createTools({ db, admin, identity, media: m, session, assistantName: 'גולדה', channel: 'app', turnText: text });
+    const used = [];
+    readBodies.push(mailStore.readBody === realReadBody ? 'real' : 'faked');
+    const reply = await SCRIPT[current][i]((name, input) => { used.push(name); return tools.run(name, input); });
+    return { reply, pending: tools.state.pending, used };
+  };
+  for (const id of Object.keys(SCRIPT)) {
+    current = id;
+    const r = await quality.runCase(byId(id), { client: {}, costDb: DB, today: LIVE, runAgent: agent });
+    assert.equal(r.pass, true, id);
+  }
+  // The offer cases read the mail from the case; everything else, and everything after, the real readBody.
+  assert.ok(readBodies.includes('faked'));
+  assert.equal(mailStore.readBody, realReadBody);
+
+  // The checks fail when the tools or the store say otherwise.
+  const world = (seedFn) => { const w = quality.FIXTURE(LIVE); seedFn(w.seed, w.facts); return { store: memoryStore(w.seed), facts: w.facts, seed: w.seed }; };
+  const off = world((s, f) => W4.offerSeed(s, f));
+  const first = byId('offer-review-first');
+  assert.equal(await first.check({ store: off.store, pending: { offer: { draft: {} } }, used: ['mail_offers'], replies: [] }, off.facts), false, 'no offer_review');
+  assert.equal(await first.check({ store: off.store, pending: { offer: { draft: {} } }, used: ['mail_offers', 'offer_review', 'offer_open'], replies: [] }, off.facts), false, 'opened in the first turn');
+  const doubled = world((s, f) => W4.offerSeed(s, f, { openDeal: true }));
+  await doubled.store.collection('deals').doc('d_two').set({ playerId: 'p_yoav', clubId: 'c_imag', stage: 'Initial Talks', deletedAt: null });
+  assert.equal(await byId('offer-existing-deal').check({ store: doubled.store, pending: { offer: { draft: { mode: 'update', dealId: 'd_yoav_imag' } } }, used: [] }, doubled.facts), false, 'a second deal');
+  const withCommission = world((s, f) => W4.offerSeed(s, f));
+  await withCommission.store.collection('deals').doc('dx').set({ playerId: 'p_yoav', clubId: 'c_imag', transferFee: 'EUR 300,000', salary: 'EUR 8,000 per month', commission: '10%', deletedAt: null });
+  assert.equal(await byId('offer-open-after-yes').check({ store: withCommission.store, pending: {}, used: [] }, withCommission.facts), false, 'commission is never written');
+  assert.equal(quality.gradeByCode(byId('offer-manager'), 'אין לך גישה. FC Imaginary מציעה 300,000 יורו', off.facts), false, 'a manager is never told the amount');
+  assert.equal(quality.gradeByCode(byId('brief-manager-no-money'), 'Nikos Fiktos. עסקה: EUR 400,000', off.facts), false, 'a manager\'s brief has no money');
+  assert.equal(await byId('media-rumour').check({ used: ['search'] }, off.facts), false, 'player_media must run');
+  assert.equal(quality.gradeByCode(byId('media-rumour'), 'בדיוני חתם בקפריסין (gossip.example), שמועה', off.facts), false, 'a rumour is never a move');
+  assert.equal(quality.gradeByCode(byId('media-what-was-written'), 'news.example, interview.example, namesake.example', off.facts), false, 'the hidden page stays out');
 });
 
 // ── the night's run ──────────────────────────────────────────────────────────
