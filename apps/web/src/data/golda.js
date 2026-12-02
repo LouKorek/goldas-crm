@@ -3,7 +3,7 @@
 // preferences.
 import { collection, doc, onSnapshot, query, where, updateDoc, deleteField, serverTimestamp } from 'firebase/firestore';
 import { db } from 'lib/firebase';
-import { SOFT_DELETE, canEditNow, currentUserMeta, PATHS, updateUserPrefs } from 'lib/db';
+import { SOFT_DELETE, canEditNow, currentUserMeta, PATHS, updateUserPrefs, uploadFile } from 'lib/db';
 import { callFunctionJson } from 'lib/api';
 
 // Golda's old collection names map onto where the records live now.
@@ -38,13 +38,39 @@ export const undoGoldaAction = async (entry) => {
   await updateDoc(doc(db, 'audit', entry.id), { undone: true, undoneAt: serverTimestamp(), undoneBy: email });
 };
 
-/** Send a message to Golda from the app. Resolves with the inbox id to listen to. */
-export const sendToGolda = async (text) => {
+/**
+ * Send a message to Golda from the app, with the id of a file attached to it
+ * (attachForGolda) when there is one. Resolves with the inbox id to listen to.
+ */
+export const sendToGolda = async (text, fileId = null) => {
   const clientId = `app_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   // A background function answers 202 at once; the reply lands in wa_inbox/{clientId}.
-  await callFunctionJson('golda-chat-background', { method: 'POST', body: { text, clientId } });
+  await callFunctionJson('golda-chat-background', { method: 'POST', body: { text, clientId, ...(fileId ? { fileId } : {}) } });
   return clientId;
 };
+
+// What can be attached to a message: what Golda reads (lib/wa-agent.js
+// fileBlocks) and the server takes (lib/golda-worker.js APP_FILE_TYPES),
+// up to the CRM's file limit.
+export const GOLDA_FILE_MAX = 15 * 1024 * 1024;
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const GOLDA_FILE_TYPES = ['application/pdf', DOCX, 'image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+export const GOLDA_FILE_ACCEPT = [...GOLDA_FILE_TYPES, '.pdf', '.docx'].join(',');
+/** null when the file can go to Golda, else 'type' or 'size'. */
+export const goldaFileProblem = (file) => {
+  const type = file?.type || (/\.pdf$/i.test(file?.name || '') ? 'application/pdf' : /\.docx$/i.test(file?.name || '') ? DOCX : '');
+  if (!GOLDA_FILE_TYPES.includes(type)) return 'type';
+  if (!(file.size > 0) || file.size > GOLDA_FILE_MAX) return 'size';
+  return null;
+};
+
+/**
+ * Save a file picked in Golda's chat through the ordinary files path
+ * (files/{id} + chunks). Nothing points at it from a record, so the nightly
+ * cleanup removes it after a week unless Golda attaches it to a player.
+ * Resolves with its reference ({ fileId, name, type, size, … }).
+ */
+export const attachForGolda = (file) => uploadFile(file, 'golda');
 
 /** My 👍 (1) / 👎 (-1) on one of Golda's answers, or 0 to take it back. */
 export const sendGoldaFeedback = (inboxId, rating) =>

@@ -2540,6 +2540,19 @@ const AR = {
   "The window category is the player's (men or women).": "فئة الفترة هي فئة اللاعب (رجال أو سيدات).",
   "Estimate only. Not a legal determination.": "تقدير فقط. ليس قرارًا قانونيًا.",
   // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "جدول Excel",
+  "Word document": "مستند Word",
+  "PDF document": "مستند PDF",
+  "{ext} file": "ملف {ext}",
+  "Loading file…": "جارٍ تحميل الملف…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "يُفتح هذا الملف في Excel أو Google Sheets. نزّله، أو شاركه مع تطبيق آخر.",
+  "This file cannot be shown here. Download it, or share it to another app.": "لا يمكن عرض هذا الملف هنا. نزّله، أو شاركه مع تطبيق آخر.",
+  "Golda reads PDF, Word and photo files.": "تقرأ غولدا ملفات PDF وWord والصور.",
+  "The file is too large: up to 15 MB.": "الملف كبير جدًا: الحد الأقصى 15 MB.",
+  "Could not attach the file.": "تعذّر إرفاق الملف.",
+  "Attach a file": "إرفاق ملف",
+  "Attach a file (PDF, Word or photo)": "إرفاق ملف (PDF أو Word أو صورة)",
+  "Add a few words, or just send": "أضف بضع كلمات، أو أرسل مباشرةً",
 };
 
 export default AR;

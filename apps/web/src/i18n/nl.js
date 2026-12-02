@@ -2541,6 +2541,19 @@ const NL = {
   "The window category is the player's (men or women).": "De categorie van de transferperiode is die van de speler (mannen of vrouwen).",
   "Estimate only. Not a legal determination.": "Alleen een schatting. Geen juridische vaststelling.",
   // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Excel-spreadsheet",
+  "Word document": "Word-document",
+  "PDF document": "PDF-document",
+  "{ext} file": "{ext}-bestand",
+  "Loading file…": "Bestand laden…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Dit bestand opent in Excel of Google Spreadsheets. Download het, of deel het met een andere app.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Dit bestand kan hier niet worden getoond. Download het, of deel het met een andere app.",
+  "Golda reads PDF, Word and photo files.": "Golda leest pdf-, Word- en fotobestanden.",
+  "The file is too large: up to 15 MB.": "Het bestand is te groot: maximaal 15 MB.",
+  "Could not attach the file.": "Het bestand kon niet worden bijgevoegd.",
+  "Attach a file": "Bestand bijvoegen",
+  "Attach a file (PDF, Word or photo)": "Bestand bijvoegen (pdf, Word of foto)",
+  "Add a few words, or just send": "Voeg een paar woorden toe, of verstuur zo",
 };
 
 export default NL;

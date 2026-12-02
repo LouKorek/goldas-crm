@@ -2470,6 +2470,19 @@ const JA = {
   "The window category is the player's (men or women).": "ウィンドウの区分は選手のもの（男子または女子）です。",
   "Estimate only. Not a legal determination.": "見積もりのみです。法的な判断ではありません。",
   // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Excel スプレッドシート",
+  "Word document": "Word 文書",
+  "PDF document": "PDF 文書",
+  "{ext} file": "{ext} ファイル",
+  "Loading file…": "ファイルを読み込んでいます…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "このファイルは Excel または Google スプレッドシートで開きます。ダウンロードするか、別のアプリに共有してください。",
+  "This file cannot be shown here. Download it, or share it to another app.": "このファイルはここでは表示できません。ダウンロードするか、別のアプリに共有してください。",
+  "Golda reads PDF, Word and photo files.": "ゴルダは PDF、Word、写真のファイルを読めます。",
+  "The file is too large: up to 15 MB.": "ファイルが大きすぎます（上限 15 MB）。",
+  "Could not attach the file.": "ファイルを添付できませんでした。",
+  "Attach a file": "ファイルを添付",
+  "Attach a file (PDF, Word or photo)": "ファイルを添付（PDF、Word、写真）",
+  "Add a few words, or just send": "ひとこと添えるか、そのまま送信",
 };
 
 export default JA;

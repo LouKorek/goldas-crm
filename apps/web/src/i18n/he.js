@@ -2539,6 +2539,19 @@ const HE = {
   "The window category is the player's (men or women).": "קטגוריית החלון היא של השחקן (גברים או נשים).",
   "Estimate only. Not a legal determination.": "הערכה בלבד. אין זו קביעה משפטית.",
   // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "גיליון Excel",
+  "Word document": "מסמך Word",
+  "PDF document": "מסמך PDF",
+  "{ext} file": "קובץ {ext}",
+  "Loading file…": "טוען את הקובץ…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "הקובץ נפתח ב-Excel או ב-Google Sheets. אפשר להוריד אותו או לשתף אותו לאפליקציה אחרת.",
+  "This file cannot be shown here. Download it, or share it to another app.": "אי אפשר להציג את הקובץ כאן. אפשר להוריד אותו או לשתף אותו לאפליקציה אחרת.",
+  "Golda reads PDF, Word and photo files.": "גולדה קוראת קובצי PDF, Word ותמונות.",
+  "The file is too large: up to 15 MB.": "הקובץ גדול מדי: עד 15 MB.",
+  "Could not attach the file.": "לא הצלחתי לצרף את הקובץ.",
+  "Attach a file": "צירוף קובץ",
+  "Attach a file (PDF, Word or photo)": "צירוף קובץ (PDF, Word או תמונה)",
+  "Add a few words, or just send": "אפשר להוסיף כמה מילים, או פשוט לשלוח",
 };
 
 export default HE;

@@ -2540,6 +2540,19 @@ const AM = {
   "The window category is the player's (men or women).": "የመስኮቱ ምድብ የተጫዋቹ ነው (ወንዶች ወይም ሴቶች)።",
   "Estimate only. Not a legal determination.": "ግምት ብቻ ነው። ሕጋዊ ውሳኔ አይደለም።",
   // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "የExcel ሰንጠረዥ",
+  "Word document": "የWord ሰነድ",
+  "PDF document": "የPDF ሰነድ",
+  "{ext} file": "የ{ext} ፋይል",
+  "Loading file…": "ፋይሉ እየተጫነ ነው…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "ይህ ፋይል በExcel ወይም በGoogle Sheets ይከፈታል። ያውርዱት ወይም ወደ ሌላ መተግበሪያ ያጋሩት።",
+  "This file cannot be shown here. Download it, or share it to another app.": "ይህ ፋይል እዚህ ሊታይ አይችልም። ያውርዱት ወይም ወደ ሌላ መተግበሪያ ያጋሩት።",
+  "Golda reads PDF, Word and photo files.": "ጎልዳ PDF፣ Word እና የፎቶ ፋይሎችን ታነባለች።",
+  "The file is too large: up to 15 MB.": "ፋይሉ በጣም ትልቅ ነው፤ እስከ 15 MB ብቻ።",
+  "Could not attach the file.": "ፋይሉን ማያያዝ አልተቻለም።",
+  "Attach a file": "ፋይል አያይዝ",
+  "Attach a file (PDF, Word or photo)": "ፋይል አያይዝ (PDF፣ Word ወይም ፎቶ)",
+  "Add a few words, or just send": "ጥቂት ቃላት ያክሉ፣ ወይም በቀጥታ ይላኩ",
 };
 
 export default AM;

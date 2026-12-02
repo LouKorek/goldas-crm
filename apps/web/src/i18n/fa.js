@@ -2540,6 +2540,19 @@ const FA = {
   "The window category is the player's (men or women).": "دسته پنجره نقل‌وانتقالات همان دسته بازیکن است (مردان یا زنان).",
   "Estimate only. Not a legal determination.": "فقط برآورد است. تشخیص حقوقی نیست.",
   // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "صفحه‌گسترده Excel",
+  "Word document": "سند Word",
+  "PDF document": "سند PDF",
+  "{ext} file": "فایل {ext}",
+  "Loading file…": "در حال بارگیری فایل…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "این فایل در Excel یا Google Sheets باز می‌شود. آن را دانلود کنید یا با برنامه دیگری به اشتراک بگذارید.",
+  "This file cannot be shown here. Download it, or share it to another app.": "این فایل را نمی‌توان اینجا نشان داد. آن را دانلود کنید یا با برنامه دیگری به اشتراک بگذارید.",
+  "Golda reads PDF, Word and photo files.": "گلدا فایل‌های PDF، Word و عکس را می‌خواند.",
+  "The file is too large: up to 15 MB.": "فایل خیلی بزرگ است: حداکثر 15 MB.",
+  "Could not attach the file.": "پیوست فایل انجام نشد.",
+  "Attach a file": "پیوست فایل",
+  "Attach a file (PDF, Word or photo)": "پیوست فایل (PDF، Word یا عکس)",
+  "Add a few words, or just send": "چند کلمه اضافه کنید، یا همین‌طور بفرستید",
 };
 
 export default FA;
