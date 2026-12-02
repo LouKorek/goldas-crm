@@ -269,10 +269,20 @@ function measurer(Resvg, font) {
     const key = `${family}|${weight}|${t}`;
     let w100 = cache.get(key);
     if (w100 == null) {
-      const r = new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="9000" height="300"><text x="40" y="200" font-family="${family}" font-weight="${weight}" font-size="100">${esc(t)}</text></svg>`, { font });
-      const box = r.getBBox();
-      w100 = box ? box.width : roughMeasure(t, { family, size: 100 });
-      try { box?.free?.(); r.free?.(); } catch { /* nothing to free */ }
+      // The ink box of a text is narrower than the room it takes (the side
+      // bearings of its first and last letters), and runs placed one after the
+      // other by ink width eat the space or the dash between them ("ה-CRM"
+      // came out "הCRM"). The advance is measured between two marks instead:
+      // box("H" + t + "H") - box("HH").
+      const ink = (s) => {
+        const r = new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="9000" height="300"><text x="40" y="200" font-family="${family}" font-weight="${weight}" font-size="100">${esc(s)}</text></svg>`, { font });
+        const box = r.getBBox();
+        const w = box ? box.width : null;
+        try { box?.free?.(); r.free?.(); } catch { /* nothing to free */ }
+        return w;
+      };
+      const both = ink(`H${t}H`), marks = ink('HH');
+      w100 = both != null && marks != null ? Math.max(0, both - marks) : (ink(t) ?? roughMeasure(t, { family, size: 100 }));
       cache.set(key, w100);
     }
     return (w100 * size) / 100 + Math.max(0, [...String(t)].length - 1) * spacing;

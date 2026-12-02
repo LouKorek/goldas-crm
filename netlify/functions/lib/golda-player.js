@@ -3,7 +3,9 @@
 // WhatsApp. Read-only and his own data only: his profile, his games and
 // trainings, his contract and document dates, his own CV. Never other
 // players, deals, negotiations, the contract's money terms or the agency's
-// notes. She answers, and writes to him first only with what an admin switched
+// notes. His week can come as a picture (my_week, the same board as the team's
+// visual answers in lib/golda-visual.js), drawn only from his own games and
+// trainings and without anyone else's name on it. She answers, and writes to him first only with what an admin switched
 // on for him, each separately (lib/golda-player-sends.js: his week, a reminder
 // before a training, good luck before a match; "די" stops them). Anything he
 // reports (an injury, an offer, a change) goes to the agency as a note that
@@ -11,6 +13,7 @@
 const { playerName, expandTrainings, AGE_GROUPS, israelDate } = require('@goldas/domain');
 
 const { effortForTask } = require('./golda-effort.js');
+const visual = require('./golda-visual.js');
 const cost = require('./golda-cost.js');
 
 const { model: MODEL, effort: EFFORT } = effortForTask('player');
@@ -59,12 +62,17 @@ async function loadPlayerView(db, playerId, now = new Date()) {
   ]);
   const today = israelDate(now);
   const sends = { week: p.goldaWeek === true, trainingReminder: p.goldaTrainingReminder === true, matchWish: p.goldaMatchWish === true };
-  return { player: p, profile: profileOf(p), schedule: scheduleOf({ matches, trainings }, playerId, today), today, sends };
+  // His own games and trainings only (the queries above ask for his id); my_week draws from them.
+  const own = (r) => !r.deletedAt && Array.isArray(r.linkedPlayers) && r.linkedPlayers.includes(playerId);
+  return { player: p, profile: profileOf(p), schedule: scheduleOf({ matches, trainings }, playerId, today), today, sends,
+    own: { matches: matches.filter(own), trainings: trainings.filter(own) } };
 }
 
 const TOOLS = [
   { name: 'my_cv', description: 'Make your own one-page CV (the Gold A&S player sheet, PDF) and send it with the answer. English by default, Hebrew when asked.',
     input_schema: { type: 'object', properties: { lang: { type: 'string', enum: ['en', 'he'] } } } },
+  { name: 'my_week', description: 'Draw your own games and trainings of a week as a picture (the Gold A&S week board, Sunday to Saturday, today marked) and send it with the answer. week this (default) or next. Use it when you ask about your week or the coming days and there are several items; one game or one time stays text. The picture goes right before your text, so keep the text to one or two lines with the main facts.',
+    input_schema: { type: 'object', properties: { week: { type: 'string', enum: ['this', 'next'] }, lang: { type: 'string', enum: ['he', 'en'] } } } },
   { name: 'tell_agent', description: 'Pass something the player reported to his agents at Gold A&S: an injury, a change in his club or schedule, an offer or a call he got, a document he needs, a question only the agent can answer. One clear Hebrew summary. urgent=true only for an injury, a deadline within days, or an offer that needs an answer now.',
     input_schema: { type: 'object', properties: { summary: { type: 'string' }, urgent: { type: 'boolean' } }, required: ['summary'] } },
 ];
@@ -76,6 +84,7 @@ function systemPrompt(view, first) {
     'You cannot change anything. When he reports something (injury, a new club or coach, a schedule change, an offer or a call from a club or another agent, a document), thank him, call tell_agent with a clear summary, and tell him you passed it to the agency.',
     'Never talk about other players, the agency\'s other clients, deals, negotiations, offers the agency is working on, money terms of his contract, or the agency\'s internal notes; say that is for his agent (Lou) to discuss with him. Never give legal, medical or financial advice; pass it on with tell_agent.',
     'When he asks for his CV or profile sheet, call my_cv; it is sent right after your answer, so keep the text to one line.',
+    'When he asks about his week or the coming days and there are several games and trainings in it, call my_week (week next for next week) and keep the text to one or two lines with the main facts; one game or one time stays text only. When he says he wants no pictures ("בלי תמונות", "רק טקסט"), answer in text.',
     'You write to him first only with what his agency switched on for him (messagesFromGolda in the facts): his games and trainings for the week (Saturday evening), a reminder two hours before a training, good luck before a match. Those messages are in the conversation above. You cannot switch them on or off yourself: when he wants them stopped, tell him to write just "די" (that stops all of them at once); when he wants more of them, that is for his agent.',
     'When something is not in the facts, say you do not have it and offer to pass the question on.',
     'WhatsApp formatting: short lines, *bold* only for a heading, no tables.',
@@ -88,7 +97,7 @@ function systemPrompt(view, first) {
  * One answer to a player. Returns { reply, userText, usage, files, notes }.
  * `notes` are what he asked to pass on (already written to golda_player_notes).
  */
-async function runPlayerAgent({ db, admin, identity, text, media, history = [], client, now = new Date() }) {
+async function runPlayerAgent({ db, admin, identity, text, media, history = [], client, now = new Date(), render = visual.renderVisual }) {
   const view = await loadPlayerView(db, identity.playerId, now);
   const first = (identity.name || '').split(' ')[0] || identity.name;
   if (!view) return { reply: `${first}, אני לא מוצאת כרגע את הפרטים שלך. כדאי לדבר עם לו.`, userText: text || '', usage: null, files: [], notes: [] };
@@ -111,10 +120,21 @@ async function runPlayerAgent({ db, admin, identity, text, media, history = [], 
 
   const run = {
     async my_cv({ lang = 'en' } = {}) {
-      if (files.length) throw new Error('the CV is already attached');
+      if (files.some((f) => !f.visual)) throw new Error('the CV is already attached');
       const file = await require('./golda-pdf.js').playerCvPdf(view.player, { lang, db });
       files.push(file);
       return { made: true, note: 'It goes out right after your answer.' };
+    },
+    async my_week({ week = 'this', lang = 'he' } = {}) {
+      if (files.some((f) => f.visual)) throw new Error('the picture is already attached');
+      const { from, to } = visual.weekOf(view.today, week === 'next' ? 1 : 0);
+      const l = lang === 'en' ? 'en' : 'he';
+      // Only his own rows and only his own record: the board names nobody else.
+      const items = visual.scheduleItems({ ...view.own, players: [view.player] }, { from, to, playerIds: [view.player.id], lang: l });
+      if (!items.length) return { made: false, from, to, note: 'Nothing that week: say so in one line.' };
+      const r = await render({ kind: 'schedule', lang: l, items, from, to, today: view.today, who: view.profile.name });
+      r.images.slice(0, 2).forEach((img, i) => files.push({ buffer: img.bytes, filename: `my-week-${from}${r.images.length > 1 ? `-${i + 1}` : ''}.jpg`, mimeType: 'image/jpeg', graphic: true, visual: true }));
+      return { made: true, from, to, days: visual.scheduleFacts(items, l), note: 'The picture goes right before your text.' };
     },
     async tell_agent({ summary, urgent = false } = {}) {
       const s = String(summary || '').trim().slice(0, 1500);

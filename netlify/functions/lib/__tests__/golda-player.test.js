@@ -62,7 +62,7 @@ test('a report becomes a note for the agency; he gets no CRM tools', async () =>
   } }) } } };
   const admin = { firestore: { FieldValue: { serverTimestamp: () => 'TS' } } };
   const out = await gp.runPlayerAgent({ db, admin, identity: { role: 'player', playerId: 'p1', name: 'Shay Dubinsky', phone: '972521234567' }, text: 'נפצעתי', client });
-  assert.deepEqual(toolsSeen.sort(), ['my_cv', 'tell_agent']);
+  assert.deepEqual(toolsSeen.sort(), ['my_cv', 'my_week', 'tell_agent']);
   assert.match(system, /Never talk about other players/);
   assert.equal(out.reply, 'החלמה מהירה, העברתי ללו.');
   assert.equal(db.added.length, 1);
