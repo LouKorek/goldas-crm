@@ -197,6 +197,53 @@ async function loadOutFile(db, ref) {
     ...(ref.graphic ? { graphic: true, caption: ref.caption || '' } : {}) };
 }
 
+// A file attached to a message in the app's chat (apps/web Golda.jsx): the
+// screen saves it through the ordinary files path (files/{id} + chunks), then
+// sends its id with the text. Only the sender's own upload of a kind Golda can
+// read is taken: a PDF, a Word document or a photo, up to the CRM limit. The
+// worker shows it to the agent as `media`, exactly like a WhatsApp attachment,
+// so attach_file and contract_review work the same from both doors. Nothing
+// points at it from a record, so the nightly cleanup removes it after a week
+// unless Golda attaches it to a player.
+const APP_FILE_MAX = 15 * 1024 * 1024;   // the CRM's upload limit (apps/web lib/db.js FILE_MAX, lib/wa-agent.js FILE_MAX)
+const APP_FILE_TYPES = {
+  'application/pdf': 'document',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'document',
+  'image/jpeg': 'image', 'image/png': 'image', 'image/webp': 'image', 'image/gif': 'image',
+};
+const typeOfName = (name) => (/\.pdf$/i.test(name) ? 'application/pdf' : /\.docx$/i.test(name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : '');
+
+/**
+ * Check a file id the app sent with a message. Returns the reference the inbox
+ * keeps ({ fileId, name, type, size, kind }) or { error } with the reason.
+ */
+async function appAttachment(db, fileId, email) {
+  const id = String(fileId || '');
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return { error: 'bad file id' };
+  const snap = await db.collection('files').doc(id).get();
+  if (!snap.exists) return { error: 'file not found' };
+  const meta = snap.data() || {};
+  if (String(meta.uploadedBy || '').toLowerCase() !== String(email || '').toLowerCase()) return { error: 'not your file' };
+  const name = String(meta.originalName || meta.name || 'file');
+  const type = String(meta.type || '').toLowerCase() || typeOfName(name);
+  if (!APP_FILE_TYPES[type]) return { error: 'type not supported' };
+  if (!(meta.size > 0) || meta.size > APP_FILE_MAX) return { error: 'file too large' };
+  return { fileId: id, name: String(meta.name || name), originalName: name, type, size: meta.size, kind: APP_FILE_TYPES[type] };
+}
+
+/** The app message's file as the agent's `media` ({ buffer, mimeType, filename }), or null. */
+async function loadAppMedia(db, msg) {
+  if (!msg || msg.channel !== 'app' || !msg.fileId) return null;
+  const ref = await appAttachment(db, msg.fileId, msg.email);   // checked again: the inbox row is not the place to trust
+  if (ref.error) { console.warn('[golda] app file refused:', ref.error); return null; }
+  const n = (await db.collection('files').doc(ref.fileId).get()).data().parts || 1;
+  const chunks = await Promise.all(Array.from({ length: n }, (_, i) => db.collection('files').doc(ref.fileId).collection('chunks').doc(String(i)).get()));
+  if (chunks.some((c) => !c.exists)) { console.warn('[golda] app file is incomplete:', ref.fileId); return null; }
+  const dataUrl = chunks.map((c) => c.data().data).join('');
+  const buffer = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
+  return { buffer, mimeType: ref.type, filename: ref.originalName, fileId: ref.fileId };
+}
+
 /** A voice note in, its words out; the service state is kept for the Golda screen. */
 async function transcribeVoice(db, media) {
   const ref = db.collection('app_meta').doc('whatsapp');
@@ -263,7 +310,11 @@ async function processMessage(messageId) {
         // mediaId + phoneId let a later step fetch the same file again (a YouTube upload runs in the background).
         media = { ...m, filename: msg.filename || `file_${String(messageId).slice(-6)}`, mediaId: msg.mediaId, phoneId: msg.phoneId || null };
       } catch (e) { console.error('[golda] media download failed:', e.message); }
+    } else if (msg.channel === 'app' && msg.fileId) {
+      try { media = await loadAppMedia(db, msg); } catch (e) { console.error('[golda] app file load failed:', e.message); }
     }
+    // The file the writer attached in the app shows on their own line of the conversation.
+    const sentFiles = media && msg.channel === 'app' && msg.file ? [{ fileId: msg.file.fileId, name: msg.file.name, type: msg.file.type, size: msg.file.size }] : [];
     let text = msg.text;
     let voiceFailed = null;
     if (msg.type === 'audio' && media) {
@@ -347,7 +398,9 @@ async function processMessage(messageId) {
 
     // Record the turn before sending, so a failed send never loses the history.
     const now = Date.now();
-    const turn = [{ role: 'user', text: typeof userText === 'string' ? userText : String(userText ?? ''), at: now, channel: msg.channel || 'whatsapp' }, { role: 'assistant', text: reply, at: now + 1, id: String(messageId), ...(buttons.length ? { buttons } : {}), ...(fileRefs.length ? { files: fileRefs } : {}) }];
+    // A file sent from the app without words keeps an empty line: the screen shows the file itself.
+    const said = sentFiles.length && !String(msg.text || '').trim() ? '' : (typeof userText === 'string' ? userText : String(userText ?? ''));
+    const turn = [{ role: 'user', text: said, at: now, channel: msg.channel || 'whatsapp', ...(sentFiles.length ? { files: sentFiles } : {}) }, { role: 'assistant', text: reply, at: now + 1, id: String(messageId), ...(buttons.length ? { buttons } : {}), ...(fileRefs.length ? { files: fileRefs } : {}) }];
     const patch = {
       topic: current, turn: session.turn, pendingDeletes: pendingDeletes || [], pendingDelete: admin.firestore.FieldValue.delete(), lastAt: now, lockUntil: 0, lockedBy: null,
       email: identity.email || '', name: identity.name, phone: identity.phone || '',
@@ -415,4 +468,4 @@ function pickRetries(rows, now = Date.now(), { maxAttempts = 3, staleMs = LOCK_M
   });
 }
 
-module.exports = { processMessage, deliver, storeOutFile, loadOutFile, pickRetries, topicCommand, findTopic, nextUsage, threadKey, parseButtons, isMenuCommand, inboundText, MENU_ROWS, ASSISTANT_NAME, DAILY_LIMIT };
+module.exports = { processMessage, deliver, storeOutFile, loadOutFile, appAttachment, loadAppMedia, APP_FILE_TYPES, APP_FILE_MAX, pickRetries, topicCommand, findTopic, nextUsage, threadKey, parseButtons, isMenuCommand, inboundText, MENU_ROWS, ASSISTANT_NAME, DAILY_LIMIT };

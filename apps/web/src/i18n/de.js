@@ -2541,6 +2541,19 @@ const DE = {
   "The window category is the player's (men or women).": "Die Kategorie des Transferfensters richtet sich nach dem Spieler (Männer oder Frauen).",
   "Estimate only. Not a legal determination.": "Nur eine Schätzung. Keine rechtliche Feststellung.",
   // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Excel-Tabelle",
+  "Word document": "Word-Dokument",
+  "PDF document": "PDF-Dokument",
+  "{ext} file": "{ext}-Datei",
+  "Loading file…": "Datei wird geladen…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Diese Datei öffnet sich in Excel oder Google Tabellen. Laden Sie sie herunter oder teilen Sie sie mit einer anderen App.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Diese Datei kann hier nicht angezeigt werden. Laden Sie sie herunter oder teilen Sie sie mit einer anderen App.",
+  "Golda reads PDF, Word and photo files.": "Golda liest PDF-, Word- und Fotodateien.",
+  "The file is too large: up to 15 MB.": "Die Datei ist zu groß: höchstens 15 MB.",
+  "Could not attach the file.": "Die Datei konnte nicht angehängt werden.",
+  "Attach a file": "Datei anhängen",
+  "Attach a file (PDF, Word or photo)": "Datei anhängen (PDF, Word oder Foto)",
+  "Add a few words, or just send": "Ein paar Worte dazu, oder einfach senden",
 };
 
 export default DE;

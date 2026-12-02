@@ -2470,6 +2470,19 @@ const SR = {
   "The window category is the player's (men or women).": "Kategorija prelaznog roka je igračeva (muškarci ili žene).",
   "Estimate only. Not a legal determination.": "Samo procena. Nije pravno utvrđenje.",
   // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Excel tabela",
+  "Word document": "Word dokument",
+  "PDF document": "PDF dokument",
+  "{ext} file": "Datoteka {ext}",
+  "Loading file…": "Učitavanje datoteke…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Ova datoteka se otvara u Excelu ili Google tabelama. Preuzmite je ili je podelite u drugu aplikaciju.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Ova datoteka ne može da se prikaže ovde. Preuzmite je ili je podelite u drugu aplikaciju.",
+  "Golda reads PDF, Word and photo files.": "Golda čita PDF, Word i fotografije.",
+  "The file is too large: up to 15 MB.": "Datoteka je prevelika: najviše 15 MB.",
+  "Could not attach the file.": "Datoteka nije mogla da se priloži.",
+  "Attach a file": "Priloži datoteku",
+  "Attach a file (PDF, Word or photo)": "Priloži datoteku (PDF, Word ili fotografija)",
+  "Add a few words, or just send": "Dodajte nekoliko reči ili samo pošaljite",
 };
 
 export default SR;

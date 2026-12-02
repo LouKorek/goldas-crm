@@ -2540,6 +2540,19 @@ const TR = {
   "The window category is the player's (men or women).": "Dönem kategorisi oyuncunun kategorisidir (erkekler veya kadınlar).",
   "Estimate only. Not a legal determination.": "Yalnızca tahmindir. Hukuki bir karar değildir.",
   // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Excel tablosu",
+  "Word document": "Word belgesi",
+  "PDF document": "PDF belgesi",
+  "{ext} file": "{ext} dosyası",
+  "Loading file…": "Dosya yükleniyor…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Bu dosya Excel veya Google E-Tablolar ile açılır. İndirin ya da başka bir uygulamayla paylaşın.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Bu dosya burada gösterilemiyor. İndirin ya da başka bir uygulamayla paylaşın.",
+  "Golda reads PDF, Word and photo files.": "Golda PDF, Word ve fotoğraf dosyalarını okur.",
+  "The file is too large: up to 15 MB.": "Dosya çok büyük: en fazla 15 MB.",
+  "Could not attach the file.": "Dosya eklenemedi.",
+  "Attach a file": "Dosya ekle",
+  "Attach a file (PDF, Word or photo)": "Dosya ekle (PDF, Word veya fotoğraf)",
+  "Add a few words, or just send": "Birkaç kelime ekleyin ya da doğrudan gönderin",
 };
 
 export default TR;

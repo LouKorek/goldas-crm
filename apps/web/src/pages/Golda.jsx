@@ -6,11 +6,12 @@ import { useRole } from 'lib/roleContext';
 import { t, tl, fmtDateTime } from 'lib/i18n';
 import { PageHeader, Skeleton, Empty, ChipGroup, Field, toast, useConfirm } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
-import DocViewer from 'components/DocViewer';
+import DocViewer, { FileGlyph, fmtFileSize } from 'components/DocViewer';
 import { DEAL_STAGE_LABELS } from '@goldas/domain';
 import {
   PHYSICAL, listenGoldaAudit, undoGoldaAction, sendToGolda, listenInboxMessage, listenGoldaThread, sessionKeyFor,
   listenMyUser, saveMyPrefs, listenMyDelivery, listenWhatsappMeta, sendGoldaFeedback, enableVoiceNotes, checkVoiceNotes,
+  attachForGolda, goldaFileProblem, GOLDA_FILE_ACCEPT,
 } from 'data/golda';
 
 // Golda's area, three tabs. "Chat" talks to the same Golda as WhatsApp (and
@@ -83,7 +84,7 @@ export default function Golda() {
           ))}
         </div>
       </PageHeader>
-      {tab === 'chat' && <Chat me={me} email={email} name={name} prefill={location.state?.prefill} onPrefilled={() => navigate(location.pathname, { replace: true, state: {} })} />}
+      {tab === 'chat' && <Chat me={me} email={email} name={name} canAttach={canEdit} prefill={location.state?.prefill} onPrefilled={() => navigate(location.pathname, { replace: true, state: {} })} />}
       {tab === 'actions' && <Actions email={email} canEdit={canEdit} />}
       {tab === 'settings' && <Settings me={me} email={email} />}
     </div>
@@ -91,7 +92,25 @@ export default function Golda() {
 }
 
 // ── Chat ─────────────────────────────────────────────────────────
-function Chat({ me, email, name, prefill, onPrefilled }) {
+// The paper clip, on the app icon set's 16×16 grid and stroke (components/ui/Icons.jsx).
+const Clip = () => (
+  <svg width={15} height={15} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+    <path d="M13 7.4 8.1 12.3a3.1 3.1 0 0 1-4.4-4.4l5.1-5.1a2.05 2.05 0 0 1 2.9 2.9L6.6 10.8a1 1 0 0 1-1.45-1.45l4.6-4.6" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+// One file chip: its kind's icon and its name (a spreadsheet Golda made shows a grid).
+function FileChip({ f, onClick }) {
+  return (
+    <button type="button" className="chip" onClick={onClick} title={f.name}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%', minWidth: 0 }}>
+      <FileGlyph file={f} />
+      <span dir="auto" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{f.name}</span>
+    </button>
+  );
+}
+
+function Chat({ me, email, name, canAttach = false, prefill, onPrefilled }) {
   const key = useMemo(() => (me ? sessionKeyFor({ ...me, email }) : null), [me, email]);
   const [history, setHistory] = useState(null);
   const [pending, setPending] = useState([]);     // messages sent from here and not yet in the thread
@@ -99,8 +118,12 @@ function Chat({ me, email, name, prefill, onPrefilled }) {
   const [sending, setSending] = useState(false);
   const [rated, setRated] = useState({});        // answer id → 1 | -1 (my 👍/👎 this visit)
   const [docs, setDocs] = useState(null);        // documents Golda attached, open in the viewer
+  // A file picked with the paper clip: saved at once, sent with the next message.
+  // { key, name, type, size, state: 'uploading' | 'ready', ref }
+  const [attached, setAttached] = useState(null);
   const endRef = useRef(null);
   const taRef = useRef(null);
+  const fileRef = useRef(null);
 
   useEffect(() => { if (key) return listenGoldaThread(key, setHistory); }, [key]);
   useEffect(() => { if (prefill) { setText(prefill); onPrefilled?.(); setTimeout(() => taRef.current?.focus(), 50); } }, [prefill]); // eslint-disable-line
@@ -123,7 +146,7 @@ function Chat({ me, email, name, prefill, onPrefilled }) {
   const items = useMemo(() => {
     const out = (history || []).map((h, i) => ({ id: `h${i}`, role: h.role, text: h.text, at: h.at, channel: h.channel, buttons: h.buttons, files: h.files, answerId: h.role === 'assistant' ? h.id : null }));
     for (const p of pending) {
-      out.push({ id: p.id, role: 'user', text: p.text, at: p.sentAt, mine: true });
+      out.push({ id: p.id, role: 'user', text: p.text, at: p.sentAt, mine: true, files: p.files });
       if (p.state === 'done' || p.state === 'error' || p.state === 'reply_pending') out.push({ id: `${p.id}_r`, role: 'assistant', text: p.reply || (t('Something went wrong.')), at: p.sentAt + 1, error: p.state === 'error', buttons: p.buttons, files: p.files, answerId: p.state === 'error' ? null : p.id });
       else out.push({ id: `${p.id}_typing`, role: 'assistant', typing: true, at: p.sentAt + 1 });
     }
@@ -132,13 +155,28 @@ function Chat({ me, email, name, prefill, onPrefilled }) {
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [items.length]);
 
+  const pick = (file) => {
+    if (!file) return;
+    const problem = goldaFileProblem(file);
+    if (problem === 'type') { toast.error(t('Golda reads PDF, Word and photo files.')); return; }
+    if (problem === 'size') { toast.error(t('The file is too large: up to 15 MB.')); return; }
+    const key = `${Date.now()}_${file.name}`;
+    setAttached({ key, name: file.name, type: file.type, size: file.size, state: 'uploading' });
+    attachForGolda(file)
+      .then((ref) => setAttached((a) => (a?.key === key ? { ...a, state: 'ready', ref } : a)))
+      .catch(() => { setAttached((a) => (a?.key === key ? null : a)); toast.error(t('Could not attach the file.')); });
+  };
+
   const send = async (msg) => {
     const body = String(msg ?? text).trim();
-    if (!body || sending) return;
+    const file = attached?.state === 'ready' ? attached.ref : null;
+    if ((!body && !file) || sending || attached?.state === 'uploading') return;
     setSending(true); setText('');
     try {
-      const id = await sendToGolda(body);
-      setPending((list) => [...list, { id, text: body, sentAt: Date.now(), state: 'queued' }]);
+      const id = await sendToGolda(body, file?.fileId);
+      const files = file ? [{ fileId: file.fileId, name: file.name, type: file.type, size: file.size }] : undefined;
+      setPending((list) => [...list, { id, text: body, files, sentAt: Date.now(), state: 'queued' }]);
+      if (file) setAttached(null);
     } catch (e) {
       toast.error(e.message || t('Could not send.'));
       setText(body);
@@ -185,14 +223,40 @@ function Chat({ me, email, name, prefill, onPrefilled }) {
           {QUICK.map((q) => <button key={q} type="button" className="chip" onClick={() => send(q)}>{q}</button>)}
         </div>
       )}
-      <form onSubmit={(e) => { e.preventDefault(); send(); }} style={{ display: 'flex', gap: 8, padding: 12, borderTop: '1px solid var(--rule)', alignItems: 'flex-end' }}>
-        <textarea ref={taRef} value={text} onChange={(e) => setText(e.target.value)} rows={1} placeholder={t('Write to Golda…')}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-          style={{ minHeight: 42, maxHeight: 140, resize: 'none', flex: 1 }} />
-        <button type="submit" className="btn btn-primary" disabled={!text.trim() || sending} style={{ height: 42 }}>
-          <Icon name="chat" size={12} /><span className="btn-text">{t('Send')}</span>
-        </button>
+      <form onSubmit={(e) => { e.preventDefault(); send(); }} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, borderTop: '1px solid var(--rule)' }}>
+        {attached && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, fontSize: 12, color: 'var(--text-3)' }}>
+            <span className="chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%', minWidth: 0, cursor: 'default' }}>
+              {attached.state === 'uploading' ? <span className="spinner" style={{ width: 12, height: 12 }} aria-hidden="true" /> : <FileGlyph file={attached} />}
+              <span dir="auto" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{attached.name}</span>
+              <span style={{ flexShrink: 0, color: 'var(--text-3)' }}>{attached.state === 'uploading' ? t('Uploading...') : <bdi dir="ltr">{fmtFileSize(attached.size)}</bdi>}</span>
+              <button type="button" onClick={() => setAttached(null)} aria-label={t('Remove')} title={t('Remove')}
+                style={{ background: 'none', border: 'none', padding: 0, marginInlineStart: 2, cursor: 'pointer', color: 'inherit', display: 'inline-flex' }}>
+                <Icon name="close" size={12} />
+              </button>
+            </span>
+          </div>
+        )}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+          {canAttach && (
+            <>
+              <input ref={fileRef} type="file" accept={GOLDA_FILE_ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; pick(f); }} />
+              <button type="button" className="btn btn-ghost btn-icon" onClick={() => fileRef.current?.click()} disabled={sending || attached?.state === 'uploading'}
+                aria-label={t('Attach a file')} title={t('Attach a file (PDF, Word or photo)')} style={{ height: 42, flexShrink: 0 }}>
+                <Clip />
+              </button>
+            </>
+          )}
+          <textarea ref={taRef} value={text} onChange={(e) => setText(e.target.value)} rows={1} placeholder={attached ? t('Add a few words, or just send') : t('Write to Golda…')}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
+            style={{ minHeight: 42, maxHeight: 140, resize: 'none', flex: 1, minWidth: 0 }} />
+          <button type="submit" className="btn btn-primary" disabled={(!text.trim() && attached?.state !== 'ready') || sending || attached?.state === 'uploading'} style={{ height: 42, flexShrink: 0 }}>
+            <Icon name="chat" size={12} /><span className="btn-text">{t('Send')}</span>
+          </button>
+        </div>
       </form>
+      {/* Files stay inside the app: base64 data, turned into a Blob URL by the viewer, never opened in a new tab. */}
+      {docs && <DocViewer files={docs.files} initialIndex={docs.idx} title={t('Attachments')} onClose={() => setDocs(null)} />}
     </div>
   );
 }
@@ -233,14 +297,8 @@ function Bubble({ m, rating = 0, onRate = null, onOpenFile = null }) {
       }}>
         {m.typing ? <Typing /> : <Rich text={m.text} />}
         {!m.typing && Array.isArray(m.files) && m.files.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-            {m.files.map((f, i) => (
-              <button key={f.fileId || i} type="button" className="chip" onClick={() => onOpenFile?.(i)} title={f.name}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%', minWidth: 0 }}>
-                <span aria-hidden="true">{f.type?.startsWith('image/') ? '🖼️' : '📄'}</span>
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{f.name}</span>
-              </button>
-            ))}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: m.text ? 8 : 0, whiteSpace: 'normal' }}>
+            {m.files.map((f, i) => <FileChip key={f.fileId || i} f={f} onClick={() => onOpenFile?.(i)} />)}
           </div>
         )}
         {!m.typing && Array.isArray(m.files) && m.files.filter((f) => f.graphic && f.caption).map((f, i) => <GraphicCaption key={f.fileId || i} caption={f.caption} />)}

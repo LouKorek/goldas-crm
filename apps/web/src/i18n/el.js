@@ -2541,6 +2541,19 @@ const EL = {
   "The window category is the player's (men or women).": "Η κατηγορία της περιόδου είναι αυτή του παίκτη (άνδρες ή γυναίκες).",
   "Estimate only. Not a legal determination.": "Μόνο εκτίμηση. Δεν αποτελεί νομική κρίση.",
   // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Υπολογιστικό φύλλο Excel",
+  "Word document": "Έγγραφο Word",
+  "PDF document": "Έγγραφο PDF",
+  "{ext} file": "Αρχείο {ext}",
+  "Loading file…": "Φόρτωση αρχείου…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Αυτό το αρχείο ανοίγει στο Excel ή στα Υπολογιστικά φύλλα Google. Κατεβάστε το ή μοιραστείτε το σε άλλη εφαρμογή.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Αυτό το αρχείο δεν μπορεί να εμφανιστεί εδώ. Κατεβάστε το ή μοιραστείτε το σε άλλη εφαρμογή.",
+  "Golda reads PDF, Word and photo files.": "Η Γκόλντα διαβάζει αρχεία PDF, Word και φωτογραφίες.",
+  "The file is too large: up to 15 MB.": "Το αρχείο είναι πολύ μεγάλο: έως 15 MB.",
+  "Could not attach the file.": "Δεν ήταν δυνατή η επισύναψη του αρχείου.",
+  "Attach a file": "Επισύναψη αρχείου",
+  "Attach a file (PDF, Word or photo)": "Επισύναψη αρχείου (PDF, Word ή φωτογραφία)",
+  "Add a few words, or just send": "Προσθέστε λίγα λόγια ή απλώς στείλτε",
 };
 
 export default EL;

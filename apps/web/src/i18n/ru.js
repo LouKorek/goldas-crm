@@ -2509,6 +2509,19 @@ const RU = {
   "The window category is the player's (men or women).": "Категория окна определяется игроком (мужчины или женщины).",
   "Estimate only. Not a legal determination.": "Только оценка. Не является юридическим заключением.",
   // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Таблица Excel",
+  "Word document": "Документ Word",
+  "PDF document": "Документ PDF",
+  "{ext} file": "Файл {ext}",
+  "Loading file…": "Загрузка файла…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Этот файл открывается в Excel или Google Таблицах. Скачайте его или поделитесь им в другом приложении.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Этот файл нельзя показать здесь. Скачайте его или поделитесь им в другом приложении.",
+  "Golda reads PDF, Word and photo files.": "Голда читает файлы PDF, Word и фотографии.",
+  "The file is too large: up to 15 MB.": "Файл слишком большой: не более 15 MB.",
+  "Could not attach the file.": "Не удалось прикрепить файл.",
+  "Attach a file": "Прикрепить файл",
+  "Attach a file (PDF, Word or photo)": "Прикрепить файл (PDF, Word или фото)",
+  "Add a few words, or just send": "Добавьте пару слов или просто отправьте",
 };
 
 export default RU;
