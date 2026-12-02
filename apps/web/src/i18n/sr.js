@@ -1424,6 +1424,8 @@ const SR = {
   'Reviews': 'Pregledi',
   'Deal work': 'Rad na poslovima',
   'Other work': 'Drugi rad',
+  'Projects': 'Projekti',
+  'Call recordings': 'Snimci poziva',
   'Daily ceiling, in dollars': 'Dnevni plafon, u dolarima',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Od 0 do {max}. Na 0 Golda sama ne započinje nikakav rad.',
   'Enter a number from 0 to {max}.': 'Unesite broj od 0 do {max}.',
@@ -2483,6 +2485,8 @@ const SR = {
   "Attach a file": "Priloži datoteku",
   "Attach a file (PDF, Word or photo)": "Priloži datoteku (PDF, Word ili fotografija)",
   "Add a few words, or just send": "Dodajte nekoliko reči ili samo pošaljite",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default SR;

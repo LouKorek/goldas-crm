@@ -1485,6 +1485,8 @@ const FA = {
   'Reviews': 'بازبینی‌ها',
   'Deal work': 'کار روی معاملات',
   'Other work': 'کارهای دیگر',
+  'Projects': 'پروژه‌ها',
+  'Call recordings': 'ضبط تماس‌ها',
   'Daily ceiling, in dollars': 'سقف روزانه، به دلار',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'از 0 تا {max}. در 0 گلدا خودش هیچ کاری آغاز نمی‌کند.',
   'Enter a number from 0 to {max}.': 'عددی از 0 تا {max} وارد کنید.',
@@ -2553,6 +2555,8 @@ const FA = {
   "Attach a file": "پیوست فایل",
   "Attach a file (PDF, Word or photo)": "پیوست فایل (PDF، Word یا عکس)",
   "Add a few words, or just send": "چند کلمه اضافه کنید، یا همین‌طور بفرستید",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default FA;

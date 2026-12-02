@@ -25,12 +25,14 @@ const ORDER = ['job_failed', 'payment_late', 'sync_mismatch', 'deal_stale', 'con
 const line = (a) => `• ${a.subject.name}: ${a.proof.he}${a.dueDate && a.type !== 'birthday' ? ` (${fmtDate(a.dueDate)})` : ''}`;
 
 /**
- * buildBriefing({ name, alerts, games, goldaActions, now })
+ * buildBriefing({ name, alerts, games, goldaActions, projects, now })
  *   alerts        the engine's alert list (matches included; they go under "today")
  *   games         [{ date, time, title, sub }] today's matches and trainings, sorted
  *   goldaActions  how many changes Golda made in the last 24 hours
+ *   projects      [{ id, title, moved[], waiting[], quiet }] the person's projects with
+ *                 something to say (lib/golda-project-run.js forBriefing); no section when empty
  */
-function buildBriefing({ name = 'לו', alerts = [], games = [], goldaActions = 0, now = new Date() }) {
+function buildBriefing({ name = 'לו', alerts = [], games = [], goldaActions = 0, projects = [], now = new Date() }) {
   const today = israelDate(now);
   const out = [`*בוקר טוב, ${name}* ☀️ ${fmtDate(today)}`];
   const todays = games.filter((g) => g.date === today);
@@ -49,6 +51,15 @@ function buildBriefing({ name = 'לו', alerts = [], games = [], goldaActions = 
       out.push(`_${SECTION[type]}_`);
       for (const a of list.slice(0, 5)) out.push(line(a));
       if (list.length > 5) out.push(`…ועוד ${list.length - 5}`);
+    }
+  }
+  const told = (Array.isArray(projects) ? projects : []).filter((p) => p && ((p.moved || []).length || (p.waiting || []).length || p.quiet));
+  if (told.length) {
+    out.push('', '*פרויקטים:*');
+    for (const p of told.slice(0, 6)) {
+      out.push(`_${p.title}_`);
+      for (const l of [...(p.moved || []), ...(p.waiting || [])].slice(0, 6)) out.push(`• ${l}`);
+      if (p.quiet && !(p.moved || []).length && !(p.waiting || []).length) out.push('• שבוע בלי תזוזה');
     }
   }
   out.push('', goldaActions ? `ב-24 השעות האחרונות ביצעתי ${goldaActions === 1 ? 'שינוי אחד' : `${goldaActions} שינויים`} במערכת.` : 'ב-24 השעות האחרונות לא ביצעתי שינויים במערכת.');

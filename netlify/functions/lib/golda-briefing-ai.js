@@ -14,7 +14,7 @@ const { model: MODEL, effort: EFFORT } = effortForTask('briefing');
 const MAX_TOKENS = 16000;
 const APP_LINK = 'https://goldas-crm.netlify.app/home/today';
 
-const SYSTEM = [
+const SYSTEM_LINES = [
   "You are Golda (גולדה), the assistant of Gold A&S, a football players' agency in Israel. You write the agent's morning WhatsApp briefing in Hebrew, female voice.",
   'You get the facts as JSON. Use only these facts; never invent a player, a game, a number or a date.',
   'Write it organized and easy to scan on a phone:',
@@ -30,7 +30,17 @@ const SYSTEM = [
   `10. The last line: הכל בבית: ${APP_LINK}`,
   'WhatsApp formatting only: *bold* for section titles, • for items, no markdown headings, no tables. Short lines. No greeting beyond the first line, no sign-off.',
   'Use what you remember (the memories) to decide what matters to this person, but do not quote them.',
-].join('\n');
+];
+const SYSTEM = SYSTEM_LINES.join('\n');
+// Wave 3: the person's projects (lib/golda-project-run.js forBriefing), a numbered
+// section of its own before the last line, in the prompt only when there are any.
+const PROJECTS_LINE = '10. *פרויקטים:* (projects: what moved, what waits for the agent) for each project in projects, its title, then what moved and what waits for the agent, short; a project with quiet true and nothing else gets one line that nothing moved this week. Only these facts, never a step that is not in them.';
+
+/** The prompt for these facts: the projects section only when there are projects. */
+function systemFor(facts = {}) {
+  if (!Array.isArray(facts.projects) || !facts.projects.length) return SYSTEM;
+  return SYSTEM_LINES.flatMap((l) => (l.startsWith('10. The last line') ? [PROJECTS_LINE, l.replace(/^10\./, '11.')] : [l])).join('\n');
+}
 
 const firstLine = (name, today) => `*בוקר טוב, ${name}* ☀️ ${fmtDate(today)}`;
 
@@ -47,7 +57,7 @@ function shapeBriefing(text, name, today) {
 }
 
 /** The facts the model sees, kept small. */
-function briefingFacts({ name, today, games = [], alerts = [], changes24h = [], deals = [], requirements = [], memories = [], opportunities = [], weekAhead = [], transferWindows = null }) {
+function briefingFacts({ name, today, games = [], alerts = [], changes24h = [], deals = [], requirements = [], memories = [], opportunities = [], weekAhead = [], transferWindows = null, projects = [] }) {
   const openDeals = deals.filter((d) => !d.closedAt && !isClosedStage(d.stage));
   const openReqs = requirements.filter((r) => (r.status || 'open') === 'open');
   return {
@@ -70,6 +80,13 @@ function briefingFacts({ name, today, games = [], alerts = [], changes24h = [], 
     } : null,
     opportunities: opportunities.slice(0, 5).map((o) => ({ player: o.player, club: o.club, position: o.position || '', score: o.score, why: String(o.why || '').slice(0, 300), playerStage: o.stage || '' })),
     memories: memories.slice(0, 40).map((m) => (m.about ? `(${m.about}) ${m.text}` : m.text)),
+    // Wave 3: only when a project has something to say; absent otherwise, so the facts are as they were.
+    ...(Array.isArray(projects) && projects.length ? { projects: projects.slice(0, 10).map((p) => ({
+      title: String(p.title || '').slice(0, 120),
+      moved: (Array.isArray(p.moved) ? p.moved : []).slice(0, 8).map((x) => String(x).slice(0, 200)),
+      waiting: (Array.isArray(p.waiting) ? p.waiting : []).slice(0, 8).map((x) => String(x).slice(0, 200)),
+      quiet: Boolean(p.quiet),
+    })) } : {}),
   };
 }
 
@@ -83,14 +100,15 @@ async function writeBriefing(opts) {
   if (!client && !process.env.ANTHROPIC_API_KEY) return { text: fallbackText, ai: false, reason: 'no ANTHROPIC_API_KEY' };
   try {
     const anthropic = client || new (require('@anthropic-ai/sdk'))();
+    const facts = briefingFacts(opts);
     const msg = await anthropic.beta.messages.stream({
       model: MODEL,
       max_tokens: MAX_TOKENS,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       output_config: { effort: EFFORT },
-      system: SYSTEM,
-      messages: [{ role: 'user', content: `First line: ${firstLine(name, today)}\n\nFacts:\n${JSON.stringify(briefingFacts(opts))}` }],
+      system: systemFor(facts),
+      messages: [{ role: 'user', content: `First line: ${firstLine(name, today)}\n\nFacts:\n${JSON.stringify(facts)}` }],
     }).finalMessage();
     await cost.record(db, { kind: 'briefing', model: MODEL, usage: msg.usage });
     const text = (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
@@ -150,4 +168,4 @@ function buildRecap(name, f, quality = null) {
   return lines.join('\n');
 }
 
-module.exports = { writeBriefing, shapeBriefing, briefingFacts, firstLine, writeRecap, buildRecap, recapFirstLine, APP_LINK, MODEL, EFFORT };
+module.exports = { writeBriefing, shapeBriefing, briefingFacts, systemFor, SYSTEM, firstLine, writeRecap, buildRecap, recapFirstLine, APP_LINK, MODEL, EFFORT };

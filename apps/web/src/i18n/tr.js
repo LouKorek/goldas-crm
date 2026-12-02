@@ -1485,6 +1485,8 @@ const TR = {
   'Reviews': 'İncelemeler',
   'Deal work': 'Anlaşma çalışmaları',
   'Other work': 'Diğer işler',
+  'Projects': 'Projeler',
+  'Call recordings': 'Arama kayıtları',
   'Daily ceiling, in dollars': 'Günlük tavan (dolar)',
   'From 0 to {max}. At 0 Golda starts no work by herself.': '0 ile {max} arası. 0\'da Golda kendiliğinden hiçbir iş başlatmaz.',
   'Enter a number from 0 to {max}.': '0 ile {max} arasında bir sayı girin.',
@@ -2553,6 +2555,8 @@ const TR = {
   "Attach a file": "Dosya ekle",
   "Attach a file (PDF, Word or photo)": "Dosya ekle (PDF, Word veya fotoğraf)",
   "Add a few words, or just send": "Birkaç kelime ekleyin ya da doğrudan gönderin",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default TR;

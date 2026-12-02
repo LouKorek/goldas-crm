@@ -1424,6 +1424,8 @@ const CS = {
   'Reviews': 'Přehledy',
   'Deal work': 'Práce na obchodech',
   'Other work': 'Jiná práce',
+  'Projects': 'Projekty',
+  'Call recordings': 'Nahrávky hovorů',
   'Daily ceiling, in dollars': 'Denní strop, v dolarech',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Od 0 do {max}. Při 0 Golda sama nezahajuje žádnou práci.',
   'Enter a number from 0 to {max}.': 'Zadejte číslo od 0 do {max}.',
@@ -2483,6 +2485,8 @@ const CS = {
   "Attach a file": "Připojit soubor",
   "Attach a file (PDF, Word or photo)": "Připojit soubor (PDF, Word nebo fotka)",
   "Add a few words, or just send": "Přidejte pár slov, nebo rovnou odešlete",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default CS;

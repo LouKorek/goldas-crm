@@ -230,7 +230,7 @@ const Gauge = (props) => <Card><GaugeBody {...props} /></Card>;
 // the other. The numbers come from the golda-cost function; the ceiling is
 // the one thing set here.
 const usd = (n) => `$${(Number(n) || 0).toFixed(2)}`;
-const COST_KINDS = [['chat', 'Chats'], ['factcheck', 'Fact checks'], ['briefing', 'Briefings'], ['scouting', 'Scouting'], ['radar', 'Radar'], ['research', 'Research'], ['review', 'Reviews'], ['deal', 'Deal work'], ['eval', 'Nightly quality test'], ['other', 'Other work']];
+const COST_KINDS = [['chat', 'Chats'], ['factcheck', 'Fact checks'], ['briefing', 'Briefings'], ['scouting', 'Scouting'], ['radar', 'Radar'], ['research', 'Research'], ['review', 'Reviews'], ['deal', 'Deal work'], ['eval', 'Nightly quality test'], ['project', 'Projects'], ['transcribe', 'Call recordings'], ['other', 'Other work']];
 const WIDE = { gridColumn: '1 / -1' };
 const CostRow = ({ label, value, note, strong, first }) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, padding: '6px 0', borderTop: first ? 'none' : '1px solid var(--rule)', fontSize: 12.5 }}>

@@ -1484,6 +1484,8 @@ const HE = {
   'Reviews': 'סקירות',
   'Deal work': 'עבודה על עסקאות',
   'Other work': 'עבודה אחרת',
+  'Projects': 'פרויקטים',
+  'Call recordings': 'הקלטות שיחה',
   'Daily ceiling, in dollars': 'תקרה יומית, בדולרים',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'בין 0 ל-{max}. ב-0 גולדה לא מתחילה שום עבודה לבד.',
   'Enter a number from 0 to {max}.': 'יש להזין מספר בין 0 ל-{max}.',
@@ -2552,6 +2554,8 @@ const HE = {
   "Attach a file": "צירוף קובץ",
   "Attach a file (PDF, Word or photo)": "צירוף קובץ (PDF, Word או תמונה)",
   "Add a few words, or just send": "אפשר להוסיף כמה מילים, או פשוט לשלוח",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default HE;

@@ -1424,6 +1424,8 @@ const JA = {
   "Reviews": "レビュー",
   "Deal work": "案件の作業",
   "Other work": "その他の作業",
+  "Projects": "プロジェクト",
+  "Call recordings": "通話録音",
   "Daily ceiling, in dollars": "1日の上限（ドル）",
   "From 0 to {max}. At 0 Golda starts no work by herself.": "0から{max}まで。0の場合、ゴルダは自分から作業を始めません。",
   "Enter a number from 0 to {max}.": "0から{max}までの数値を入力してください。",
@@ -2483,6 +2485,8 @@ const JA = {
   "Attach a file": "ファイルを添付",
   "Attach a file (PDF, Word or photo)": "ファイルを添付（PDF、Word、写真）",
   "Add a few words, or just send": "ひとこと添えるか、そのまま送信",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default JA;

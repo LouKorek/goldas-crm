@@ -1424,6 +1424,8 @@ const KO = {
   "Reviews": "검토",
   "Deal work": "거래 작업",
   "Other work": "기타 작업",
+  "Projects": "프로젝트",
+  "Call recordings": "통화 녹음",
   "Daily ceiling, in dollars": "일일 한도(달러)",
   "From 0 to {max}. At 0 Golda starts no work by herself.": "0부터 {max}까지. 0이면 골다는 스스로 작업을 시작하지 않습니다.",
   "Enter a number from 0 to {max}.": "0부터 {max} 사이의 숫자를 입력하세요.",
@@ -2483,6 +2485,8 @@ const KO = {
   "Attach a file": "파일 첨부",
   "Attach a file (PDF, Word or photo)": "파일 첨부 (PDF, Word 또는 사진)",
   "Add a few words, or just send": "몇 마디 덧붙이거나 그대로 보내세요",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default KO;

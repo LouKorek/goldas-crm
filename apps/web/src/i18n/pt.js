@@ -1486,6 +1486,8 @@ const PT = {
   'Reviews': 'Revisões',
   'Deal work': 'Trabalho em negociações',
   'Other work': 'Outros trabalhos',
+  'Projects': 'Projetos',
+  'Call recordings': 'Gravações de chamadas',
   'Daily ceiling, in dollars': 'Teto diário, em dólares',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'De 0 a {max}. Em 0, a Golda não inicia nenhum trabalho sozinha.',
   'Enter a number from 0 to {max}.': 'Digite um número de 0 a {max}.',
@@ -2554,6 +2556,8 @@ const PT = {
   "Attach a file": "Anexar um arquivo",
   "Attach a file (PDF, Word or photo)": "Anexar um arquivo (PDF, Word ou foto)",
   "Add a few words, or just send": "Acrescente algumas palavras, ou apenas envie",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default PT;

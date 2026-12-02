@@ -1424,6 +1424,8 @@ const ZH = {
   "Reviews": "复盘",
   "Deal work": "交易工作",
   "Other work": "其他工作",
+  "Projects": "项目",
+  "Call recordings": "通话录音",
   "Daily ceiling, in dollars": "每日上限（美元）",
   "From 0 to {max}. At 0 Golda starts no work by herself.": "0 到 {max}。为 0 时戈尔达不会自主发起任何工作。",
   "Enter a number from 0 to {max}.": "请输入 0 到 {max} 之间的数字。",
@@ -2483,6 +2485,8 @@ const ZH = {
   "Attach a file": "附加文件",
   "Attach a file (PDF, Word or photo)": "附加文件（PDF、Word 或照片）",
   "Add a few words, or just send": "添加几句话，或直接发送",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default ZH;

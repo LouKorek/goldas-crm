@@ -1485,6 +1485,8 @@ const ES = {
   'Reviews': 'Revisiones',
   'Deal work': 'Trabajo en operaciones',
   'Other work': 'Otro trabajo',
+  'Projects': 'Proyectos',
+  'Call recordings': 'Grabaciones de llamadas',
   'Daily ceiling, in dollars': 'Tope diario, en dólares',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'De 0 a {max}. Con 0, Golda no inicia ningún trabajo por su cuenta.',
   'Enter a number from 0 to {max}.': 'Introduce un número de 0 a {max}.',
@@ -2553,6 +2555,8 @@ const ES = {
   "Attach a file": "Adjuntar un archivo",
   "Attach a file (PDF, Word or photo)": "Adjuntar un archivo (PDF, Word o foto)",
   "Add a few words, or just send": "Añade unas palabras, o envíalo tal cual",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default ES;

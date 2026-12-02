@@ -1486,6 +1486,8 @@ const DE = {
   'Reviews': 'Prüfungen',
   'Deal work': 'Arbeit an Deals',
   'Other work': 'Sonstige Arbeit',
+  'Projects': 'Projekte',
+  'Call recordings': 'Anrufaufnahmen',
   'Daily ceiling, in dollars': 'Tägliche Obergrenze, in Dollar',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Von 0 bis {max}. Bei 0 startet Golda keine Arbeit von selbst.',
   'Enter a number from 0 to {max}.': 'Geben Sie eine Zahl von 0 bis {max} ein.',
@@ -2554,6 +2556,8 @@ const DE = {
   "Attach a file": "Datei anhängen",
   "Attach a file (PDF, Word or photo)": "Datei anhängen (PDF, Word oder Foto)",
   "Add a few words, or just send": "Ein paar Worte dazu, oder einfach senden",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default DE;

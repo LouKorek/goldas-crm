@@ -1485,6 +1485,8 @@ const AR = {
   'Reviews': 'المراجعات',
   'Deal work': 'العمل على الصفقات',
   'Other work': 'عمل آخر',
+  'Projects': 'المشاريع',
+  'Call recordings': 'تسجيلات المكالمات',
   'Daily ceiling, in dollars': 'السقف اليومي، بالدولار',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'من 0 إلى {max}. عند 0 لا تبدأ غولدا أي عمل بنفسها.',
   'Enter a number from 0 to {max}.': 'أدخل رقمًا من 0 إلى {max}.',
@@ -2553,6 +2555,8 @@ const AR = {
   "Attach a file": "إرفاق ملف",
   "Attach a file (PDF, Word or photo)": "إرفاق ملف (PDF أو Word أو صورة)",
   "Add a few words, or just send": "أضف بضع كلمات، أو أرسل مباشرةً",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default AR;

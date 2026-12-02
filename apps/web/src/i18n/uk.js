@@ -1457,6 +1457,8 @@ const UK = {
   'Reviews': 'Огляди',
   'Deal work': 'Робота над угодами',
   'Other work': 'Інша робота',
+  'Projects': 'Проєкти',
+  'Call recordings': 'Записи дзвінків',
   'Daily ceiling, in dollars': 'Денний ліміт, у доларах',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Від 0 до {max}. При 0 Голда нічого не починає сама.',
   'Enter a number from 0 to {max}.': 'Введіть число від 0 до {max}.',
@@ -2522,6 +2524,8 @@ const UK = {
   "Attach a file": "Прикріпити файл",
   "Attach a file (PDF, Word or photo)": "Прикріпити файл (PDF, Word або фото)",
   "Add a few words, or just send": "Додайте кілька слів або просто надішліть",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default UK;

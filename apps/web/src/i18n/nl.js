@@ -1486,6 +1486,8 @@ const NL = {
   'Reviews': 'Controles',
   'Deal work': 'Werk aan deals',
   'Other work': 'Ander werk',
+  'Projects': 'Projecten',
+  'Call recordings': 'Gespreksopnamen',
   'Daily ceiling, in dollars': 'Dagelijks plafond, in dollars',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Van 0 tot {max}. Bij 0 start Golda zelf geen werk.',
   'Enter a number from 0 to {max}.': 'Voer een getal van 0 tot {max} in.',
@@ -2554,6 +2556,8 @@ const NL = {
   "Attach a file": "Bestand bijvoegen",
   "Attach a file (PDF, Word or photo)": "Bestand bijvoegen (pdf, Word of foto)",
   "Add a few words, or just send": "Voeg een paar woorden toe, of verstuur zo",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default NL;

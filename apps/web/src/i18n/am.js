@@ -1485,6 +1485,8 @@ const AM = {
   'Reviews': 'ግምገማዎች',
   'Deal work': 'የስምምነት ሥራ',
   'Other work': 'ሌላ ሥራ',
+  'Projects': 'ፕሮጀክቶች',
+  'Call recordings': 'የጥሪ ቅጂዎች',
   'Daily ceiling, in dollars': 'ዕለታዊ ጣሪያ፣ በዶላር',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'ከ0 እስከ {max}። በ0 ላይ ጎልዳ በራሷ ምንም ሥራ አትጀምርም።',
   'Enter a number from 0 to {max}.': 'ከ0 እስከ {max} ያለ ቁጥር ያስገቡ።',
@@ -2553,6 +2555,8 @@ const AM = {
   "Attach a file": "ፋይል አያይዝ",
   "Attach a file (PDF, Word or photo)": "ፋይል አያይዝ (PDF፣ Word ወይም ፎቶ)",
   "Add a few words, or just send": "ጥቂት ቃላት ያክሉ፣ ወይም በቀጥታ ይላኩ",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default AM;

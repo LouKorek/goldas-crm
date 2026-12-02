@@ -10,6 +10,9 @@
 // The same check wakes it with { task: 'player-sends' } when a message to a
 // connected player is due (lib/golda-player-sends.js), recorded the same way
 // as the job golda-player-sends.
+//
+// And with { task: 'projects' } when a project's web pass for clubs is queued
+// (wave 3, lib/golda-project-run.js runDue; a stub until package B).
 const { withAuth } = require('./lib/auth.js');
 const { runJob } = require('./lib/jobs.js');
 const { getDb } = require('./lib/firestore.js');
@@ -46,6 +49,7 @@ exports.handler = withAuth({ internal: true, action: 'manage_settings' }, async 
   try {
     const r = body.task === 'meeting-briefs' ? await meetingBriefs()
       : body.task === 'player-sends' ? await playerSends()
+      : body.task === 'projects' ? await require('./lib/golda-project-run.js').runDue({ db: getDb(), now: new Date() })
       : await runJob('golda-briefing', (job) => require('./golda-briefing.js')._internal.run(job, new Date()));
     return { statusCode: 200, body: JSON.stringify(r) };
   } catch (e) {

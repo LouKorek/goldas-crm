@@ -20,6 +20,8 @@ const { resolveSender, userForApp, sessionKey } = require('./golda-identity.js')
 const playerGolda = require('./golda-player.js');
 const playerSends = require('./golda-player-sends.js');
 const speech = require('./golda-speech.js');
+// Wave 3: a long call recording, transcribed for its own turn only (a stub until package C).
+const recording = require('./golda-recording.js');
 const { VOICE_UNAVAILABLE } = require('./golda-voice.js');
 const taps = require('./golda-taps.js');
 require('./golda-cleanup.js');   // registers the weekly cleanup card's taps (lib/golda-taps.js)
@@ -210,6 +212,8 @@ const APP_FILE_TYPES = {
   'application/pdf': 'document',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'document',
   'image/jpeg': 'image', 'image/png': 'image', 'image/webp': 'image', 'image/gif': 'image',
+  // Wave 3: a call recording uploaded in the app (none until lib/golda-recording.js names its types).
+  ...Object.fromEntries(recording.AUDIO_TYPES.map((t) => [t, 'audio'])),
 };
 const typeOfName = (name) => (/\.pdf$/i.test(name) ? 'application/pdf' : /\.docx$/i.test(name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : '');
 
@@ -317,7 +321,17 @@ async function processMessage(messageId) {
     const sentFiles = media && msg.channel === 'app' && msg.file ? [{ fileId: msg.file.fileId, name: msg.file.name, type: msg.file.type, size: msg.file.size }] : [];
     let text = msg.text;
     let voiceFailed = null;
-    if (msg.type === 'audio' && media) {
+    // A call recording (lib/golda-recording.js) before the voice-note branch: its words reach
+    // the agent as media.transcript for this turn only. Unlike a voice note, the transcript is
+    // never written to the inbox row, and the audio is not kept. A player's Golda takes none.
+    const rec = media && identity.role !== 'player'
+      ? await recording.intake({ db, msg, media, channel: msg.channel || 'whatsapp', identity })
+        .catch((e) => { console.error('[golda] recording intake failed:', e && e.message); return null; })
+      : null;
+    if (rec) {
+      text = rec.note;
+      media = { transcript: String(rec.transcript || ''), recording: rec.meta || {} };
+    } else if (msg.type === 'audio' && media) {
       const heard = await transcribeVoice(db, media);
       if (heard.text) {
         text = `🎤 ${heard.text}`;
@@ -366,7 +380,7 @@ async function processMessage(messageId) {
     const thread = await loadThread(sessRef, session, current);
     const topic = current === MAIN_TOPIC ? null : { name: current, ...topics[current], history: thread.history };
     let pendingDeletes = Array.isArray(session.pendingDeletes) ? session.pendingDeletes : (session.pendingDelete ? [session.pendingDelete] : []), changed = false, userText = text || '', agentUsage = null, outFiles = [];
-    let pendingOutreach, links = [], voice = null;
+    let pendingOutreach, pending, links = [], voice = null;
     if (direct !== null) reply = direct;
     else {
       // A long task gets one "still on it" line, so the writer knows it was received.
@@ -382,6 +396,7 @@ async function processMessage(messageId) {
         agentUsage = out.usage;
         outFiles = Array.isArray(out.files) ? out.files : [];
         pendingOutreach = out.pendingOutreach;
+        pending = out.pending;
         links = Array.isArray(out.links) ? out.links : [];
         voice = out.voice || null;
       } finally { if (ack) clearTimeout(ack); }
@@ -414,6 +429,11 @@ async function processMessage(messageId) {
     // A handled tap and its answer are part of the conversation too, so the next message is read with them in view.
     if (direct === null || (tap.handled && reply)) await thread.ref.set({ topic: current, history: [...thread.history, ...turn].slice(-HISTORY_KEEP), updatedAt: now }, { merge: true });
     await sessRef.set(patch, { merge: true });
+    // The drafts of wave 3 waiting for a yes (lib/golda-work.js), beside pendingOutreach. Written
+    // whole with update(), so a draft that was saved or dropped is gone (a merge would keep it);
+    // only when the agent ran and the bag changed.
+    const pendingNow = pendingWrite(session.pending, pending);
+    if (pendingNow) await sessRef.update({ pending: pendingNow });
 
     const done = { reply, buttons, menu: Boolean(list), changed, topic: current, files: fileRefs, links, voiced: Boolean(voice), doneAt: admin.firestore.FieldValue.serverTimestamp(), durationMs: Date.now() - t0,
       usage: agentUsage ? { ...agentUsage, model: MODEL } : null };
@@ -436,6 +456,16 @@ async function processMessage(messageId) {
     if (msg.channel !== 'app') await wa.sendText(msg.from, `${first}, נתקלתי בתקלה ולא ביצעתי את הבקשה. אפשר לנסות שוב בעוד דקה.`, msg.phoneId).catch(() => {});
     return { status: 200, body: 'failed' };
   }
+}
+
+/**
+ * The pending bag to write after a turn, or null when there is nothing to write:
+ * the agent did not run (after is not an object) or the bag is as it was.
+ */
+function pendingWrite(before, after) {
+  if (!after || typeof after !== 'object' || Array.isArray(after)) return null;
+  const was = before && typeof before === 'object' ? before : {};
+  return JSON.stringify(was) === JSON.stringify(after) ? null : after;
 }
 
 /** A reply that was computed but never delivered. */
@@ -468,4 +498,4 @@ function pickRetries(rows, now = Date.now(), { maxAttempts = 3, staleMs = LOCK_M
   });
 }
 
-module.exports = { processMessage, deliver, storeOutFile, loadOutFile, appAttachment, loadAppMedia, APP_FILE_TYPES, APP_FILE_MAX, pickRetries, topicCommand, findTopic, nextUsage, threadKey, parseButtons, isMenuCommand, inboundText, MENU_ROWS, ASSISTANT_NAME, DAILY_LIMIT };
+module.exports = { processMessage, pendingWrite, deliver, storeOutFile, loadOutFile, appAttachment, loadAppMedia, APP_FILE_TYPES, APP_FILE_MAX, pickRetries, topicCommand, findTopic, nextUsage, threadKey, parseButtons, isMenuCommand, inboundText, MENU_ROWS, ASSISTANT_NAME, DAILY_LIMIT };

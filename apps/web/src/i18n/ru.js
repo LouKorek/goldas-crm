@@ -1457,6 +1457,8 @@ const RU = {
   'Reviews': 'Обзоры',
   'Deal work': 'Работа по сделкам',
   'Other work': 'Другая работа',
+  'Projects': 'Проекты',
+  'Call recordings': 'Записи звонков',
   'Daily ceiling, in dollars': 'Дневной лимит, в долларах',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'От 0 до {max}. При 0 Голда ничего не начинает сама.',
   'Enter a number from 0 to {max}.': 'Введите число от 0 до {max}.',
@@ -2522,6 +2524,8 @@ const RU = {
   "Attach a file": "Прикрепить файл",
   "Attach a file (PDF, Word or photo)": "Прикрепить файл (PDF, Word или фото)",
   "Add a few words, or just send": "Добавьте пару слов или просто отправьте",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default RU;

@@ -1485,6 +1485,8 @@ const HI = {
   'Reviews': 'समीक्षाएँ',
   'Deal work': 'डील पर काम',
   'Other work': 'अन्य काम',
+  'Projects': 'प्रोजेक्ट',
+  'Call recordings': 'कॉल रिकॉर्डिंग',
   'Daily ceiling, in dollars': 'दैनिक सीमा, डॉलर में',
   'From 0 to {max}. At 0 Golda starts no work by herself.': '0 से {max} तक। 0 पर गोल्डा खुद कोई काम शुरू नहीं करती।',
   'Enter a number from 0 to {max}.': '0 से {max} तक की संख्या दर्ज करें।',
@@ -2553,6 +2555,8 @@ const HI = {
   "Attach a file": "फ़ाइल जोड़ें",
   "Attach a file (PDF, Word or photo)": "फ़ाइल जोड़ें (PDF, Word या फ़ोटो)",
   "Add a few words, or just send": "कुछ शब्द जोड़ें, या सीधे भेज दें",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default HI;

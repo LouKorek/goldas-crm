@@ -1486,6 +1486,8 @@ const EL = {
   'Reviews': 'Επισκοπήσεις',
   'Deal work': 'Εργασία σε συμφωνίες',
   'Other work': 'Άλλη εργασία',
+  'Projects': 'Έργα',
+  'Call recordings': 'Ηχογραφήσεις κλήσεων',
   'Daily ceiling, in dollars': 'Ημερήσιο όριο, σε δολάρια',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Από 0 έως {max}. Στο 0 η Γκόλντα δεν ξεκινά καμία εργασία μόνη της.',
   'Enter a number from 0 to {max}.': 'Εισαγάγετε αριθμό από 0 έως {max}.',
@@ -2554,6 +2556,8 @@ const EL = {
   "Attach a file": "Επισύναψη αρχείου",
   "Attach a file (PDF, Word or photo)": "Επισύναψη αρχείου (PDF, Word ή φωτογραφία)",
   "Add a few words, or just send": "Προσθέστε λίγα λόγια ή απλώς στείλτε",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default EL;

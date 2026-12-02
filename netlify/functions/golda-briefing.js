@@ -58,6 +58,8 @@ const { ensureTemplate, needsRecheck } = require('./lib/wa-templates.js');
 const { ownerOf, nudge } = require('./lib/golda-nudge.js');
 const { followSite, checkSiteCards } = require('./lib/golda-site-follow.js');
 const { askDaily } = require('./lib/golda-daily-question.js');
+// Wave 3: what each person's projects did since the last briefing (a stub until package B).
+const projectRun = require('./lib/golda-project-run.js');
 const { askMatches, askedMatchesOn } = require('./lib/golda-match-report.js');
 const { askMonthlyReports, remindedOn } = require('./lib/golda-monthly-report.js');
 const { offerGraphics } = require('./lib/golda-instagram.js');
@@ -273,13 +275,17 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
       if ((force || hour === u.briefingHour) && sent.briefings[u.email] !== today) {
         const games = [...todaysGames(data, today), ...todaysMeetings(data.meetings, data.players, today)]
           .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-        const fallbackText = buildBriefing({ name: first, alerts: r.alerts, games, goldaActions, now });
+        // Facts, not prose: a section of their own only when there is something to say (none while the stub answers []).
+        const projects = await projectRun.forBriefing({ db, user: u, now })
+          .then((list) => (Array.isArray(list) ? list : []))
+          .catch((e) => { job.note(`projects ${u.email} failed (${(e && (e.code || e.name)) || 'error'})`); return []; });
+        const fallbackText = buildBriefing({ name: first, alerts: r.alerts, games, goldaActions, projects, now });
         const changes24h = changesFrom(data.recent || [], { since: '24h', limit: 150 }, {}, now.getTime()).changes;
         const b = await (write || writeBriefing)({
           name: first, today, games, alerts: r.alerts, changes24h, deals: data.deals, requirements: data.requirements,
           opportunities: safeOpportunities(data, now),
           weekAhead: pro.israelClock(now).weekday === 0 ? safe(() => pro.weekAhead(data, now), []) : [],
-          transferWindows: windowsNow,
+          transferWindows: windowsNow, projects,
           memories: visibleMemories(data.memories || [], { email: u.email, phone: u.phone }), fallbackText, db,
         });
         if (!b.ai) job.note(`briefing ${u.email}: template (${b.reason})`);

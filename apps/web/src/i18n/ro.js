@@ -1486,6 +1486,8 @@ const RO = {
   'Reviews': 'Verificări',
   'Deal work': 'Lucru la tranzacții',
   'Other work': 'Altă muncă',
+  'Projects': 'Proiecte',
+  'Call recordings': 'Înregistrări ale apelurilor',
   'Daily ceiling, in dollars': 'Plafon zilnic, în dolari',
   'From 0 to {max}. At 0 Golda starts no work by herself.': 'Între 0 și {max}. La 0, Golda nu începe nicio muncă singură.',
   'Enter a number from 0 to {max}.': 'Introduceți un număr între 0 și {max}.',
@@ -2554,6 +2556,8 @@ const RO = {
   "Attach a file": "Atașați un fișier",
   "Attach a file (PDF, Word or photo)": "Atașați un fișier (PDF, Word sau fotografie)",
   "Add a few words, or just send": "Adăugați câteva cuvinte sau trimiteți direct",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default RO;

@@ -108,6 +108,7 @@ const MODEL = 'claude-opus-5-5';
 //   style        learning the YouTube channel's style (lib/youtube-style.js)
 //   factcheck    the second look at the facts of an answer before it goes out (lib/golda-factcheck.js)
 //   eval_grade   grading one answer of the nightly quality test (lib/golda-eval.js)
+//   project      a project's web pass for clubs, sources required (lib/golda-project-run.js)
 const TASK_EFFORT = {
   briefing: 'high',
   scouting: 'high',
@@ -120,6 +121,7 @@ const TASK_EFFORT = {
   style: 'high',
   factcheck: 'low',
   eval_grade: 'low',
+  project: 'medium',
 };
 
 /**

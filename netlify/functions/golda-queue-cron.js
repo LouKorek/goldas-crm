@@ -19,12 +19,18 @@
 // And for signed representation agreements: a signed PDF that could not be
 // filed at once, or an owner's notice still waiting, wakes
 // agreement-file-background (lib/agreements.js hasPending, three small queries).
+//
+// And for Golda's projects (wave 3): a web pass for clubs that waits in a
+// project (web.state 'queued') wakes golda-briefing-background with
+// { task: 'projects' } (lib/golda-project-run.js runDue). One small query, and
+// none at all while the projects are switched off (lib/golda-work.js WORK_READY).
 const { schedule } = require('@netlify/functions');
 const { getDb } = require('./lib/firestore.js');
 const { internalHeaders } = require('./lib/auth.js');
 const { pickRetries } = require('./lib/golda-worker.js');
 const { dueNow } = require('./lib/golda-meeting-brief.js');
 const playerSends = require('./lib/golda-player-sends.js');
+const { WORK_READY } = require('./lib/golda-work.js');
 
 /** Wakes the briefing worker when a meeting is coming up; never fails the queue check. */
 async function kickMeetingBriefs(db, base) {
@@ -85,6 +91,22 @@ async function kickAgreements(db, base) {
   }
 }
 
+/** Wakes the briefing worker when a project's web pass is queued; never fails the queue check. */
+async function kickProjects(db, base, { ready = WORK_READY } = {}) {
+  if (!ready) return 0;
+  try {
+    const queued = (await db.collection('golda_projects').where('web.state', '==', 'queued').limit(1).get()).docs.length;
+    if (!queued) return 0;
+    await fetch(`${base}/.netlify/functions/golda-briefing-background`, {
+      method: 'POST', headers: { 'content-type': 'application/json', ...(await internalHeaders('golda-projects')) }, body: JSON.stringify({ task: 'projects' }),
+    });
+    return queued;
+  } catch (e) {
+    console.error('[golda-queue] projects check failed:', e.message);
+    return 0;
+  }
+}
+
 exports.handler = schedule('*/10 * * * *', async () => {
   const db = getDb();
   const base = process.env.URL || 'https://goldas-crm.netlify.app';
@@ -92,6 +114,7 @@ exports.handler = schedule('*/10 * * * *', async () => {
   const pageNotices = await kickPageNotices(db, base);
   const agreementWork = await kickAgreements(db, base);
   const toPlayers = await kickPlayerSends(db, base);
+  const projects = await kickProjects(db, base);
   // And for research dossiers: a job still queued or running after twenty minutes
   // is sent to its worker again (lib/golda-research.js kickStuck; two small queries).
   await require('./lib/golda-research.js').kickStuck(db);
@@ -108,5 +131,7 @@ exports.handler = schedule('*/10 * * * *', async () => {
       if (res.ok || res.status === 202) kicked++;
     } catch (e) { console.error('[golda-queue] kick failed:', m.id, e.message); }
   }
-  return { statusCode: 200, body: `${rows.length} recent, ${retry.length} to retry, ${kicked} kicked, ${briefs} meeting brief(s) due, ${pageNotices} live page notice(s) waiting, agreements ${agreementWork ? 'kicked' : 'idle'}, ${toPlayers} player message(s) due` };
+  return { statusCode: 200, body: `${rows.length} recent, ${retry.length} to retry, ${kicked} kicked, ${briefs} meeting brief(s) due, ${pageNotices} live page notice(s) waiting, agreements ${agreementWork ? 'kicked' : 'idle'}, ${toPlayers} player message(s) due${projects ? ', projects kicked' : ''}` };
 });
+
+exports._internal = { kickProjects };

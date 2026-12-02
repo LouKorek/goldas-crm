@@ -39,15 +39,18 @@ const PRICES = {
   // What may answer instead when the first model declines (fallbacks: 'default').
   'claude-opus-5': { input: 5, output: 25, cacheRead: 0.50, cacheWrite: 6.25, cacheWrite1h: 10 },
   'claude-opus-4-8': { input: 5, output: 25, cacheRead: 0.50, cacheWrite: 6.25, cacheWrite1h: 10 },
+  // (wave 3) the transcription model of call recordings (lib/golda-recording.js): its row goes on this line, with its id and verified prices.
 };
 // One web search, whatever the model: $10 per 1,000 searches (same source).
 const WEB_SEARCH_USD = 10 / 1000;
 
 // factcheck: the second look at an answer's facts (lib/golda-factcheck.js), part of a conversation.
 // eval: the nightly quality test (lib/golda-eval.js), background like the others.
-const KINDS = ['chat', 'factcheck', 'briefing', 'scouting', 'radar', 'research', 'review', 'deal', 'eval', 'other'];
+// project: a project's web pass for clubs (lib/golda-project-run.js), background.
+// transcribe: a call recording turned into words (lib/golda-recording.js), part of a conversation.
+const KINDS = ['chat', 'factcheck', 'briefing', 'scouting', 'radar', 'research', 'review', 'deal', 'eval', 'project', 'transcribe', 'other'];
 // Never blocked: a person is waiting for the answer.
-const FOREGROUND = new Set(['chat', 'factcheck', 'briefing']);
+const FOREGROUND = new Set(['chat', 'factcheck', 'briefing', 'transcribe']);
 const isBackground = (kind) => !FOREGROUND.has(kind);
 
 const LEDGER = 'golda_cost';

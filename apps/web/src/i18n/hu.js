@@ -1424,6 +1424,8 @@ const HU = {
   'Reviews': 'Áttekintések',
   'Deal work': 'Munka az üzleteken',
   'Other work': 'Egyéb munka',
+  'Projects': 'Projektek',
+  'Call recordings': 'Hívásfelvételek',
   'Daily ceiling, in dollars': 'Napi plafon, dollárban',
   'From 0 to {max}. At 0 Golda starts no work by herself.': '0 és {max} között. 0 esetén Golda magától nem kezd munkába.',
   'Enter a number from 0 to {max}.': 'Adjon meg egy számot 0 és {max} között.',
@@ -2483,6 +2485,8 @@ const HU = {
   "Attach a file": "Fájl csatolása",
   "Attach a file (PDF, Word or photo)": "Fájl csatolása (PDF, Word vagy fotó)",
   "Add a few words, or just send": "Írjon pár szót, vagy küldje el így",
+  // wave3:projects: the projects keys (package D) go below this line, above the wave3:calls line.
+  // wave3:calls: the call recording keys (package D) go below this line.
 };
 
 export default HU;
