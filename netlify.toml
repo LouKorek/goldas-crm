@@ -15,21 +15,27 @@
   node_bundler = "esbuild"
   # The cover Golda draws for a YouTube video (lib/youtube-thumb.js) uses
   # resvg, which reads its .wasm file from its own package folder at run
-  # time, so the package travels whole instead of being bundled.
-  external_node_modules = ["@resvg/resvg-wasm"]
+  # time, so the package travels whole instead of being bundled. HarfBuzz
+  # (harfbuzzjs), which shapes and measures the text of Golda's pictures and
+  # documents (lib/golda-fonts.js), does the same with its hb.wasm.
+  external_node_modules = ["@resvg/resvg-wasm", "harfbuzzjs"]
 
 # The fonts and the mark the cover is drawn with go along with the one
-# function that draws it (it falls back to fetching them from the site).
+# function that draws it (it falls back to fetching them from the site), and
+# the fonts of the other scripts for a name in Cyrillic, Arabic, Chinese…
 [functions."youtube-upload-background"]
-  included_files = ["apps/web/public/fonts/*.ttf", "apps/web/public/brand-mark.png"]
+  included_files = ["apps/web/public/fonts/*.ttf", "apps/web/public/brand-mark.png", "netlify/functions/fonts/*"]
 
-# Golda draws Instagram graphics (lib/golda-graphic.js) with the same fonts and
-# mark inside the two functions her answers run in (WhatsApp and the app chat).
+# Golda draws Instagram graphics (lib/golda-graphic.js), week boards and tables
+# (lib/golda-visual.js) and the CV and monthly report in 23 more languages
+# (lib/golda-doc-pdf.js) inside the two functions her answers run in (WhatsApp
+# and the app chat): the site's fonts and mark, and the fonts for the other
+# scripts (netlify/functions/fonts: Noto, OFL), which only travel this way.
 [functions."whatsapp-agent-background"]
-  included_files = ["apps/web/public/fonts/*.ttf", "apps/web/public/brand-mark.png"]
+  included_files = ["apps/web/public/fonts/*.ttf", "apps/web/public/brand-mark.png", "netlify/functions/fonts/*"]
 
 [functions."golda-chat-background"]
-  included_files = ["apps/web/public/fonts/*.ttf", "apps/web/public/brand-mark.png"]
+  included_files = ["apps/web/public/fonts/*.ttf", "apps/web/public/brand-mark.png", "netlify/functions/fonts/*"]
 
 # Build files carry a content hash in their name, so the browser may keep
 # them for good; index.html and sw.js stay fresh so a deploy shows at once.

@@ -24,10 +24,20 @@
 // Direction: resvg lays every line out left to right and only reverses the
 // Hebrew runs inside it, so "נגד Hapoel 2-1" would come out in the wrong order.
 // Each line is therefore cut into runs of one direction (lineRuns) and the
-// runs are placed here, right to left for a Hebrew line; resvg only draws
-// each run. Long names shrink, then wrap onto a second line; nothing is clipped.
-const { resvgModule, siteAsset, measurer, roughMeasure, noEmoji, esc } = require('./youtube-thumb.js');
+// runs are placed here, right to left for a Hebrew, Arabic or Persian line;
+// resvg only draws each run. Long names shrink, then wrap onto a second line;
+// nothing is clipped.
+//
+// Languages: the picture and its caption come in any of Golda's 25 languages
+// (lib/golda-langs.js holds their words). Each run is cut again into pieces of
+// one script, and each piece names its font (lib/golda-fonts.js): Heebo for
+// Hebrew and Latin, Noto for Cyrillic, Greek, Arabic, Amharic, Hindi and CJK;
+// Hindi is drawn as outlines shaped by HarfBuzz. A letter no font has stops the
+// picture with that letter named, never an empty box.
+const { resvgModule, siteAsset, roughMeasure, noEmoji, esc } = require('./youtube-thumb.js');
 const { imageInfo, upright, outline } = require('./website-photo.js');
+const { piecesOf, spaceable, isRtlChar, hasRtl, fontKit, missingError, F } = require('./golda-fonts.js');
+const langs = require('./golda-langs.js');
 
 const SIZES = { post: { w: 1080, h: 1350 }, story: { w: 1080, h: 1920 } };
 const KINDS = ['signing', 'goal', 'birthday', 'custom'];
@@ -37,8 +47,12 @@ const MAX_BYTES = 4.5 * 1024 * 1024;      // WhatsApp takes images up to 5 MB
 const PHOTO_MAX = 15 * 1024 * 1024;
 
 const HEB = /[֐-׿יִ-ﭏ]/;
-const STRONG_L = /[A-Za-z0-9À-ɏͰ-ϿЀ-ӿ]/;
-const STRONG_L_OR_UNIT = /[A-Za-z0-9À-ɏͰ-ϿЀ-ӿ€$£₪%()[\]]/;   // the edges of an English part (a bracket gets here only when its pair is English)
+// A letter or digit of a left-to-right script (Latin, Cyrillic, Greek, Amharic, Hindi, CJK …).
+const STRONG_L = /[\p{L}\p{N}]/u;
+// The edges of a left-to-right part (a bracket gets here only when its pair is inside it); marks
+// (a Hindi vowel sign, an accent) stay with their letter.
+const STRONG_L_OR_UNIT = /[\p{L}\p{N}\p{M}€$£₪%'’′()[\]]/u;
+const MARK = /[\p{M}\u200C\u200D]/u;
 const hasHebrew = (s) => HEB.test(String(s || ''));
 const clean = (s) => noEmoji(String(s ?? '')).replace(/\s+/g, ' ').trim();
 
@@ -59,10 +73,22 @@ const RLM = '\u200F';
 const HE_RESULT = /(ניצחון|הפסד|תיקו|ניצחה|ניצח|הפסידה|הפסיד|סיימה|סיים)(\s+)(\d{1,2}) ?([-–:]) ?(\d{1,2})(?![\d.:/-])/g;
 const hebrewScores = (text) => String(text ?? '').replace(HE_RESULT, (m, w, sp, a, sep, b) => `${w}${sp}${a}${RLM}${sep}${RLM}${b}`);
 
-function lineRuns(text, base = hasHebrew(text) ? 'R' : 'L') {
+// A score follows the direction of its language (Lou's rule): in every
+// right-to-left language (Hebrew, Arabic, Persian) our goals stand on the
+// right, so a win shows the bigger number on the right and a loss the smaller
+// one; in every left-to-right language our goals are on the left. The text is
+// always written our goals first ("فوز 2-1"); the marks above do the rest.
+const AR_RESULT = /(فوز|فاز|خسارة|خسر|تعادل|پیروزی|برد|شکست|باخت|تساوی|مساوی)(\s+)(\d{1,2}) ?([-–:]) ?(\d{1,2})(?![\d.:/-])/g;
+const arabicScores = (text) => String(text ?? '').replace(AR_RESULT, (m, w, sp, a, sep, b) => `${w}${sp}${a}${RLM}${sep}${RLM}${b}`);
+/** hebrewScores for every right-to-left language: Hebrew, Arabic and Persian results. */
+const rtlScores = (text) => arabicScores(hebrewScores(text));
+
+function lineRuns(text, base = hasRtl(text) ? 'R' : 'L') {
   // A result in Hebrew reads right to left: our goals on the right (see hebrewScores).
-  const chars = [...(base === 'R' ? hebrewScores(text) : String(text || ''))];
-  const cls = chars.map((ch) => (ch === RLM || HEB.test(ch) ? 'R' : STRONG_L.test(ch) ? 'L' : 'N'));
+  const chars = [...(base === 'R' ? rtlScores(text) : String(text || ''))];
+  const cls = chars.map((ch) => (ch === RLM || isRtlChar(ch) ? 'R' : STRONG_L.test(ch) ? 'L' : 'N'));
+  // A mark (a vowel sign, an accent, a joiner) goes the way of its letter.
+  for (let i = 1; i < chars.length; i++) if (MARK.test(chars[i]) && cls[i - 1] !== 'N') cls[i] = cls[i - 1];
   // A neutral between two runs of the same direction takes it; otherwise the line's.
   // In a Hebrew line a list separator between two English parts (", ", " · ",
   // " - ", " / ") ends the English part instead: "מתוך ה-CRM, 2.12.2026" reads
@@ -70,14 +96,16 @@ function lineRuns(text, base = hasHebrew(text) ? 'R' : 'L') {
   // one English block "CRM, 2.12.2026" glued to the Hebrew. Joiners inside a
   // name or a number (a space, "Ben-David", "Modi'in", "2.12.2026", "(U17)")
   // keep the English part whole.
-  const SEP = /[,;·•|–—]\s|\s[·•|–—\-/]/;
-  const LATIN = /[A-Za-zÀ-ɏ]/, SCORE = /^\d{1,2} ?[-–:] ?\d{1,2}(?!\d)/;
+  const SEP = /[,;·•|–—،؛]\s|\s[·•|–—\-/]/;
+  const LATIN = /\p{L}/u, SCORE = /^\d{1,2} ?[-–:] ?\d{1,2}(?!\d)/;
   // A currency or percent sign stays with its number ("€1,000", "50%").
   const DIGIT = /[0-9]/, UNIT = /[€$£₪%]/;
   for (let i = 0; i < cls.length; i++) {
     if (!UNIT.test(chars[i])) continue;
     if (DIGIT.test(chars[i - 1] || '') || DIGIT.test(chars[i + 1] || '')) cls[i] = 'L';
   }
+  // So does the mark of a minute ("67'"), in a right-to-left line too.
+  for (let i = 1; i < cls.length; i++) if (/['’′]/.test(chars[i]) && DIGIT.test(chars[i - 1]) && !/\p{L}/u.test(chars[i + 1] || '')) cls[i] = 'L';
   // A pair of brackets takes the direction of what is inside it, so
   // "(U17)" after an English club stays "(U17)" and never "(U17(".
   const OPEN = { ')': '(', ']': '[' }, stack = [];
@@ -102,7 +130,7 @@ function lineRuns(text, base = hasHebrew(text) ? 'R' : 'L') {
     const gap = chars.slice(i, j).join('');
     // A score after an English name ("Hapoel 2-1") is its own part too, so it
     // never reads as part of the team's name; "Under 19" or "U17" stay whole.
-    const scoreSplit = /^ +$/.test(gap) && LATIN.test(chars[i - 1] || '') && SCORE.test(chars.slice(j, j + 6).join(''));
+    const scoreSplit = /^ +$/.test(gap) && LATIN.test(chars[i - 1] || '') && cls[i - 1] === 'L' && SCORE.test(chars.slice(j, j + 6).join(''));
     const breaks = base === 'R' && prev === 'L' && next === 'L' && (SEP.test(gap) || scoreSplit);
     for (let k = i; k < j; k++) cls[k] = prev === next && !breaks ? prev : base;
     i = j - 1;
@@ -119,12 +147,12 @@ function lineRuns(text, base = hasHebrew(text) ? 'R' : 'L') {
   const out = [];
   const push = (t, dir) => { t = typeof t === 'string' ? t.split(RLM).join('') : t; if (!t) return; if (/^ +$/.test(t)) out.push({ t: t.length, dir: 'S' }); else out.push({ t, dir }); };
   for (const r of runs) {
-    const strong = r.dir === 'R' ? HEB : STRONG_L_OR_UNIT;
+    const strong = r.dir === 'R' ? (ch) => isRtlChar(ch) || MARK.test(ch) : (ch) => STRONG_L_OR_UNIT.test(ch);
     const chars2 = [...r.t];
-    const a = chars2.findIndex((ch) => strong.test(ch));
+    const a = chars2.findIndex((ch) => strong(ch));
     if (a < 0) { splitSpaces(r.t).forEach((p) => push(p, 'N')); continue; }
     let b = chars2.length - 1;
-    while (b > a && !strong.test(chars2[b])) b--;
+    while (b > a && !strong(chars2[b])) b--;
     splitSpaces(chars2.slice(0, a).join('')).forEach((p) => push(p, 'N'));
     push(chars2.slice(a, b + 1).join(''), r.dir);
     splitSpaces(chars2.slice(b + 1).join('')).forEach((p) => push(p, 'N'));
@@ -138,23 +166,45 @@ const splitSpaces = (s) => String(s).split(/( +)/).filter(Boolean);
 
 // ── text measuring and fitting ───────────────────────────────────────────────
 
-/** The family a run is set in: Hebrew always Heebo; Latin capitals in Bebas Neue for display lines. */
-const familyOf = (run, role, lineHasHebrew, hasDisplay) => (role === 'display' && hasDisplay && !lineHasHebrew && run.dir !== 'R' ? 'Bebas Neue' : 'Heebo');
-
-/** A line ready to draw: its runs, each with family and width at `size`, and the total width. */
+/**
+ * A line ready to draw: its runs in drawing order, each one font
+ * ({ t, dir, family, weight, width, spacing, outline? }), and the total width.
+ * A run of one direction holding several scripts ("Ivan Петров") becomes one
+ * run per font; inside a run that goes against the line, they go in reversed.
+ * Fonts: measure.kit (lib/golda-fonts.js) when the real fonts are loaded; the
+ * families are chosen the same way without it (roughMeasure, in tests).
+ */
 function shapeLine(text, { size, role = 'body', weight = 700, spacing = 0, measure, hasDisplay = true }) {
-  const base = hasHebrew(text) ? 'R' : 'L';
-  const heb = base === 'R';
-  const runs = lineRuns(text, base).map((r) => {
-    const family = familyOf(r, role, heb, hasDisplay);
-    const w8 = family === 'Bebas Neue' ? 400 : weight;
-    if (r.dir === 'S') {
-      const sp = Math.max(size * 0.26, measure('a a', { family, weight: w8, size }) - measure('aa', { family, weight: w8, size }));
-      return { ...r, family, weight: w8, width: sp * r.t + spacing * r.t };
+  const kit = measure && measure.kit;
+  const base = hasRtl(text) ? 'R' : 'L';
+  // Bebas Neue sets the Latin capitals of a display line, never next to Hebrew or Arabic.
+  const display = role === 'display' && hasDisplay && base !== 'R';
+  const home = display ? F.bebas : F.heebo;
+  const popts = { role, display, cjk: kit ? kit.cjk : F.sc, home, covers: kit ? kit.covers : null, missing: kit ? kit.missing : null, lang: kit ? kit.lang : '' };
+  const weightOf = (family) => (family === F.bebas ? 400 : family === F.cond ? 700 : weight);
+  const runs = [];
+  let lastFamily = home;
+  for (const r of lineRuns(text, base)) {
+    if (r.dir === 'S') { runs.push({ ...r, family: lastFamily, weight: weightOf(lastFamily) }); continue; }
+    let pieces = piecesOf(r.t, { ...popts, prev: lastFamily });
+    if ((r.dir === 'R') !== (base === 'R') && r.dir !== 'N') pieces = pieces.reverse();
+    for (const p of pieces) {
+      const w8 = weightOf(p.family);
+      const sp = spacing && spaceable(p.t) ? spacing : 0;
+      const run = { t: p.t, dir: r.dir, family: p.family, weight: w8, spacing: sp, width: measure(p.t, { family: p.family, weight: w8, size, spacing: sp }) + ([...p.t].length > 0 ? sp : 0) };
+      if (kit && kit.outlined.has(p.family)) run.outline = kit.outline(p.t, p.family, w8);
+      runs.push(run);
+      lastFamily = p.family;
     }
-    return { ...r, family, weight: w8, width: measure(r.t, { family, weight: w8, size, spacing }) + ([...r.t].length > 0 ? spacing : 0) };
-  });
-  return { text, base, runs, size, spacing, width: runs.reduce((a, r) => a + r.width, 0) };
+  }
+  // A space takes the width of a space in the font next to it.
+  for (const r of runs) {
+    if (r.dir !== 'S') continue;
+    const fam = r.family === F.bebas || r.family === F.cond ? r.family : F.heebo;
+    const sp = Math.max(size * 0.26, measure('a a', { family: fam, weight: weightOf(fam), size }) - measure('aa', { family: fam, weight: weightOf(fam), size }));
+    r.width = sp * r.t + spacing * r.t;
+  }
+  return { text, base, runs, size, spacing, role, weight, width: runs.reduce((a, r) => a + r.width, 0) };
 }
 
 /** Largest size ≤ wanted at which the line fits maxWidth (widths grow with the size). */
@@ -197,8 +247,17 @@ function drawLine(line, { cx, y, fill, opacity = 1 }) {
   const parts = [];
   const place = (r, x) => {
     if (r.dir === 'S') return;
-    const attrs = `font-family="${r.family}" font-weight="${r.weight}" font-size="${line.size}"${line.spacing ? ` letter-spacing="${line.spacing}"` : ''}`;
-    parts.push(`<text x="${x.toFixed(1)}" y="${Math.round(y)}" ${attrs} fill="${fill}"${opacity < 1 ? ` fill-opacity="${opacity}"` : ''}>${esc(r.t)}</text>`);
+    const op = opacity < 1 ? ` fill-opacity="${opacity}"` : '';
+    if (r.outline) {
+      // Shaped by HarfBuzz (Hindi): each glyph's outline, in font units, flipped and scaled to the size.
+      const k = line.size / r.outline.upem;
+      const g = r.outline.glyphs.filter((x) => x.d).map((x) => `<path transform="translate(${x.x} ${x.y})" d="${x.d}"/>`).join('');
+      parts.push(`<g transform="translate(${x.toFixed(1)} ${Math.round(y)}) scale(${k.toFixed(5)} ${(-k).toFixed(5)})" fill="${fill}"${op}>${g}</g>`);
+      return;
+    }
+    const sp = r.spacing ?? line.spacing;
+    const attrs = `font-family="${r.family}" font-weight="${r.weight}" font-size="${line.size}"${sp ? ` letter-spacing="${sp}"` : ''}`;
+    parts.push(`<text x="${x.toFixed(1)}" y="${Math.round(y)}" ${attrs} fill="${fill}"${op}>${esc(r.t)}</text>`);
   };
   if (line.base === 'R') {
     let right = cx + line.width / 2;
@@ -212,6 +271,9 @@ function drawLine(line, { cx, y, fill, opacity = 1 }) {
 
 // Height of the capitals over the baseline, and the step to the next line.
 const capOf = (line) => Math.round(line.size * (line.runs.some((r) => r.family === 'Bebas Neue') ? 0.72 : 0.74));
+/** The extra room under a line whose letters reach far below the baseline (Arabic, Hindi, Amharic). */
+const DEEP = new Set([F.arabic, F.deva, F.ethiopic]);
+const deepOf = (line) => (line.runs.some((r) => DEEP.has(r.family)) ? Math.round(line.size * 0.16) : 0);
 const stepOf = (line) => Math.round(line.size * (line.runs.some((r) => r.family === 'Bebas Neue') ? 0.9 : 1.08));
 
 // ── the words ────────────────────────────────────────────────────────────────
@@ -220,23 +282,38 @@ const stepOf = (line) => Math.round(line.size * (line.runs.some((r) => r.family 
  * A match result said so nobody wonders whose it is: the word (win, loss,
  * draw), our side's goals first, and the opponent when given.
  * he: "ניצחון 2-1 על הפועל" / "הפסד 1-2 ל-Hapoel" / "תיקו 1-1 מול …";
- * en: "Won 2-1 vs …" / "Lost 1-2 to …" / "Drew 1-1 with …". '' when a number is missing.
+ * en: "Won 2-1 vs …" / "Lost 1-2 to …" / "Drew 1-1 with …"; the other 23
+ * languages from lib/golda-langs.js ("Победа 2-1, соперник: …", "فوز 2-1 على …").
+ * '' when a number is missing.
  */
 function resultText({ ours, theirs, opponent = '', lang = 'he' } = {}) {
   const num = (v) => (v === '' || v == null ? NaN : Number(v));
   const a = num(ours), b = num(theirs);
   if (![a, b].every((n) => Number.isInteger(n) && n >= 0 && n < 100)) return '';
   const opp = clean(opponent);
-  const score = lang === 'en' ? `${a}-${b}` : `${a}${RLM}-${RLM}${b}`;
   const k = a > b ? 0 : a < b ? 1 : 2;
-  if (lang === 'en') return `${['Won', 'Lost', 'Drew'][k]} ${score}${opp ? ` ${['vs', 'to', 'with'][k]} ${opp}` : ''}`;
+  const L = langs.langOf(lang, 'he');
+  if (L !== 'he' && L !== 'en') {
+    const score = langs.isRtl(L) ? `${a}${RLM}-${RLM}${b}` : `${a}-${b}`;
+    return langs.resultPhrase(L, k, score, opp);
+  }
+  const score = L === 'en' ? `${a}-${b}` : `${a}${RLM}-${RLM}${b}`;
+  if (L === 'en') return `${['Won', 'Lost', 'Drew'][k]} ${score}${opp ? ` ${['vs', 'to', 'with'][k]} ${opp}` : ''}`;
   if (!opp) return `${['ניצחון', 'הפסד', 'תיקו'][k]} ${score}`;
   if (k === 1) return `הפסד ${score} ל${hasHebrew(opp) ? '' : '-'}${opp}`;
   return `${k === 0 ? 'ניצחון' : 'תיקו'} ${score} ${k === 0 ? 'על' : 'מול'} ${opp}`;
 }
 
 const GOAL_WORD = { he: ['גול!', 'צמד!', 'שלושער!'], en: ['GOAL', 'BRACE', 'HAT-TRICK'] };
-const goalWord = (lang, goals) => GOAL_WORD[lang][Math.max(1, Math.min(3, Number(goals) || 1)) - 1];
+const goalCount = (goals) => Math.max(1, Math.min(3, Number(goals) || 1));
+const goalWord = (lang, goals) => (GOAL_WORD[lang] || langs.wordsOf(lang).goal)[goalCount(goals) - 1];
+/** "TURNS 21" / "21 ГОД" / "21歳": the age as the picture says it. */
+function turnsText(lang, age, female) {
+  if (lang === 'en') return `TURNS ${age}`;
+  if (lang === 'he') return `${female ? 'חוגגת' : 'חוגג'} ${age}`;
+  const t = langs.wordsOf(lang).turns;
+  return langs.plural(lang, Number(age), t && t.m ? t[female ? 'f' : 'm'] : t);
+}
 
 /**
  * What the picture says, from the facts: { kicker, name, hero, details: [] }.
@@ -244,30 +321,32 @@ const goalWord = (lang, goals) => GOAL_WORD[lang][Math.max(1, Math.min(3, Number
  * (teamGoals: the goals of the player's team; the result is always said as a win, loss or draw)
  */
 function graphicTexts(f) {
-  const he = f.lang !== 'en';
-  const L = he ? 'he' : 'en';
+  const L = langs.langOf(f.lang, 'he');
+  const he = L === 'he';
   const name = clean(f.name);
+  // The words of the 23 other languages (lib/golda-langs.js); Hebrew and English are written here.
+  const w = he || L === 'en' ? null : langs.wordsOf(L);
   const club = clean(f.club);
   // hero: the big gold word of the card without a photo; heroSub: the line under it.
   const out = { kicker: '', name, hero: '', heroSub: '', details: [] };
   if (f.kind === 'signing') {
-    out.kicker = he ? 'חתימה חדשה' : 'NEW SIGNING';
-    out.hero = he ? (f.female ? 'חתמה!' : 'חתם!') : 'SIGNED';
+    out.kicker = w ? w.newSigning : he ? 'חתימה חדשה' : 'NEW SIGNING';
+    out.hero = w ? w.signed[f.female ? 1 : 0] : he ? (f.female ? 'חתמה!' : 'חתם!') : 'SIGNED';
     if (club) out.details.push({ text: club, strong: true });
   } else if (f.kind === 'goal') {
     out.kicker = goalWord(L, f.goals);
     out.hero = out.kicker;
-    if (f.opponent) out.details.push({ text: he ? `נגד ${clean(f.opponent)}` : `vs ${clean(f.opponent)}`, strong: true });
+    if (f.opponent) out.details.push({ text: w ? langs.fill(w.vs, { o: clean(f.opponent) }) : he ? `נגד ${clean(f.opponent)}` : `vs ${clean(f.opponent)}`, strong: true });
     const result = resultText({ ours: f.teamGoals, theirs: f.opponentGoals, lang: L });
     const bits = [result, f.minute ? (he ? `דקה ${clean(f.minute)}` : `${clean(f.minute)}'`) : '', clean(f.competition)].filter(Boolean);
     if (bits.length) out.details.push({ text: bits.join(' · ') });
   } else if (f.kind === 'birthday') {
-    out.kicker = he ? 'יום הולדת שמח' : 'HAPPY BIRTHDAY';
+    out.kicker = w ? w.birthday : he ? 'יום הולדת שמח' : 'HAPPY BIRTHDAY';
     if (f.age) {
       out.hero = String(f.age);
       out.heroSub = out.kicker;
       // On the card the age is the hero already; under a photo it is said in words.
-      out.details.push({ text: he ? `${f.female ? 'חוגגת' : 'חוגג'} ${f.age}` : `TURNS ${f.age}`, strong: true, photoOnly: true });
+      out.details.push({ text: turnsText(L, f.age, f.female), strong: true, photoOnly: true });
     }
   } else {
     out.kicker = clean(f.headline);
@@ -304,7 +383,7 @@ function layoutGraphic({ size = 'post', texts, photo = null, measure = roughMeas
   // Instagram covers the top and bottom of a story with its own buttons.
   const safeTop = story ? 250 : 70, safeBottom = story ? 300 : 70;
 
-  const kickerLatin = texts.kicker && !hasHebrew(texts.kicker);
+  const kickerLatin = texts.kicker && spaceable(texts.kicker);
   const nameLines = texts.name ? fitBlock(texts.name, photo ? (story ? 168 : 150) : (story ? 178 : 160), maxW, { role: 'display', weight: 700, measure, hasDisplay }) : [];
   out.fits = { nameLines: nameLines.length, nameSize: nameLines[0]?.size || 0 };
 
@@ -314,7 +393,7 @@ function layoutGraphic({ size = 'post', texts, photo = null, measure = roughMeas
   if (heroOnCard) {
     const big = /^\d+$/.test(texts.hero) ? (story ? 420 : 360) : (story ? 230 : 200);
     block.push({ line: shape(texts.hero, big, 'display', 700), fill: C.gold, gap: story ? 56 : 44 });
-    if (texts.heroSub) block.push({ line: shape(texts.heroSub, 46, 'body', 700, hasHebrew(texts.heroSub) ? 0 : 6), fill: C.white, gap: 34 });
+    if (texts.heroSub) block.push({ line: shape(texts.heroSub, 46, 'body', 700, spaceable(texts.heroSub) ? 6 : 0), fill: C.white, gap: 34 });
   } else if (texts.kicker) {
     block.push({ line: shape(texts.kicker, photo ? 52 : 64, 'body', 700, kickerLatin ? 8 : 0), fill: C.gold, gap: 30 });
   }
@@ -326,6 +405,8 @@ function layoutGraphic({ size = 'post', texts, photo = null, measure = roughMeas
     fill: d.strong ? (photo ? C.white : C.goldLight) : C.soft, opacity: d.strong ? 1 : 0.92, gap: i === details.length - 1 ? 0 : 22,
   }));
   if (block[block.length - 1]?.rule) block.pop();
+  // Arabic, Hindi and Amharic letters reach further below the line than Latin: more room under them.
+  for (const it of block) if (it.line) it.gap += deepOf(it.line);
 
   const heightOf = (b) => b.reduce((a, it, i) => a + (it.rule ? 6 : capOf(it.line)) + (i < b.length - 1 ? it.gap : 0), 0);
   let total = heightOf(block);
@@ -344,7 +425,7 @@ function layoutGraphic({ size = 'post', texts, photo = null, measure = roughMeas
     const highest = Math.round(H * (story ? 0.42 : 0.4));
     if (top < highest) {                             // too many words: shrink them, never cover the face
       const k = Math.max(0.55, (room - highest) / total);
-      for (const it of block) if (!it.rule) { it.line = shapeLine(it.line.text, { size: Math.floor(it.line.size * k), role: it.line.runs.some((r) => r.family === 'Bebas Neue') ? 'display' : 'body', weight: it.line.runs[0]?.weight || 700, spacing: it.line.spacing, measure, hasDisplay }); it.gap = Math.round(it.gap * k); }
+      for (const it of block) if (!it.rule) { it.line = shapeLine(it.line.text, { size: Math.floor(it.line.size * k), role: it.line.role, weight: it.line.weight, spacing: it.line.spacing, measure, hasDisplay }); it.gap = Math.round(it.gap * k); }
       total = heightOf(block);
       top = Math.max(highest, room - total);
     }
@@ -362,7 +443,7 @@ function layoutGraphic({ size = 'post', texts, photo = null, measure = roughMeas
     const room = footY - 70 - (markTop + 150 + 60);
     if (total > room) {
       const k = Math.max(0.5, room / total);
-      for (const it of block) if (!it.rule) { it.line = shapeLine(it.line.text, { size: Math.floor(it.line.size * k), role: it.line.runs.some((r) => r.family === 'Bebas Neue') ? 'display' : 'body', weight: it.line.runs[0]?.weight || 700, spacing: it.line.spacing, measure, hasDisplay }); it.gap = Math.round(it.gap * k); }
+      for (const it of block) if (!it.rule) { it.line = shapeLine(it.line.text, { size: Math.floor(it.line.size * k), role: it.line.role, weight: it.line.weight, spacing: it.line.spacing, measure, hasDisplay }); it.gap = Math.round(it.gap * k); }
       total = heightOf(block);
     }
     top = Math.round(markTop + 150 + 60 + Math.max(0, (room - total) / 2));
@@ -458,17 +539,14 @@ async function renderGraphic({ facts, size = 'post', photo = null, quality = 88,
   const t0 = Date.now();
   if (!SIZES[size]) throw new Error(`size must be ${Object.keys(SIZES).join(' or ')}`);
   const { Resvg } = await resvgModule();
-  const [bold, regular, tall] = await Promise.all([
-    siteAsset('fonts/Heebo-700.ttf', { fetchImpl, env }), siteAsset('fonts/Heebo-400.ttf', { fetchImpl, env }),
-    siteAsset('fonts/BebasNeue-400.ttf', { fetchImpl, env }).catch(() => null),
-  ]);
+  const kit = await fontKit({ lang: langs.langOf(facts?.lang, 'he'), fetchImpl, env, Resvg });
   const mark = await siteAsset('brand-mark.png', { fetchImpl, env }).catch(() => null);
-  const font = { fontBuffers: [bold, regular, tall].filter(Boolean).map((b) => new Uint8Array(b)), defaultFontFamily: 'Heebo', loadSystemFonts: false };
   const ready = photo ? await preparePhoto(photo, Resvg).catch(() => null) : null;
   const texts = graphicTexts(facts);
-  const { svg, layout } = buildGraphicSvg({ size, texts, photo: ready, mark, measure: measurer(Resvg, font), hasDisplay: !!tall });
+  const { svg, layout } = buildGraphicSvg({ size, texts, photo: ready, mark, measure: kit.measure, hasDisplay: kit.display });
+  if (kit.missing.size) throw missingError(kit.missing);
   const { w } = SIZES[size];
-  const img = new Resvg(svg, { fitTo: { mode: 'width', value: w }, font }).render();
+  const img = new Resvg(svg, { fitTo: { mode: 'width', value: w }, font: kit.fontsFor(svg) }).render();
   const jpeg = require('jpeg-js');
   let q = quality, out;
   do {
@@ -484,21 +562,36 @@ const TAGS = {
   he: { base: ['#GoldAS', '#כדורגל'], signing: '#חתימה', goal: '#גול', birthday: '#יום_הולדת', custom: '' },
   en: { base: ['#GoldAS', '#football'], signing: '#signing', goal: '#goal', birthday: '#birthday', custom: '' },
 };
+/** The hashtags of a language: { base, signing, goal, birthday, custom }. */
+function tagsOf(L) {
+  if (TAGS[L]) return TAGS[L];
+  const t = langs.wordsOf(L).tags;
+  return { base: ['#GoldAS', t[0]], signing: t[1], goal: t[2], birthday: t[3], custom: '' };
+}
 
 /**
  * The ready caption: two or three short lines from the facts only, a small
  * fixed set of hashtags and the agency's handle. No numbers that are not in the facts.
  */
 function buildCaption(f) {
-  const he = f.lang !== 'en';
-  const L = he ? 'he' : 'en';
+  const L = langs.langOf(f.lang, 'he');
+  const he = L === 'he';
   const name = clean(f.name), club = clean(f.club), opp = clean(f.opponent);
   const lines = [];
-  if (f.kind === 'signing') {
+  const words = he || L === 'en' ? null : langs.captionOf(L);
+  if (words) {
+    if (f.kind === 'signing') lines.push(...words.signing(name, club, !!f.female));
+    else if (f.kind === 'goal') {
+      lines.push(words.goal(name, !!f.female, goalCount(f.goals), opp, clean(f.minute)));
+      const result = resultText({ ours: f.teamGoals, theirs: f.opponentGoals, lang: L });
+      const more = [result ? words.result(result) : '', clean(f.competition)].filter(Boolean);
+      if (more.length) lines.push(more.join(' · '));
+    } else if (f.kind === 'birthday') lines.push(...words.birthday(name, !!f.female, f.age ? turnsText(L, f.age, f.female).toLocaleLowerCase(langs.localeOf(L).split('-u-')[0]) : ''));
+  } else if (f.kind === 'signing') {
     lines.push(he ? `ברכות ל${name} על החתימה${club ? ` ב${hasHebrew(club) ? '' : '-'}${club}` : ''}!` : `Congratulations to ${name} on signing${club ? ` with ${club}` : ''}!`);
     lines.push(he ? 'מאחלים הצלחה גדולה בהמשך הדרך.' : 'Wishing you every success in the next chapter.');
   } else if (f.kind === 'goal') {
-    const n = Math.max(1, Math.min(3, Number(f.goals) || 1));
+    const n = goalCount(f.goals);
     const what = he ? (n === 1 ? (f.female ? 'כבשה' : 'כבש') : `${f.female ? 'כבשה' : 'כבש'} ${n === 2 ? 'צמד' : 'שלושער'}`) : (n === 1 ? 'scored' : n === 2 ? 'scored a brace' : 'scored a hat-trick');
     const bits = [];
     if (opp) bits.push(he ? `נגד ${opp}` : `against ${opp}`);
@@ -510,14 +603,17 @@ function buildCaption(f) {
   } else if (f.kind === 'birthday') {
     lines.push(he ? `מזל טוב ל${name} ליום ${f.female ? 'הולדתה' : 'הולדתו'}${f.age ? ` ה-${f.age}` : ''}!` : `Happy ${f.age ? `${ordinal(f.age)} ` : ''}birthday, ${name}!`);
     lines.push(he ? 'מאחלים שנה של בריאות והצלחה, על המגרש ומחוצה לו.' : 'Wishing you a great year, on and off the pitch.');
-  } else {
+  }
+  if (f.kind === 'custom' || !['signing', 'goal', 'birthday'].includes(f.kind)) {
     lines.push(`${name}${f.headline ? ` · ${clean(f.headline)}` : ''}`);
     if (club) lines.push(club);
   }
-  const tags = [...TAGS[L].base, TAGS[L][f.kind]].filter(Boolean);
-  // A Latin tag inside a Hebrew line shows as "GoldAS#" (its # takes the line's
-  // direction), so in Hebrew the Hebrew tags get a line and #GoldAS goes with the handle.
-  if (he) return [...lines, '', tags.filter(hasHebrew).join(' '), [...tags.filter((x) => !hasHebrew(x)), HANDLE].join(' ')].join('\n');
+  const T = tagsOf(L);
+  const tags = [...T.base, T[f.kind]].filter(Boolean);
+  // A Latin tag inside a right-to-left line shows as "GoldAS#" (its # takes the
+  // line's direction), so in Hebrew, Arabic and Persian the tags of that script
+  // get a line and #GoldAS goes with the handle.
+  if (langs.isRtl(L)) return [...lines, '', tags.filter(hasRtl).join(' '), [...tags.filter((x) => !hasRtl(x)), HANDLE].join(' ')].join('\n');
   return [...lines, '', tags.join(' '), HANDLE].join('\n');
 }
 function ordinal(n) {
@@ -547,6 +643,7 @@ function isBirthday(dob, today) {
 }
 
 module.exports = {
-  renderGraphic, buildGraphicSvg, layoutGraphic, graphicTexts, buildCaption, resultText, hebrewScores, lineRuns, shapeLine, fitLine, fitBlock, drawLine, hasHebrew, photoBox, preparePhoto,
+  renderGraphic, buildGraphicSvg, layoutGraphic, graphicTexts, buildCaption, resultText, hebrewScores, lineRuns, shapeLine, fitLine, fitBlock, drawLine, hasHebrew, hasRtl, photoBox, preparePhoto,
+  turnsText, goalWord, rtlScores, deepOf,
   ageOn, isBirthday, SIZES, KINDS, HANDLE, COLORS: C, MAX_BYTES,
 };

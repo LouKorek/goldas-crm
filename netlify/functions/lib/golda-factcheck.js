@@ -96,7 +96,7 @@ const SCHEMA = {
 
 function prompt(draft, data, today) {
   return [
-    `Today is ${today} (Israel). Below is a DRAFT answer an assistant wrote (in Hebrew, English or Arabic) for a football agency, and the DATA its tools returned while answering.`,
+    `Today is ${today} (Israel). Below is a DRAFT answer an assistant wrote (in whatever language the writer used) for a football agency, and the DATA its tools returned while answering.`,
     'Check only these facts in the draft against the data: dates, days of the week, times, ages, numbers, amounts of money and currencies, and the names of people and clubs.',
     'A fact is WRONG only when the data clearly states a different value for the same thing. A fact the data does not mention is NOT wrong. Wording, tone, opinions, advice and anything else are not your business.',
     'Dates in the data are usually YYYY-MM-DD; the draft may write them as D.M, D.M.YYYY or in words. The same date in another format is correct.',

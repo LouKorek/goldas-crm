@@ -34,6 +34,7 @@ const DEFAULT_SPEC = {
 };
 
 const HEBREW = /[֐-׿]/;
+const RTL_TEXT = /[֐-׿؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/;   // Hebrew, Arabic and Persian lines run right to left
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const color = (c, d) => (/^#[0-9a-f]{3,8}$/i.test(String(c || '')) ? c : d);
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -93,7 +94,8 @@ function layoutCover({ spec, values = {}, measure = roughMeasure, hasDisplay = t
   const s = specOf(spec);
   const out = { defs: [], under: [], over: [], photo: { x: 0, width: W }, logo: null };
   if (spec?.plain) return out;                       // the picture alone
-  const upper = (t) => (s.uppercase !== false && !HEBREW.test(t) ? t.toUpperCase() : t);
+  // Greek capitals drop their accents ("Γιώργος" → "ΓΙΩΡΓΟΣ"), as Greek is written.
+  const upper = (t) => (s.uppercase !== false && !HEBREW.test(t) ? t.toLocaleUpperCase(/[Ͱ-Ͽ]/.test(t) ? 'el' : 'en') : t);
   const display = s.font !== 'sans' && hasDisplay;
   const fam = (t) => (HEBREW.test(t) || !display ? 'Heebo' : 'Bebas Neue');
   const line = (t) => { const v = fillOrDrop(t, values); return v ? noEmoji(v) : null; };
@@ -103,7 +105,7 @@ function layoutCover({ spec, values = {}, measure = roughMeasure, hasDisplay = t
   const rows = s.rows.map(line).filter(Boolean).map(upper);
 
   const text = ({ x, y, t, size, family, weight = 400, fillColor, anchor = 'start', spacing = 0, shadow = false }) => {
-    const attrs = `font-family="${family}" font-weight="${weight}" font-size="${size}" text-anchor="${anchor}"${spacing ? ` letter-spacing="${spacing}"` : ''}${HEBREW.test(t) ? ' direction="rtl"' : ''}`;
+    const attrs = `font-family="${family}" font-weight="${weight}" font-size="${size}" text-anchor="${anchor}"${spacing ? ` letter-spacing="${spacing}"` : ''}${RTL_TEXT.test(t) ? ' direction="rtl"' : ''}`;
     if (shadow) out.over.push(`<text x="${x + 3}" y="${y + 4}" ${attrs} fill="#000000" fill-opacity="0.45">${esc(t)}</text>`);
     out.over.push(`<text x="${x}" y="${y}" ${attrs} fill="${fillColor}">${esc(t)}</text>`);
   };
@@ -298,7 +300,12 @@ async function renderCover({ background, spec, values, withLogo = true, quality 
   ]);
   let logo = null;
   if (withLogo && !spec?.plain && (spec?.logo ?? DEFAULT_SPEC.logo) !== 'none') logo = await siteAsset('brand-mark.png', { fetchImpl, env }).catch(() => null);
-  const font = { fontBuffers: [bold, regular, tall].filter(Boolean).map((b) => new Uint8Array(b)), defaultFontFamily: 'Heebo', loadSystemFonts: false };
+  // A name in another script (Cyrillic, Greek, Arabic, Amharic, Chinese…) is
+  // drawn by resvg's fallback from the fonts that carry it (lib/golda-fonts.js),
+  // not left as empty boxes. Required here: golda-fonts requires this file.
+  const { OWN, ownFont } = require('./golda-fonts.js');
+  const more = OWN.map(([, , file]) => ownFont(file)).filter(Boolean);
+  const font = { fontBuffers: [bold, regular, tall, ...more].filter(Boolean).map((b) => new Uint8Array(b)), defaultFontFamily: 'Heebo', loadSystemFonts: false };
   const svg = buildSvg({ background, logo, spec, values, measure: measurer(Resvg, font), hasDisplay: !!tall });
   const r = new Resvg(svg, { fitTo: { mode: 'width', value: W }, font });
   const img = r.render();
