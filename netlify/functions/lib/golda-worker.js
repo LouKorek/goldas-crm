@@ -127,7 +127,9 @@ async function deliver(msg, reply, { buttons = [], list = null, files = [], link
   let text = reply;
   // An Instagram graphic (lib/golda-instagram.js) comes first, as an image,
   // then its caption as a message of its own so it can be copied; her words
-  // and their buttons ("also a story?") come after. Never fails the reply.
+  // and their buttons ("also a story?") come after. A picture of a schedule or
+  // a table (lib/golda-visual.js) goes the same way, with no caption. Never
+  // fails the reply.
   const graphics = files.filter((f) => f && f.graphic);
   const docs = files.filter((f) => !(f && f.graphic));
   for (const g of graphics) {

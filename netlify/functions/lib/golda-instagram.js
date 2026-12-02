@@ -111,7 +111,8 @@ function instagramTools({ db, identity = {}, role, media = null, state = { outFi
     const size = input.size || 'post';
     if (!graphic.SIZES[size]) throw new Error('size must be post or story');
     const lang = input.lang === 'en' ? 'en' : 'he';
-    if ((state.outFiles || []).filter((f) => f.graphic).length >= MAX_GRAPHICS || (state.outFiles || []).length >= 3) throw new Error('at most two graphics per answer');
+    // A picture of a schedule or a table (lib/golda-visual.js) is sent the same way but is not an Instagram graphic.
+    if ((state.outFiles || []).filter((f) => f.graphic && !f.visual).length >= MAX_GRAPHICS || (state.outFiles || []).length >= 3) throw new Error('at most two graphics per answer');
 
     const snap = await db.collection('players').doc(String(input.playerId || '')).get();
     if (!snap.exists || snap.data().deletedAt) throw new Error('player not found; find him with search first');

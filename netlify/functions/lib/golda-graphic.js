@@ -479,6 +479,6 @@ function isBirthday(dob, today) {
 }
 
 module.exports = {
-  renderGraphic, buildGraphicSvg, layoutGraphic, graphicTexts, buildCaption, lineRuns, shapeLine, fitLine, fitBlock, photoBox, preparePhoto,
+  renderGraphic, buildGraphicSvg, layoutGraphic, graphicTexts, buildCaption, lineRuns, shapeLine, fitLine, fitBlock, drawLine, hasHebrew, photoBox, preparePhoto,
   ageOn, isBirthday, SIZES, KINDS, HANDLE, COLORS: C, MAX_BYTES,
 };
