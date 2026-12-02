@@ -11,13 +11,16 @@ import { DEAL_STAGE_LABELS } from '@goldas/domain';
 import {
   PHYSICAL, listenGoldaAudit, undoGoldaAction, sendToGolda, listenInboxMessage, listenGoldaThread, sessionKeyFor,
   listenMyUser, saveMyPrefs, listenMyDelivery, listenWhatsappMeta, sendGoldaFeedback, enableVoiceNotes, checkVoiceNotes,
-  attachForGolda, goldaFileProblem, GOLDA_FILE_ACCEPT,
+  attachForGolda, goldaFileProblem, isGoldaAudio, GOLDA_FILE_ACCEPT,
 } from 'data/golda';
+import ProjectsCard from 'components/ProjectsCard';
 
-// Golda's area, three tabs. "Chat" talks to the same Golda as WhatsApp (and
+// Golda's area, four tabs. "Chat" talks to the same Golda as WhatsApp (and
 // shows the same conversation when the person's number is on their record).
-// "Actions" is the paper trail: every change she made, with who asked and a
-// one-click undo. "Settings" is the person's own morning briefing.
+// "Projects" lists the multi-day jobs she runs (a club search...), each with
+// pause, continue and close. "Actions" is the paper trail: every change she
+// made, with who asked and a one-click undo. "Settings" is the person's own
+// morning briefing.
 
 const TAB_KEY = 'golda-tab';
 
@@ -76,7 +79,7 @@ export default function Golda() {
     <div className={tab === 'chat' ? 'table-page' : undefined}>
       <PageHeader title={t('Golda')} subtitle={t('The agency assistant. Talk to her here or on WhatsApp; every change she makes is recorded with who asked.')}>
         <div className="tabs" role="tablist" style={{ display: 'flex', gap: 0, borderBottom: '1px solid var(--border-2)', marginTop: 8 }}>
-          {[['chat', t('Chat')], ['actions', t('Actions')], ['settings', t('My briefing')]].map(([k, label]) => (
+          {[['chat', t('Chat')], ['projects', t('Projects')], ['actions', t('Actions')], ['settings', t('My briefing')]].map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
               style={{ background: 'none', border: 'none', borderBottom: tab === k ? '2px solid var(--gold)' : '2px solid transparent', color: tab === k ? 'var(--text-1)' : 'var(--text-3)', padding: '8px 14px', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', marginBottom: -1 }}>
               {label}
@@ -85,6 +88,7 @@ export default function Golda() {
         </div>
       </PageHeader>
       {tab === 'chat' && <Chat me={me} email={email} name={name} canAttach={canEdit} prefill={location.state?.prefill} onPrefilled={() => navigate(location.pathname, { replace: true, state: {} })} />}
+      {tab === 'projects' && <ProjectsCard compact />}
       {tab === 'actions' && <Actions email={email} canEdit={canEdit} />}
       {tab === 'settings' && <Settings me={me} email={email} />}
     </div>
@@ -100,7 +104,16 @@ const Clip = () => (
 );
 
 // One file chip: its kind's icon and its name (a spreadsheet Golda made shows a grid).
+// A call recording's audio is deleted once transcribed, so its chip says so and opens nothing.
 function FileChip({ f, onClick }) {
+  if (isGoldaAudio(f) || f.kept === false) {
+    return (
+      <span className="chip" title={f.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%', minWidth: 0, cursor: 'default', borderStyle: 'dashed', color: 'var(--text-3)' }}>
+        <Icon name="phone" size={13} />
+        <span dir="auto" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{t('Call recording, not kept')}</span>
+      </span>
+    );
+  }
   return (
     <button type="button" className="chip" onClick={onClick} title={f.name}
       style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%', minWidth: 0 }}>
@@ -132,7 +145,7 @@ function Chat({ me, email, name, canAttach = false, prefill, onPrefilled }) {
   useEffect(() => {
     const unsubs = pending.filter((p) => !p.state || p.state === 'queued' || p.state === 'processing').map((p) => listenInboxMessage(p.id, (m) => {
       if (!m) return;
-      setPending((list) => list.map((x) => (x.id === p.id ? { ...x, state: m.state, reply: m.reply, buttons: m.buttons, files: m.files, error: m.error } : x)));
+      setPending((list) => list.map((x) => (x.id === p.id ? { ...x, state: m.state, reply: m.reply, buttons: m.buttons, replyFiles: m.files, error: m.error } : x)));
     }));
     return () => unsubs.forEach((u) => u());
   }, [pending.map((p) => `${p.id}:${p.state}`).join('|')]); // eslint-disable-line
@@ -147,7 +160,7 @@ function Chat({ me, email, name, canAttach = false, prefill, onPrefilled }) {
     const out = (history || []).map((h, i) => ({ id: `h${i}`, role: h.role, text: h.text, at: h.at, channel: h.channel, buttons: h.buttons, files: h.files, answerId: h.role === 'assistant' ? h.id : null }));
     for (const p of pending) {
       out.push({ id: p.id, role: 'user', text: p.text, at: p.sentAt, mine: true, files: p.files });
-      if (p.state === 'done' || p.state === 'error' || p.state === 'reply_pending') out.push({ id: `${p.id}_r`, role: 'assistant', text: p.reply || (t('Something went wrong.')), at: p.sentAt + 1, error: p.state === 'error', buttons: p.buttons, files: p.files, answerId: p.state === 'error' ? null : p.id });
+      if (p.state === 'done' || p.state === 'error' || p.state === 'reply_pending') out.push({ id: `${p.id}_r`, role: 'assistant', text: p.reply || (t('Something went wrong.')), at: p.sentAt + 1, error: p.state === 'error', buttons: p.buttons, files: p.replyFiles, answerId: p.state === 'error' ? null : p.id });
       else out.push({ id: `${p.id}_typing`, role: 'assistant', typing: true, at: p.sentAt + 1 });
     }
     return out;
@@ -158,8 +171,9 @@ function Chat({ me, email, name, canAttach = false, prefill, onPrefilled }) {
   const pick = (file) => {
     if (!file) return;
     const problem = goldaFileProblem(file);
-    if (problem === 'type') { toast.error(t('Golda reads PDF, Word and photo files.')); return; }
+    if (problem === 'type') { toast.error(t('Golda reads PDF, Word, photo and call recording files.')); return; }
     if (problem === 'size') { toast.error(t('The file is too large: up to 15 MB.')); return; }
+    if (problem === 'audio_size') { toast.error(t('The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.')); return; }
     const key = `${Date.now()}_${file.name}`;
     setAttached({ key, name: file.name, type: file.type, size: file.size, state: 'uploading' });
     attachForGolda(file)
@@ -205,7 +219,7 @@ function Chat({ me, email, name, canAttach = false, prefill, onPrefilled }) {
             {t('Ask me about players, clubs and deals, or ask me to update something.')}
           </div>
         )}
-        {items.map((m) => <Bubble key={m.id} m={m} rating={m.answerId ? rated[m.answerId] || 0 : 0} onRate={m.answerId ? (v) => rate(m.answerId, v) : null} onOpenFile={(i) => setDocs({ files: m.files, idx: i })} />)}
+        {items.map((m) => <Bubble key={m.id} m={m} rating={m.answerId ? rated[m.answerId] || 0 : 0} onRate={m.answerId ? (v) => rate(m.answerId, v) : null} onOpenFile={(f) => { const files = m.files.filter((x) => !isGoldaAudio(x) && x.kept !== false); setDocs({ files, idx: Math.max(0, files.indexOf(f)) }); }} />)}
         {(() => {
           // Golda's last answer may offer taps (the same buttons WhatsApp shows).
           const last = items[items.length - 1];
@@ -227,7 +241,7 @@ function Chat({ me, email, name, canAttach = false, prefill, onPrefilled }) {
         {attached && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, fontSize: 12, color: 'var(--text-3)' }}>
             <span className="chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%', minWidth: 0, cursor: 'default' }}>
-              {attached.state === 'uploading' ? <span className="spinner" style={{ width: 12, height: 12 }} aria-hidden="true" /> : <FileGlyph file={attached} />}
+              {attached.state === 'uploading' ? <span className="spinner" style={{ width: 12, height: 12 }} aria-hidden="true" /> : isGoldaAudio(attached.ref || attached) ? <Icon name="phone" size={13} /> : <FileGlyph file={attached} />}
               <span dir="auto" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{attached.name}</span>
               <span style={{ flexShrink: 0, color: 'var(--text-3)' }}>{attached.state === 'uploading' ? t('Uploading...') : <bdi dir="ltr">{fmtFileSize(attached.size)}</bdi>}</span>
               <button type="button" onClick={() => setAttached(null)} aria-label={t('Remove')} title={t('Remove')}
@@ -242,7 +256,7 @@ function Chat({ me, email, name, canAttach = false, prefill, onPrefilled }) {
             <>
               <input ref={fileRef} type="file" accept={GOLDA_FILE_ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; pick(f); }} />
               <button type="button" className="btn btn-ghost btn-icon" onClick={() => fileRef.current?.click()} disabled={sending || attached?.state === 'uploading'}
-                aria-label={t('Attach a file')} title={t('Attach a file (PDF, Word or photo)')} style={{ height: 42, flexShrink: 0 }}>
+                aria-label={t('Attach a file')} title={t('Attach a file (PDF, Word, photo or call recording)')} style={{ height: 42, flexShrink: 0 }}>
                 <Clip />
               </button>
             </>
@@ -298,7 +312,7 @@ function Bubble({ m, rating = 0, onRate = null, onOpenFile = null }) {
         {m.typing ? <Typing /> : <Rich text={m.text} />}
         {!m.typing && Array.isArray(m.files) && m.files.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: m.text ? 8 : 0, whiteSpace: 'normal' }}>
-            {m.files.map((f, i) => <FileChip key={f.fileId || i} f={f} onClick={() => onOpenFile?.(i)} />)}
+            {m.files.map((f, i) => <FileChip key={f.fileId || i} f={f} onClick={() => onOpenFile?.(f)} />)}
           </div>
         )}
         {!m.typing && Array.isArray(m.files) && m.files.filter((f) => f.graphic && f.caption).map((f, i) => <GraphicCaption key={f.fileId || i} caption={f.caption} />)}

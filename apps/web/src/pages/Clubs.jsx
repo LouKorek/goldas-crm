@@ -4,6 +4,7 @@ import { listenCollection, addDoc_, updateDoc_, deleteDoc_, restoreDoc_, PATHS }
 import { listenClubs, saveClubLogo } from 'data/clubs';
 import { listenPlayers } from 'data/players';
 import { listenDeals, withPlayerMarket } from 'data/deals';
+import { listenInteractions } from 'data/interactions';
 import { clubKey, playerName, DEAL_STAGE_LABELS, isYouthName, clubDomainProblem, normalizeMailDomain } from '@goldas/domain';
 import RecordMail from 'components/mail/RecordMail';
 import { PageHeader, Empty, Spinner, SearchInput, Modal, Field, RowActions, useConfirm, toast } from 'components/ui/UI';
@@ -11,7 +12,7 @@ import { ClubLogoOrAvatar } from 'pages/Requirements';
 import Icon from 'components/ui/Icons';
 import { useRole, useCan } from 'lib/roleContext';
 import { fmtDate, calcAge } from 'lib/constants';
-import { t } from 'lib/i18n';
+import { t, fmtDateTime } from 'lib/i18n';
 
 const EMPTY = { name: '', country: 'Israel', leagueTier: '', website: '', emailDomain: '', notes: '', logoUrl: '', trainingCategory: '' };
 // FIFA's training category of the club (Annexe 4), read by the FIFA calculator and the deal simulator; empty = unknown.
@@ -193,6 +194,10 @@ function ClubModal({ modal, setModal, form, setForm, save, saving }) {
   );
 }
 
+// The timeline's kind of entry (INTERACTION_KINDS in @goldas/domain), as its label key.
+const KIND_LABEL = { note: 'Note', call: 'Call', meeting: 'Meeting', message: 'Message', stage_change: 'Stage change', promotion: 'Promotion', system: 'System' };
+const kindLabel = (k) => t(KIND_LABEL[k] || k);
+
 function Section({ title, count, children }) {
   return (
     <div className="card" style={{ padding: 16, marginTop: 14 }}>
@@ -209,6 +214,9 @@ function ClubDetail({ club, world, canEdit, onEdit, modal, setModal, form, setFo
   const w = { players: [], candidates: [], reqs: [], contacts: [], matches: [], deals: [], ...world };
   const openDeals = w.deals.filter((d) => !d.closedAt);
   const upcoming = w.matches.filter((m) => m.date >= new Date().toISOString().slice(0, 10)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8);
+  // The club's timeline: calls, meetings and notes that carry its id (a call Golda saved, for one), newest first.
+  const [timeline, setTimeline] = useState([]);
+  useEffect(() => listenInteractions({ clubId: club.id }, (rows) => setTimeline(rows.slice(0, 30))), [club.id]);
   return (
     <div>
       <PageHeader
@@ -239,6 +247,15 @@ function ClubDetail({ club, world, canEdit, onEdit, modal, setModal, form, setFo
       </Section>
       <Section title={t("Upcoming matches")} count={upcoming.length}>
         {upcoming.map((m) => <Row key={m.id} to="/matches" main={`${m.homeTeam} – ${m.awayTeam}`} sub={`${fmtDate(m.date)} ${m.time || ''}`} />)}
+      </Section>
+      <Section title={t('Timeline')} count={timeline.length}>
+        {timeline.map((x) => (
+          <div key={x.id} style={{ display: 'flex', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--rule)', fontSize: 13 }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)', minWidth: 92, paddingTop: 2 }}>{fmtDateTime(x.at)}</span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--gold)', minWidth: 56, paddingTop: 3 }}>{kindLabel(x.kind)}</span>
+            <span dir="auto" style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{x.text}{x.by ? <span style={{ color: 'var(--text-3)', fontSize: 11 }}> · {x.by.split('@')[0]}</span> : null}</span>
+          </div>
+        ))}
       </Section>
       <div style={{ marginTop: 14 }}><RecordMail kind="club" id={club.id} deals={openDeals} /></div>
       {modal && <ClubModal modal={modal} setModal={setModal} form={form} setForm={setForm} save={save} saving={saving} />}
