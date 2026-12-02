@@ -2624,7 +2624,7 @@ const HE = {
   // wave5: the scaffold's shared keys (navigation, alert labels, the injured filter).
   'Commission forecast': 'תחזית עמלות',
   'Prospect ranking': 'דירוג פרוספקטים',
-  'Injured': 'פצועים',
+  'Injured': 'בפציעה',
   'Repeat injury': 'פציעה חוזרת',
   'Plan review': 'סקירת תוכנית',
   'Injuries past the expected return': 'פציעות שמועד החזרה שלהן עבר',

@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { listenCollection, PATHS } from 'lib/db';
+import { listenCollection, PATHS, personName, currentUserMeta } from 'lib/db';
 import { listenPlayers } from 'data/players';
 import { loadWeights, saveWeights } from 'data/prospectRank';
 import { PageHeader, Empty, Skeleton, ExportMenu, Modal, ChipGroup, toast } from 'components/ui/UI';
@@ -24,6 +24,10 @@ import {
 // data/prospectRank.js) and sees the order move before saving. Filters:
 // pipeline, position, max age, requirement. Phone: cards with the score and
 // the top three factors. `.table-page`: on the computer only the table scrolls.
+// Each row's score is a button that opens "why", so the keyboard reaches it; the
+// desktop row also names its top three factors with their points, as the phone
+// card does. When the saved weights cannot be read the screen says so and the
+// admin cannot save over them.
 // No money anywhere: a requirement is named by its club and position only.
 
 const FACTOR_LABEL = {
@@ -46,6 +50,8 @@ const MISSING_LABEL = {
   height: 'Height', foot: 'Foot',
 };
 const AGE_STEPS = [17, 19, 21, 23, 25];
+// The refusals of saveWeights, shown in the screen's language; any other error is a plain failed save.
+const SAVE_REFUSALS = ['Only an admin can change the ranking weights.', 'At least one weight must be above zero.'];
 const TOUCH_KINDS = ['note', 'call', 'meeting', 'message'];
 const TOP_FACTORS = 3;
 const PERCENT = 100;
@@ -107,6 +113,11 @@ const ScoreCell = ({ row, big }) => (
   </div>
 );
 
+/** The factors that gave the most points, with their points: on the phone card and on the desktop row. */
+const TopChips = ({ factors }) => factors.map((f) => (
+  <span key={f.factor} className="pr-chip-points">{t(FACTOR_LABEL[f.factor])} <b className="ltr">{fmt1(f.points)}</b></span>
+));
+
 const LowData = () => <span className="pr-tag" title={t('Under half of the weight is known: fill the missing fields')}>{t('Low data')}</span>;
 
 const Coverage = ({ row }) => (
@@ -139,7 +150,7 @@ function WhyModal({ row, player, canEdit, onClose }) {
         <ScoreCell row={row} big />
       </div>
       <p className="form-hint" style={{ margin: '10px 0 14px' }}>
-        {t('Score = 100 × Σ(weight × value) ÷ Σ(weights of the known factors). The points add up to the score.')}{' '}
+        {t('Score 0–100: the sum of the points of the known factors, by the weights.')}{' '}
         {t('Coverage {coverage}: the share of the weight that is known.', { coverage: pct(row.coverage) })}
         {row.lowData && <> <LowData /></>}
       </p>
@@ -177,12 +188,15 @@ function WhyModal({ row, player, canEdit, onClose }) {
 function WeightsPanel({ draft, setDraft, info, onSave, onClose, saving }) {
   const total = RANK_FACTORS.reduce((s, f) => s + Number(draft[f] || 0), 0);
   const dirty = !sameWeights(draft, info.weights);
+  // Weights that could not be read are not known to be the defaults: nothing is saved over them.
+  const readFailed = !!info.error;
   return (
     <div className="card pr-weights" style={{ marginBottom: 12, padding: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
         <div style={{ fontWeight: 700 }}>{t('Ranking weights')}</div>
-        <div className="m-sub">
-          {info.saved && info.updatedAt ? t('Saved {date} by {who}', { date: fmtDate(info.updatedAt), who: info.updatedBy }) : t('The defaults (not saved yet)')}
+        <div className="m-sub" style={readFailed ? { color: 'var(--red)' } : undefined}>
+          {readFailed ? t('The saved weights could not be read; the defaults are shown.')
+            : info.saved && info.updatedAt ? t('Saved {date} by {who}', { date: fmtDate(info.updatedAt), who: isolate(personName(info.updatedBy)) }) : t('The defaults (not saved yet)')}
         </div>
       </div>
       <div className="pr-weight-grid">
@@ -206,7 +220,7 @@ function WeightsPanel({ draft, setDraft, info, onSave, onClose, saving }) {
         <span style={{ flex: 1 }} />
         <button type="button" className="btn btn-ghost" onClick={() => setDraft({ ...DEFAULT_RANK_WEIGHTS })}>{t('Back to defaults')}</button>
         <button type="button" className="btn btn-ghost" onClick={onClose}>{t('Cancel')}</button>
-        <button type="button" className="btn btn-primary" disabled={!dirty || total === 0 || saving} onClick={onSave}>{saving ? t('Saving…') : t('Save')}</button>
+        <button type="button" className="btn btn-primary" disabled={readFailed || !dirty || total === 0 || saving} onClick={onSave}>{saving ? t('Saving…') : t('Save')}</button>
       </div>
     </div>
   );
@@ -233,6 +247,10 @@ const STYLE = `
 .pr-weight { display: flex; flex-direction: column; gap: 4px; }
 .pr-weight-top { display: flex; justify-content: space-between; }
 .pr-weight input[type=range] { inline-size: 100%; accent-color: var(--gold); }
+.pr-why-btn { display: block; background: none; border: 0; padding: 6px 4px; margin: -6px -4px; font: inherit; color: inherit; cursor: pointer; border-radius: 4px; text-align: start; }
+.pr-why-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pr-factors { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.pr-factors-top { display: flex; flex-wrap: wrap; gap: 4px; max-inline-size: 340px; }
 .pr-chip-points { display: inline-flex; gap: 4px; align-items: baseline; padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; font-size: 11px; color: var(--text-2); }
 `;
 
@@ -245,7 +263,11 @@ export default function ProspectRanking() {
   const [matches, setMatches] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [interactions, setInteractions] = useState([]);
-  const [info, setInfo] = useState({ weights: { ...DEFAULT_RANK_WEIGHTS }, saved: false, updatedAt: '', updatedBy: '' });
+  const [info, setInfo] = useState({ weights: { ...DEFAULT_RANK_WEIGHTS }, saved: false, updatedAt: '', updatedBy: '', error: false });
+  // The list waits for the weights, so it does not sort once by the defaults and again by the saved ones.
+  const [weightsReady, setWeightsReady] = useState(false);
+  const weightsBtn = useRef(null);
+  const backTo = useRef(null);
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [pipeline, setPipeline] = useState(ALL);
@@ -259,7 +281,11 @@ export default function ProspectRanking() {
   useEffect(() => listenCollection(PATHS.MATCHES, setMatches), []);
   useEffect(() => listenCollection(PATHS.CONTACTS, setContacts), []);
   useEffect(() => listenCollection(PATHS.INTERACTIONS, setInteractions), []);
-  useEffect(() => { let on = true; loadWeights().then((w) => { if (on) setInfo(w); }); return () => { on = false; }; }, []);
+  useEffect(() => {
+    let on = true;
+    loadWeights().then((w) => { if (on) { setInfo(w); setWeightsReady(true); } });
+    return () => { on = false; };
+  }, []);
 
   const touches = useMemo(() => [
     ...contacts.flatMap((c) => (Array.isArray(c.touches) ? c.touches : []).filter((x) => x && x.playerId).map((x) => ({ playerId: x.playerId, at: x.at }))),
@@ -280,16 +306,28 @@ export default function ProspectRanking() {
   const opened = openId ? rows.find((r) => r.id === openId) : null;
   const filtered = Object.keys(filter).length > 0;
 
+  /** Back to the element that opened a panel or a dialog, once it closes. */
+  const refocus = (el) => setTimeout(() => { if (el && el.isConnected) el.focus(); }, 0);
+  const closeWeights = () => { setDraft(null); refocus(weightsBtn.current); };
+  const openWhy = (id, el) => { backTo.current = el || null; setOpenId(id); };
+  const closeWhy = () => {
+    const id = openId;
+    setOpenId(null);
+    // The row's own button (desktop) or card (phone), whichever is on show.
+    const el = [...document.querySelectorAll('[data-why]')].find((x) => x.getAttribute('data-why') === id && x.offsetParent !== null);
+    refocus(el || backTo.current);
+  };
   const save = async () => {
     setSaving(true);
     try {
       const saved = await saveWeights(draft);
-      setInfo({ weights: saved, saved: true, updatedAt: new Date().toISOString(), updatedBy: '' });
-      setDraft(null);
+      setInfo({ weights: saved, saved: true, updatedAt: new Date().toISOString(), updatedBy: currentUserMeta().email, error: false });
+      closeWeights();
       toast.success(t('Weights saved'));
-      loadWeights().then(setInfo);
+      loadWeights().then((w) => { if (!w.error) setInfo(w); });
     } catch (e) {
-      toast.error(t(e?.message || 'Could not save the weights'));
+      console.error('saveWeights failed:', e?.message || e);
+      toast.error(SAVE_REFUSALS.includes(e?.message) ? t(e.message) : t('Could not save the weights'));
     } finally { setSaving(false); }
   };
 
@@ -327,9 +365,9 @@ export default function ProspectRanking() {
         action={(
           <div>
             {canWeigh && (
-              <button type="button" className={`btn ${draft ? 'btn-secondary' : 'btn-ghost'} btn-sm`} style={{ height: 36 }}
-                aria-expanded={!!draft} onClick={() => setDraft(draft ? null : { ...info.weights })}>
-                <Icon name="filter" size={12} /><span className="btn-text">{t('Weights')}</span>
+              <button ref={weightsBtn} type="button" className={`btn ${draft ? 'btn-secondary' : 'btn-ghost'} btn-sm`} style={{ height: 36 }}
+                aria-expanded={!!draft} aria-label={t('Weights')} title={t('Weights')} onClick={() => (draft ? closeWeights() : setDraft({ ...info.weights }))}>
+                <Icon name="sliders" size={13} /><span className="btn-text">{t('Weights')}</span>
               </button>
             )}
             <ExportMenu filename="Prospect ranking" title={t('Prospect ranking')}
@@ -368,13 +406,14 @@ export default function ProspectRanking() {
         {t('An unknown factor is left out and the others are rescaled; coverage shows how much was known.')}{' '}
         <span className="bidi">{t('Weights')}: {RANK_FACTORS.map((f) => `${t(FACTOR_LABEL[f])} ${weights[f]}`).join(' · ')}</span>
         {rows.length >= RANK_LIMITS.max && <> · {t('The top {n} are shown.', { n: RANK_LIMITS.max })}</>}
+        {info.error && <div role="status" style={{ color: 'var(--red)', marginTop: 4 }}>{t('The saved weights could not be read; the defaults are shown.')}</div>}
       </div>
 
       {draft && canWeigh && (
-        <WeightsPanel draft={draft} setDraft={setDraft} info={info} saving={saving} onSave={save} onClose={() => setDraft(null)} />
+        <WeightsPanel draft={draft} setDraft={setDraft} info={info} saving={saving} onSave={save} onClose={closeWeights} />
       )}
 
-      {!players ? <Skeleton rows={8} /> : !rows.length ? (
+      {!players || !weightsReady ? <Skeleton rows={8} /> : !rows.length ? (
         <Empty message={filtered ? t('No candidate matches these filters.') : t('No candidates in tracking or in process.')} />
       ) : (
         <>
@@ -383,8 +422,9 @@ export default function ProspectRanking() {
               const p = playerOf(r);
               const age = rankAge(p.dob, today);
               return (
-                <div key={r.id} className="m-card" role="button" tabIndex={0} onClick={() => setOpenId(r.id)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(r.id); }}>
+                <div key={r.id} className="m-card" role="button" tabIndex={0} data-why={r.id} aria-haspopup="dialog"
+                  onClick={(e) => openWhy(r.id, e.currentTarget)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWhy(r.id, e.currentTarget); } }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span className={`pr-rank${i < TOP_FACTORS ? ' pr-rank--top' : ''}`}>{i + 1}</span>
                     <div style={{ flex: 1, minInlineSize: 0 }}>
@@ -398,9 +438,7 @@ export default function ProspectRanking() {
                     <ScoreCell row={r} big />
                   </div>
                   <div className="m-meta" style={{ marginTop: 8 }}>
-                    {top(r).map((f) => (
-                      <span key={f.factor} className="pr-chip-points">{t(FACTOR_LABEL[f.factor])} <b className="ltr">{fmt1(f.points)}</b></span>
-                    ))}
+                    <TopChips factors={top(r)} />
                   </div>
                   <div className="m-meta" style={{ marginTop: 6 }}>
                     <span className="m-sub">{t('Coverage')} {pct(r.coverage)}</span>
@@ -421,7 +459,7 @@ export default function ProspectRanking() {
                     <th>{t('Pos')}</th>
                     <th>{t('Club')}</th>
                     <th>{t('Score')}</th>
-                    <th title={RANK_FACTORS.map((f) => t(FACTOR_LABEL[f])).join(listSep())}>{t('Factors')}</th>
+                    <th>{t('Factors')}</th>
                     <th>{t('Coverage')}</th>
                   </tr>
                 </thead>
@@ -430,7 +468,7 @@ export default function ProspectRanking() {
                     const p = playerOf(r);
                     const age = rankAge(p.dob, today);
                     return (
-                      <tr key={r.id} onClick={() => setOpenId(r.id)} style={{ cursor: 'pointer' }} title={t('Why this score')}>
+                      <tr key={r.id} onClick={(e) => openWhy(r.id, e.currentTarget.querySelector('[data-why]'))} style={{ cursor: 'pointer' }} title={t('Why this score')}>
                         <td><span className={`pr-rank${i < TOP_FACTORS ? ' pr-rank--top' : ''}`}>{i + 1}</span></td>
                         <td>
                           <Link to={`/players/${r.id}`} onClick={(e) => e.stopPropagation()} style={{ fontWeight: 600, color: 'var(--text-1)' }}>{r.name}</Link>
@@ -439,8 +477,19 @@ export default function ProspectRanking() {
                         <td className="ltr" style={{ textAlign: 'start' }}>{age ?? '—'}</td>
                         <td style={{ color: 'var(--gold)', fontWeight: 600 }}>{p.primaryPosition || '—'}</td>
                         <td><bdi>{p.currentClub || '—'}</bdi></td>
-                        <td><ScoreCell row={r} /></td>
-                        <td><FactorBars factors={r.factors} /></td>
+                        <td>
+                          {/* The row's way in for the keyboard: the score opens "why this score". */}
+                          <button type="button" className="pr-why-btn" data-why={r.id} aria-label={`${t('Why this score')}: ${r.name}, ${fmt1(r.score)}`}
+                            aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); openWhy(r.id, e.currentTarget); }}>
+                            <ScoreCell row={r} />
+                          </button>
+                        </td>
+                        <td>
+                          <div className="pr-factors">
+                            <FactorBars factors={r.factors} />
+                            <div className="pr-factors-top"><TopChips factors={top(r)} /></div>
+                          </div>
+                        </td>
                         <td><Coverage row={r} /></td>
                       </tr>
                     );
@@ -452,7 +501,7 @@ export default function ProspectRanking() {
         </>
       )}
 
-      {opened && <WhyModal row={opened} player={playerOf(opened)} canEdit={canEdit} onClose={() => setOpenId(null)} />}
+      {opened && <WhyModal row={opened} player={playerOf(opened)} canEdit={canEdit} onClose={closeWhy} />}
     </div>
   );
 }

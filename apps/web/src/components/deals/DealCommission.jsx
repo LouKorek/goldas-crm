@@ -4,7 +4,10 @@
 // expected close) saved through data/forecast.js saveTerms (golda-feed), where
 // the server checks 'money', validates again and audits the write. The deal's
 // commission text follows the terms there, so older screens keep reading it.
-import React, { useEffect, useState } from 'react';
+// A forecast that fails to load says so (with a retry), never "nothing left to
+// come"; errors show in the screen's language; the form takes the focus when it
+// opens, asks before a typed change is dropped, and gives the focus back after.
+import React, { useEffect, useRef, useState } from 'react';
 import { CURRENCIES, COMMISSION_BASES, FORECAST_LIMITS, STAGE_SCENARIO, cleanCommissionTerms, formatMoney } from '@goldas/domain';
 import { getForecast, saveTerms } from 'data/forecast';
 import { t, getLang, fmtMonth } from 'lib/i18n';
@@ -38,6 +41,12 @@ const fromTerms = (x) => ({
   currency: x.currency || 'EUR', years: String(x.years || 1), expectedClose: x.expectedClose || '', note: x.note || '',
 });
 const num = (v) => (String(v).trim() === '' ? undefined : Number(String(v).replace(/[,\s]/g, '')));
+/** A server error in the screen's language: its own text when the dictionaries know it, else "Save failed." (details to the console). */
+const saveError = (e) => {
+  const m = e?.message || '';
+  console.error('commission terms save failed:', m || e);
+  return m && t(m) !== m ? t(m) : t('Save failed.');
+};
 
 function TermsModal({ deal, onClose, onSaved }) {
   const [start] = useState(() => (deal.commissionTerms ? fromTerms(deal.commissionTerms) : blank()));
@@ -45,6 +54,12 @@ function TermsModal({ deal, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
   const dirty = JSON.stringify(f) !== JSON.stringify(start);
+  // Cancel, the X, Escape and a swipe all ask here (in the page) before a typed change is dropped.
+  const { confirm: ask, dialog: askDialog } = useConfirm();
+  const requestClose = async () => {
+    if (dirty && !(await ask(t('Discard unsaved changes?'), { confirmLabel: t('Discard') }))) return;
+    onClose();
+  };
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   const raw = {
     kind: f.kind, currency: f.currency, note: f.note, ...(f.expectedClose ? { expectedClose: f.expectedClose } : {}),
@@ -61,12 +76,12 @@ function TermsModal({ deal, onClose, onSaved }) {
       toast.success(t('Commission terms saved.'));
       onSaved(out);
       onClose();
-    } catch (e) { toast.error(e.message || t('Save failed.')); }
+    } catch (e) { toast.error(saveError(e)); }
     finally { setBusy(false); }
   };
   return (
-    <Modal title={deal.commissionTerms ? t('Edit commission terms') : t('Set commission terms')} onClose={onClose} onSave={save} isDirty={dirty} footer={<>
-      <button className="btn btn-ghost" onClick={onClose}>{t('Cancel')}</button>
+    <Modal title={deal.commissionTerms ? t('Edit commission terms') : t('Set commission terms')} onClose={requestClose} onSave={save} footer={<>
+      <button className="btn btn-ghost" onClick={requestClose}>{t('Cancel')}</button>
       <button className="btn btn-primary" onClick={save} disabled={busy}>{busy ? t('Saving…') : t('Save')}</button>
     </>}>
       <Field label={t('Kind')} required>
@@ -75,7 +90,7 @@ function TermsModal({ deal, onClose, onSaved }) {
       {f.kind === 'percent' ? (<>
         <div className="form-grid-2">
           <Field label={t('Percent')} required error={tried && bad('percent') ? t('Enter a percent from {a} to {b}.', { a: FORECAST_LIMITS.percentMin, b: FORECAST_LIMITS.percentMax }) : ''}>
-            <input inputMode="decimal" value={f.percent} onChange={(e) => set('percent')(e.target.value)} placeholder="10" />
+            <input inputMode="decimal" value={f.percent} onChange={(e) => set('percent')(e.target.value)} placeholder="10" autoFocus />
           </Field>
           <Field label={t('Contract years')} hint={f.base === 'fee' ? t('A transfer fee counts once.') : t('One sum for each year of salary.')}>
             <select value={f.base === 'fee' ? '1' : f.years} onChange={(e) => set('years')(e.target.value)} disabled={f.base === 'fee'} style={{ width: '100%' }}>
@@ -88,7 +103,7 @@ function TermsModal({ deal, onClose, onSaved }) {
         </Field>
       </>) : (
         <Field label={t('Amount')} required error={tried && bad('amount') ? t('Enter an amount above 0.') : ''}>
-          <input inputMode="decimal" value={f.amount} onChange={(e) => set('amount')(e.target.value)} placeholder="15,000" />
+          <input inputMode="decimal" value={f.amount} onChange={(e) => set('amount')(e.target.value)} placeholder="15,000" autoFocus />
         </Field>
       )}
       <Field label={t('Currency')} required>
@@ -103,6 +118,7 @@ function TermsModal({ deal, onClose, onSaved }) {
         </Field>
       </div>
       {check.ok && <div className="form-hint">{t('Saved as')}: <b>{termsText(check.terms)}</b></div>}
+      {askDialog}
     </Modal>
   );
 }
@@ -122,7 +138,11 @@ const pill = (text, tone = 'var(--text-3)') => (
 export default function DealCommission({ deal }) {
   const [rows, setRows] = useState(null);
   const [none, setNone] = useState([]);
+  const [failed, setFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [editing, setEditing] = useState(false);
+  const editBtn = useRef(null);
+  const backToEdit = () => setTimeout(() => { if (editBtn.current?.isConnected) editBtn.current.focus(); }, 0);
   const { confirm, dialog } = useConfirm();
   const terms = deal.commissionTerms || null;
   const inForecast = Boolean(STAGE_SCENARIO[deal.stage]);
@@ -131,18 +151,21 @@ export default function DealCommission({ deal }) {
 
   useEffect(() => {
     let alive = true;
+    setFailed(false);
     if (!inForecast) { setRows([]); setNone([]); return undefined; }
     setRows(null);
     getForecast(FORECAST_MONTHS, { dealId: deal.id })
       .then((d) => { if (alive) { setRows([...d.rows, ...d.undated]); setNone(d.noFigure); } })
-      .catch(() => { if (alive) { setRows([]); setNone([]); } });
+      // A failed read is not "nothing left to come": the block says it could not load.
+      .catch((e) => { console.error('deal forecast load failed:', e?.message || e); if (alive) { setRows([]); setNone([]); setFailed(true); } });
     return () => { alive = false; };
-  }, [deal.id, inputs, inForecast]);
+  }, [deal.id, inputs, inForecast, reload]);
 
   const clear = async () => {
     const ok = await confirm(t('Clear the commission terms of this deal?'));
-    if (!ok) return;
-    try { await saveTerms(deal.id, null); toast.success(t('Commission terms cleared.')); } catch (e) { toast.error(e.message || t('Save failed.')); }
+    if (!ok) { backToEdit(); return; }
+    try { await saveTerms(deal.id, null); toast.success(t('Commission terms cleared.')); } catch (e) { toast.error(saveError(e)); }
+    backToEdit();
   };
   const lang = getLang();
   const why = (r) => (lang === 'he' ? r.why?.he : lang === 'en' ? r.why?.en : '');
@@ -153,7 +176,7 @@ export default function DealCommission({ deal }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
         <div className="section-label" style={{ flex: 1, margin: 0 }}>{t('Commission terms')}</div>
         {terms && <button className="btn btn-ghost btn-sm" onClick={clear}>{t('Clear')}</button>}
-        <button className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>{terms ? t('Edit') : `+ ${t('Set terms')}`}</button>
+        <button ref={editBtn} className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>{terms ? t('Edit') : `+ ${t('Set terms')}`}</button>
       </div>
 
       {terms ? (
@@ -161,7 +184,7 @@ export default function DealCommission({ deal }) {
           <span style={{ fontWeight: 600 }}>{termsText(terms)}</span>
           {terms.kind === 'percent' && <span style={{ color: 'var(--text-3)', fontSize: 12 }}>{terms.currency}</span>}
           {terms.expectedClose && <span style={{ color: 'var(--text-3)', fontSize: 12 }}>{t('Expected close')} {fmtDate(terms.expectedClose)}</span>}
-          {terms.note && <span style={{ color: 'var(--text-3)', fontSize: 12, flexBasis: '100%' }}>{terms.note}</span>}
+          {terms.note && <span style={{ color: 'var(--text-3)', fontSize: 12, flexBasis: '100%' }}><bdi>{terms.note}</bdi></span>}
         </div>
       ) : (
         <p style={{ color: 'var(--text-3)', fontSize: 12.5, margin: 0 }}>
@@ -174,6 +197,12 @@ export default function DealCommission({ deal }) {
         <div style={{ fontSize: 11, color: 'var(--text-3)', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 4 }}>{t('In the commission forecast')}</div>
         {!inForecast ? <div className="form-hint" style={{ margin: 0 }}>{t('Not in the forecast at this stage.')}</div>
           : rows === null ? <div className="skeleton" style={{ height: 22, borderRadius: 4 }} aria-busy="true" />
+            : failed ? (
+              <div role="alert" style={{ fontSize: 12.5, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ color: 'var(--red)' }}>{t('Could not load the data. Check the connection and try again.')}</span>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReload((n) => n + 1)}>{t('Try again')}</button>
+              </div>
+            )
             : rows.length === 0 ? (
               <div style={{ fontSize: 12.5, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 {none[0] ? pill(t(REASON[none[0].reason]), 'var(--amber)') : <span style={{ color: 'var(--text-3)' }}>{t('Nothing left to come.')}</span>}
@@ -192,7 +221,7 @@ export default function DealCommission({ deal }) {
         {terms && hasPayments && <div className="form-hint" style={{ marginTop: 6 }}>{t('The scheduled payments of this deal are used for the forecast; these terms are kept for when it has none.')}</div>}
       </div>
 
-      {editing && <TermsModal deal={deal} onClose={() => setEditing(false)} onSaved={(out) => { if (out && Array.isArray(out.rows)) { setRows(out.rows); setNone(out.noFigure || []); } }} />}
+      {editing && <TermsModal deal={deal} onClose={() => { setEditing(false); backToEdit(); }} onSaved={(out) => { if (out && Array.isArray(out.rows)) { setRows(out.rows); setNone(out.noFigure || []); setFailed(false); } }} />}
       {dialog}
     </div>
   );

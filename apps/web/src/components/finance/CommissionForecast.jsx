@@ -3,7 +3,9 @@
 // useCan('money') itself). Range and month / quarter switch, a table per
 // currency with the three scenarios side by side (never added across
 // currencies, never multiplied by a chance), the deals behind it with assumed
-// dates marked, the "no figure" list and the Excel export. `.table-page`.
+// dates marked, the "no figure" list and the Excel export. A dashboard that
+// scrolls as one page, like Finance (not `.table-page`): with the KPIs, the
+// chart and the tabs above it, a frozen table had no room left on a laptop.
 // Data through data/forecast.js (golda-feed ?kind=forecast): the server sums,
 // with the deal room's own readers of the money texts.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -14,6 +16,7 @@ import { useCan } from 'lib/roleContext';
 import { t, getLang, fmtMonth, isRtl } from 'lib/i18n';
 import { PALETTE } from 'lib/charts/Charts';
 import { PageHeader, Empty, Skeleton, ErrorState, ChipGroup, toast } from 'components/ui/UI';
+import Icon from 'components/ui/Icons';
 import { BRAND, downloadBlob, todayStamp } from 'lib/report/report';
 
 const RANGES = ['6', '12', '24'];
@@ -94,6 +97,20 @@ function ScenarioDot({ s }) {
   );
 }
 
+const AXIS_FONT = 10;
+const VALUE_FONT = 9.5;
+const LABEL_GAP = 8;
+const FONT = 'Heebo, Arial, sans-serif';
+let measureCtx;
+/** The drawn width of a label (a canvas measures it in the chart's font; a rough estimate without one). */
+const textWidth = (s, size) => {
+  try {
+    measureCtx = measureCtx || document.createElement('canvas').getContext('2d');
+    if (measureCtx) { measureCtx.font = `${size}px ${FONT}`; return measureCtx.measureText(String(s)).width; }
+  } catch { /* no canvas: estimate */ }
+  return String(s).length * size * 0.62;
+};
+
 /** Stacked columns: one a period, signed at the bottom, then likely, then possible; one currency. */
 function StackedColumns({ periods, currency, width, height, rtl }) {
   const padT = 16, padB = 30, padS = 46;
@@ -106,9 +123,14 @@ function StackedColumns({ periods, currency, width, height, rtl }) {
   // The figures of the axis are written left to right in every language, on the side the reading starts.
   const tickX = rtl ? width - padS + 6 : padS - 6;
   const ticks = [0, 0.5, 1];
-  const every = n > 12 ? 3 : n > 8 ? 2 : 1;
+  // Every how many periods a name fits under the axis: from the widest name and the width of a slot,
+  // so it holds for long month names (Arabic), 24 months and a phone alike.
+  const widest = Math.max(...periods.map((p) => textWidth(p.label, AXIS_FONT)), 1);
+  const every = Math.max(1, Math.ceil((widest + LABEL_GAP) / slot));
+  // A name near the edge is moved in so it is never cut.
+  const clampX = (cx, w) => Math.min(Math.max(cx, w / 2 + 2), width - w / 2 - 2);
   return (
-    <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t('Commission by period')} style={{ display: 'block', fontFamily: 'Heebo, Arial, sans-serif' }}>
+    <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t('Commission by period')} style={{ display: 'block', fontFamily: FONT }}>
       {ticks.map((f) => {
         const y = padT + innerH - f * innerH;
         return (
@@ -128,12 +150,16 @@ function StackedColumns({ periods, currency, width, height, rtl }) {
         });
         const total = p.signed + p.likely + p.possible;
         const i = periods.indexOf(p);
+        const totalText = total > 0 ? compact(total, currency) : '';
+        // The sum above a column only where it fits its slot; the column's title always has it.
+        const showTotal = totalText && textWidth(totalText, VALUE_FONT) <= slot - 2;
+        const labelW = textWidth(p.label, AXIS_FONT);
         return (
           <g key={p.key}>
             <title>{`${p.label}: ${SCENARIOS.map((s) => `${t(LABEL[s])} ${formatMoney(p[s], currency)}`).join(' · ')}`}</title>
             {parts.filter((q) => q.h > 0).map((q) => <rect key={q.s} x={x} y={q.y} width={bw} height={Math.max(q.h, 1.5)} fill={COLOR[q.s]} rx={1.5} />)}
-            {total > 0 && <text x={x + bw / 2} y={padT + innerH - (total / max) * innerH - 4} textAnchor="middle" fill="var(--text-2)" fontSize={9.5} style={{ fontVariantNumeric: 'tabular-nums' }}>{compact(total, currency)}</text>}
-            {i % every === 0 && <text x={x + bw / 2} y={height - padB + 15} textAnchor="middle" fill="var(--text-3)" fontSize={10}>{p.label}</text>}
+            {showTotal && <text x={x + bw / 2} y={padT + innerH - (total / max) * innerH - 4} textAnchor="middle" fill="var(--text-2)" fontSize={VALUE_FONT} style={{ fontVariantNumeric: 'tabular-nums' }}>{totalText}</text>}
+            {i % every === 0 && <text x={clampX(x + bw / 2, labelW)} y={height - padB + 15} textAnchor="middle" fill="var(--text-3)" fontSize={AXIS_FONT}>{p.label}</text>}
           </g>
         );
       })}
@@ -185,7 +211,7 @@ export default function CommissionForecast() {
   const load = useCallback(() => {
     setError(null);
     setData(null);
-    getForecast(months).then(setData, setError);
+    getForecast(months).then(setData, (e) => { console.error('forecast load failed:', e?.message || e); setError(e || true); });
   }, [months]);
   useEffect(() => { if (money) load(); }, [money, load]);
 
@@ -235,7 +261,7 @@ export default function CommissionForecast() {
   const runExport = async () => {
     if (!data || busy) return;
     setBusy(true);
-    try { await exportWorkbook(data, months); } catch (e) { toast.error(e?.message || t('Export failed.')); } finally { setBusy(false); }
+    try { await exportWorkbook(data, months); } catch (e) { console.error('forecast export failed:', e?.message || e); toast.error(t('Export failed.')); } finally { setBusy(false); }
   };
 
   const counts = { periods: periods.filter((p) => tiers(p).all > 0).length, deals: deals.length, none: data?.noFigure.length || 0 };
@@ -244,7 +270,12 @@ export default function CommissionForecast() {
 
   const header = (
     <PageHeader title={t('Commission forecast')} subtitle={subtitle}
-      action={<button type="button" className="btn btn-ghost" onClick={runExport} disabled={!data || busy || (!data.rows.length && !data.noFigure.length)}>{busy ? t('Exporting…') : t('Excel')}</button>}>
+      action={(
+        <button type="button" className="btn btn-ghost" onClick={runExport} disabled={!data || busy || (!data.rows.length && !data.noFigure.length)}
+          title={t('Excel')} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <Icon name="download" size={13} />{busy ? t('Exporting…') : t('Export')}
+        </button>
+      )}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <ChipGroup options={RANGES} labels={RANGES.map((n) => t('{n} months', { n }))} value={range} onChange={setRange} required />
         <ChipGroup options={['month', 'quarter']} labels={[t('By month'), t('By quarter')]} value={by} onChange={setBy} required />
@@ -253,11 +284,11 @@ export default function CommissionForecast() {
     </PageHeader>
   );
 
-  if (error) return <div className="table-page">{header}<ErrorState error={error} onRetry={load} /></div>;
-  if (!data) return <div className="table-page">{header}<Skeleton rows={6} /></div>;
+  if (error) return <div className="forecast-page">{header}<ErrorState error={t('Could not load the data. Check the connection and try again.')} onRetry={load} /></div>;
+  if (!data) return <div className="forecast-page">{header}<Skeleton rows={6} /></div>;
   if (!data.rows.length && !data.undated.length && !data.noFigure.length) {
     return (
-      <div className="table-page">
+      <div className="forecast-page">
         {header}
         <Empty message={t('No deals in the forecast stages yet.')} action={<Link className="btn btn-primary" to="/market/deals">{t('Go to deals')}</Link>} />
       </div>
@@ -268,8 +299,22 @@ export default function CommissionForecast() {
   const dim = (v) => (v ? amount(v) : <span style={{ color: 'var(--text-3)' }}>—</span>);
   const sum = periods.reduce((s, p) => ({ signed: plus(s.signed, p.signed), likely: plus(s.likely, p.likely), possible: plus(s.possible, p.possible) }), { signed: 0, likely: 0, possible: 0 });
 
+  // The chart belongs to the periods view: the deals and "no figure" lists start right under the KPIs.
+  const chart = counts.periods > 0 && (
+    <div className="card card-body" style={{ padding: 14, marginBottom: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 6 }}>
+        <div className="section-label" style={{ margin: 0, flex: 1 }}>{t('Commission by period')} · {cur}</div>
+        {SCENARIOS.map((s) => <span key={s} style={{ fontSize: 11.5, color: 'var(--text-2)' }}><ScenarioDot s={s} /></span>)}
+      </div>
+      <div ref={chartRef}>
+        {chartWidth > 0 && <StackedColumns periods={periods} currency={cur} width={Math.max(280, chartWidth)} height={phone ? 190 : 200} rtl={isRtl()} />}
+      </div>
+    </div>
+  );
+
   const periodsView = (
     <>
+      {chart}
       <div className="mobile-cards">
         {periods.filter((p) => tiers(p).all > 0).map((p) => (
           <div key={p.key} className="m-card">
@@ -327,7 +372,7 @@ export default function CommissionForecast() {
         {deals.map((r, i) => (
           <Link key={`${r.dealId}-${i}`} to={dealLink(r.dealId)} className="m-card" style={{ color: 'inherit', textDecoration: 'none', display: 'block' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <span style={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.player} ↔ {r.club}</span>
+              <span style={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><bdi>{r.player}</bdi> ↔ <bdi>{r.club}</bdi></span>
               <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{formatMoney(r.amount, r.currency)}</span>
             </div>
             <div className="m-meta" style={{ marginTop: 6 }}>
@@ -354,7 +399,7 @@ export default function CommissionForecast() {
                 <tr key={`${r.dealId}-${i}`} onClick={() => navigate(dealLink(r.dealId))} style={{ cursor: 'pointer' }}>
                   <td style={{ whiteSpace: 'nowrap' }}>{r.month ? fmtMonth(r.month) : '—'}</td>
                   <td style={{ minWidth: 220 }}>
-                    <Link to={dealLink(r.dealId)} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit' }}>{r.player} ↔ {r.club}</Link>
+                    <Link to={dealLink(r.dealId)} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit' }}><bdi>{r.player}</bdi> ↔ <bdi>{r.club}</bdi></Link>
                     {whyOf(r) && <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>{whyOf(r)}</div>}
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>{t(r.stage)}</td>
@@ -376,7 +421,7 @@ export default function CommissionForecast() {
         {data.noFigure.map((n) => (
           <Link key={n.dealId} to={dealLink(n.dealId)} className="m-card" style={{ color: 'inherit', textDecoration: 'none', display: 'block' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <span style={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0 }}>{n.player} ↔ {n.club}</span>
+              <span style={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0 }}><bdi>{n.player}</bdi> ↔ <bdi>{n.club}</bdi></span>
               <span style={{ color: 'var(--gold)', fontSize: 12, whiteSpace: 'nowrap' }}>{t('Set terms')} ›</span>
             </div>
             <div className="m-meta" style={{ marginTop: 6 }}>
@@ -394,7 +439,7 @@ export default function CommissionForecast() {
             <tbody>
               {data.noFigure.map((n) => (
                 <tr key={n.dealId} onClick={() => navigate(dealLink(n.dealId))} style={{ cursor: 'pointer' }}>
-                  <td><Link to={dealLink(n.dealId)} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit' }}>{n.player} ↔ {n.club}</Link></td>
+                  <td><Link to={dealLink(n.dealId)} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit' }}><bdi>{n.player}</bdi> ↔ <bdi>{n.club}</bdi></Link></td>
                   <td style={{ whiteSpace: 'nowrap' }}>{t(n.stage)}</td>
                   <td>{STAGE_SCENARIO[n.stage] ? <ScenarioDot s={STAGE_SCENARIO[n.stage]} /> : '—'}</td>
                   <td><Tag tone="var(--amber)">{t(REASON[n.reason])}</Tag></td>
@@ -409,27 +454,16 @@ export default function CommissionForecast() {
   );
 
   return (
-    // .table-page: on the computer only the table scrolls, with frozen headers (theme.css).
-    <div className="table-page">
+    // The page scrolls as one, like Finance: the tables grow to their rows under the KPIs and the chart.
+    <div className="forecast-page">
       {header}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 14 }}>
+      {/* Three across on a computer, one under the other on a phone (two across left the third alone). */}
+      <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: phone ? 8 : 12, marginBottom: 14 }}>
         <Kpi label={t('Signed')} value={formatMoney(tiers(total).signed, cur)} color={COLOR.signed} sub={also('signed')} />
         <Kpi label={t('Signed + likely')} value={formatMoney(tiers(total).base, cur)} color={COLOR.likely} sub={also('base')} />
         <Kpi label={t('All scenarios')} value={formatMoney(tiers(total).all, cur)} color={COLOR.possible} sub={also('all')} />
       </div>
-
-      {counts.periods > 0 && (
-        <div className="card card-body" style={{ padding: 14, marginBottom: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 6 }}>
-            <div className="section-label" style={{ margin: 0, flex: 1 }}>{t('Commission by period')} · {cur}</div>
-            {SCENARIOS.map((s) => <span key={s} style={{ fontSize: 11.5, color: 'var(--text-2)' }}><ScenarioDot s={s} /></span>)}
-          </div>
-          <div ref={chartRef}>
-            {chartWidth > 0 && <StackedColumns periods={periods} currency={cur} width={Math.max(280, chartWidth)} height={phone ? 190 : 200} rtl={isRtl()} />}
-          </div>
-        </div>
-      )}
 
       <div className="form-hint" style={{ margin: '0 0 10px' }}>
         {t('Full sums per scenario, each currency on its own: nothing is multiplied by a chance of closing and currencies are never added together.')}
@@ -437,10 +471,11 @@ export default function CommissionForecast() {
         {data.later.count > 0 && laterMine && <> · {t('After the period: {x}', { x: SCENARIOS.filter((s) => laterMine[s]).map((s) => `${t(LABEL[s])} ${formatMoney(laterMine[s], cur)}`).join(' · ') || '—' })}</>}
       </div>
 
+      {/* Three views of one list: toggle buttons (aria-pressed), not a half-made tabs pattern. */}
       <div style={{ marginBottom: 10, overflowX: 'auto', flex: '0 0 auto' }}>
-        <div className="chip-group" role="tablist" style={{ flexWrap: 'nowrap' }}>
+        <div className="chip-group" role="group" aria-label={t('Commission forecast')} style={{ flexWrap: 'nowrap' }}>
           {TABS.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className={`chip${tab === k ? ' active' : ''}`} onClick={() => setTab(k)} style={{ flex: '0 0 auto' }}>
+            <button key={k} type="button" aria-pressed={tab === k} className={`chip${tab === k ? ' active' : ''}`} onClick={() => setTab(k)} style={{ flex: '0 0 auto' }}>
               {tabLabel[k]}<span className="chip-count">{counts[k]}</span>
             </button>
           ))}

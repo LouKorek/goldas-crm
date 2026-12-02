@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PLAN_AREAS, GOAL_STATUSES, GOAL_PROGRESS, PLAN_LIMITS, PLAN_TEXT, cleanPlan, planSummary, israelDate, stageOfPlayer, playerName } from '@goldas/domain';
 import { useRole } from 'lib/roleContext';
@@ -9,13 +9,17 @@ import { Field, DateInput, toast, useConfirm } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import { PlayerCard } from 'components/player/PlayerCard';
 import { savePlan } from 'data/devPlan';
+import { personName } from 'lib/db';
 
 // The development plan on the player page (wave 5, idea 6, package A):
 // goals by area with status, progress and target date, the last notes, and for
 // an editor the small forms and "review with Golda". Represented players only.
 // The plan lives on players/{id}.devPlan and is saved through data/devPlan.js
 // (the engine Golda uses, so a rule the card breaks is refused the same way).
-// A viewer reads the same card without a button.
+// A viewer reads the same card without a button. After a save, a cancel or a
+// status change the focus goes back to the button that started it (or to "Add
+// goal" when that one is gone), never to the page. A note shows its author's
+// name, not the email.
 
 const TONE = {
   green: { bg: 'var(--green-bg)', fg: 'var(--green-ok)' },
@@ -71,7 +75,7 @@ function Progress({ value, status }) {
   );
 }
 
-function GoalRow({ g, today, canEdit, onEdit, first }) {
+function GoalRow({ g, today, canEdit, onEdit, first, fk }) {
   const st = GOAL[g.status] || GOAL.open;
   const late = g.targetDate && g.targetDate < today && g.status !== 'done' && g.status !== 'dropped';
   const dim = g.status === 'dropped';
@@ -92,7 +96,7 @@ function GoalRow({ g, today, canEdit, onEdit, first }) {
             </span>
           )}
         {canEdit && (
-          <button type="button" className="tap-text" onClick={() => onEdit(g)}
+          <button type="button" className="tap-text" data-plan-focus={fk(`goal:${g.id}`)} onClick={() => onEdit(g)}
             style={{ marginInlineStart: 'auto', background: 'none', border: 0, padding: 0, font: 'inherit', fontSize: 11.5, color: 'var(--text-2)', textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer' }}>
             {t('Edit goal')}
           </button>
@@ -104,8 +108,11 @@ function GoalRow({ g, today, canEdit, onEdit, first }) {
 
 /** The small form box under the goals: a border, a title, the fields, the buttons. */
 function FormBox({ title, children, onCancel, onSave, saveLabel, busy, extra, error }) {
+  const ref = useRef(null);
+  // A refused save: back to the first field, so the person can fix the draft (it stays in the form).
+  useEffect(() => { if (error) ref.current?.querySelector('input, select, textarea')?.focus(); }, [error]);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); onSave(); }}
+    <form ref={ref} onSubmit={(e) => { e.preventDefault(); onSave(); }}
       style={{ border: '1px solid var(--border)', background: 'var(--surface-1)', padding: '12px 12px 4px', marginTop: 10 }}>
       <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-1)', marginBottom: 10 }}>{title}</div>
       {children}
@@ -204,26 +211,49 @@ export default function DevPlanCard({ player }) {
   const [form, setForm] = useState(null);     // { kind: 'goal' | 'note' | 'review', goal? }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');   // the refusal of the last save, shown in the open form
+  const [backTo, setBackTo] = useState(null); // the focus key to return to when the form closes
+  const [from, setFrom] = useState(null);     // the focus key of the button that opened the form
   const today = israelDate();
   const plan = useMemo(() => cleanPlan(player?.devPlan), [player?.devPlan]);
   const sum = useMemo(() => planSummary(plan, today), [plan, today]);
+  const pid = player?.id;
+  const fk = (k) => `${pid}:${k}`;
+  useEffect(() => {
+    if (form || busy || !backTo) return;
+    const find = (k) => document.querySelector(`[data-plan-focus="${CSS.escape(fk(k))}"]`);
+    const el = [backTo, 'add', 'start'].map(find).find((x) => x && !x.disabled);
+    if (el) el.focus();
+    setBackTo(null);
+  }, [form, busy, backTo]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!player || stageOfPlayer(player) !== 'represented') return null;
   const name = playerName(player);
 
-  const save = async (change, done) => {
+  const save = async (change, done, back) => {
     setBusy(true);
     setError('');
     try {
       await savePlan(player, change);
       setForm(null);
+      setBackTo(back || from || 'add');
       toast.success(done || t('Plan saved.'));
-    } catch (e) { setError(refusal(e)); toast.error(refusal(e)); }
+    } catch (e) {
+      setError(refusal(e));
+      toast.error(refusal(e));
+      // An action without a form (pause, resume, a removal) gives the focus back to its button.
+      if (!form) setBackTo(back || 'add');
+    }
     setBusy(false);
   };
-  const openForm = (f) => { setError(''); setForm(f); };
+  const openForm = (f, key) => {
+    setError('');
+    if (f) { setFrom(key || null); setForm(f); return; }
+    setForm(null);
+    setBackTo(from || 'add');
+  };
   const onRemove = async (g) => {
     const ok = await confirm(t('Remove the goal "{title}" from the plan?', { title: isolate(g.title) }), { title: t('Remove goal'), confirmLabel: t('Remove') });
-    if (ok) await save({ removeGoals: [g.id] });
+    // The removed goal's button is gone: "Add goal" takes the focus.
+    if (ok) await save({ removeGoals: [g.id] }, undefined, 'add');
   };
   const askGolda = () => navigate('/golda', { state: { tab: 'chat', prefill: plan
     ? t("Let's review {name}'s development plan.", { name })
@@ -241,7 +271,7 @@ export default function DevPlanCard({ player }) {
         {canEdit && !form && (
           <>
             <p style={{ margin: '4px 0 10px', fontSize: 12, color: 'var(--text-3)' }}>{t('Goals with a measure and a target date, reviewed every {n} days.', { n: PLAN_LIMITS.defaultReviewDays })}</p>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => openForm({ kind: 'goal' })}><Icon name="plus" size={11} /> {t('Start a plan')}</button>
+            <button type="button" className="btn btn-secondary btn-sm" data-plan-focus={fk('start')} onClick={() => openForm({ kind: 'goal' }, 'start')}><Icon name="plus" size={11} /> {t('Start a plan')}</button>
           </>
         )}
         {formEl}
@@ -282,7 +312,7 @@ export default function DevPlanCard({ player }) {
             <span>{t(AREA[area])}</span>
             <span style={{ flex: 1, height: 1, background: 'var(--rule)' }} />
           </div>
-          {goals.map((g, i) => <GoalRow key={g.id} g={g} today={today} canEdit={canEdit && !busy} first={i === 0} onEdit={(goal) => openForm({ kind: 'goal', goal })} />)}
+          {goals.map((g, i) => <GoalRow key={g.id} g={g} today={today} canEdit={canEdit && !busy} first={i === 0} fk={fk} onEdit={(goal) => openForm({ kind: 'goal', goal }, `goal:${goal.id}`)} />)}
         </div>
       ))}
 
@@ -300,7 +330,7 @@ export default function DevPlanCard({ player }) {
                 <bdi>{n.text}</bdi>
                 <span style={{ color: 'var(--text-3)', fontSize: 11 }}>
                   {n.goalId && goalTitle(n.goalId) ? <> · <bdi>{goalTitle(n.goalId)}</bdi></> : null}
-                  {n.by ? <> · {n.by === 'golda' ? t('Golda') : <bdi>{n.by.split('@')[0]}</bdi>}</> : null}
+                  {n.by ? <> · {n.by === 'golda' ? t('Golda') : <bdi>{personName(n.by)}</bdi>}</> : null}
                 </span>
               </span>
             </div>
@@ -310,15 +340,15 @@ export default function DevPlanCard({ player }) {
 
       {canEdit && !form && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--rule)' }}>
-          <button type="button" className="btn btn-secondary btn-sm" disabled={busy || plan.goals.length >= PLAN_LIMITS.goals} onClick={() => openForm({ kind: 'goal' })}
+          <button type="button" className="btn btn-secondary btn-sm" data-plan-focus={fk('add')} disabled={busy || plan.goals.length >= PLAN_LIMITS.goals} onClick={() => openForm({ kind: 'goal' }, 'add')}
             title={plan.goals.length >= PLAN_LIMITS.goals ? t('A plan has at most 10 goals.') : undefined}><Icon name="plus" size={11} /> {t('Add goal')}</button>
-          <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => openForm({ kind: 'note' })}>{t('Add note')}</button>
+          <button type="button" className="btn btn-secondary btn-sm" data-plan-focus={fk('note')} disabled={busy} onClick={() => openForm({ kind: 'note' }, 'note')}>{t('Add note')}</button>
           {plan.status === 'active' && (
-            <button type="button" className={`btn ${sum.reviewDue ? 'btn-primary' : 'btn-secondary'} btn-sm`} disabled={busy} onClick={() => openForm({ kind: 'review' })}><Icon name="check" size={11} /> {t('Mark reviewed')}</button>
+            <button type="button" className={`btn ${sum.reviewDue ? 'btn-primary' : 'btn-secondary'} btn-sm`} data-plan-focus={fk('review')} disabled={busy} onClick={() => openForm({ kind: 'review' }, 'review')}><Icon name="check" size={11} /> {t('Mark reviewed')}</button>
           )}
           {plan.status === 'active'
-            ? <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => save({ set: { status: 'paused' } }, t('The plan is paused.'))}>{t('Pause plan')}</button>
-            : <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => save({ set: { status: 'active' } }, t('The plan is active again.'))}>{t('Resume plan')}</button>}
+            ? <button type="button" className="btn btn-ghost btn-sm" data-plan-focus={fk('status')} disabled={busy} onClick={() => save({ set: { status: 'paused' } }, t('The plan is paused.'), 'status')}>{t('Pause plan')}</button>
+            : <button type="button" className="btn btn-ghost btn-sm" data-plan-focus={fk('status')} disabled={busy} onClick={() => save({ set: { status: 'active' } }, t('The plan is active again.'), 'status')}>{t('Resume plan')}</button>}
           <button type="button" className="btn btn-ghost btn-sm" style={{ marginInlineStart: 'auto' }} onClick={askGolda}><Icon name="sparkle" size={11} /> {t('Review with Golda')}</button>
         </div>
       )}
