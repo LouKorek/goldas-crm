@@ -2129,6 +2129,8 @@ const HI = {
   'FIFA updates': 'FIFA अपडेट',
   'Transfer checklists before a window closes': 'विंडो बंद होने से पहले ट्रांसफ़र चेकलिस्ट',
   'Daily, 04:15 UTC': 'रोज़ाना, 04:15 UTC',
+  'Type country name...': 'देश का नाम लिखें…',
+  'Select countries...': 'देश चुनें…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

@@ -2129,6 +2129,8 @@ const AM = {
   'FIFA updates': 'የFIFA ዝማኔዎች',
   'Transfer checklists before a window closes': 'መስኮቱ ከመዘጋቱ በፊት የዝውውር ማረጋገጫ ዝርዝሮች',
   'Daily, 04:15 UTC': 'በየቀኑ 04:15 UTC',
+  'Type country name...': 'የአገር ስም ይጻፉ…',
+  'Select countries...': 'አገሮችን ይምረጡ…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

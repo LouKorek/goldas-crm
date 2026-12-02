@@ -2098,6 +2098,8 @@ const RU = {
   'FIFA updates': 'Обновления FIFA',
   'Transfer checklists before a window closes': 'Чек-листы трансферов перед закрытием окна',
   'Daily, 04:15 UTC': 'Ежедневно, 04:15 UTC',
+  'Type country name...': 'Введите название страны…',
+  'Select countries...': 'Выберите страны…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

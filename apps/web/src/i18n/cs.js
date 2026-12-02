@@ -2059,6 +2059,8 @@ const CS = {
   'FIFA updates': 'Novinky FIFA',
   'Transfer checklists before a window closes': 'Kontrolní seznamy přestupů před uzavřením okna',
   'Daily, 04:15 UTC': 'Denně 04:15 UTC',
+  'Type country name...': 'Napište název země…',
+  'Select countries...': 'Vyberte země…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

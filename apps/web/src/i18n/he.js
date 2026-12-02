@@ -2128,6 +2128,8 @@ const HE = {
   'FIFA updates': 'עדכוני FIFA',
   'Transfer checklists before a window closes': 'רשימות ההעברה מול סגירת החלון',
   'Daily, 04:15 UTC': 'יומי, 04:15 UTC',
+  'Type country name...': 'הקלידו שם מדינה…',
+  'Select countries...': 'בחירת מדינות…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

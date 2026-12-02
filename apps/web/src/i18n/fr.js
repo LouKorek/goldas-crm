@@ -2129,6 +2129,8 @@ const FR = {
   'FIFA updates': 'Nouveautés FIFA',
   'Transfer checklists before a window closes': 'Listes de contrôle des transferts avant la fermeture d’une période',
   'Daily, 04:15 UTC': 'Quotidien, 04:15 UTC',
+  'Type country name...': 'Saisissez le nom du pays…',
+  'Select countries...': 'Choisissez des pays…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

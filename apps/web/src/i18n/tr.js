@@ -2129,6 +2129,8 @@ const TR = {
   'FIFA updates': 'FIFA güncellemeleri',
   'Transfer checklists before a window closes': 'Transfer dönemi kapanmadan önce transfer kontrol listeleri',
   'Daily, 04:15 UTC': 'Her gün, 04:15 UTC',
+  'Type country name...': 'Ülke adını yazın…',
+  'Select countries...': 'Ülkeleri seçin…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

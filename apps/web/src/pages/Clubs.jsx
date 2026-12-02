@@ -169,9 +169,9 @@ function ClubModal({ modal, setModal, form, setForm, save, saving }) {
   const s = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const canSetCategory = useCan('manage_settings');
   return (
-    <Modal title={modal === 'add' ? 'Add Club' : `Edit: ${form.name}`} onClose={() => setModal(null)}
+    <Modal title={modal === 'add' ? t('Add Club') : `${t('Edit')}: ${form.name}`} onClose={() => setModal(null)}
       footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>{t("Cancel")}</button>
-        <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving...' : 'Save'}</button></>}>
+        <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? t('Saving...') : t('Save')}</button></>}>
       <Field label={t("Club name")} required><input value={form.name} onChange={s('name')} placeholder={t("Hapoel Tel Aviv")} /></Field>
       <Field label={t("Country")}><input value={form.country} onChange={s('country')} /></Field>
       <Field label={t("League tier")}><input value={form.leagueTier} onChange={s('leagueTier')} placeholder={t("Tier 1")} /></Field>
@@ -213,7 +213,7 @@ function ClubDetail({ club, world, canEdit, onEdit, modal, setModal, form, setFo
     <div>
       <PageHeader
         title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}><ClubLogoOrAvatar name={club.name} size={40} src={club.logoUrl} onResolved={(u) => saveClubLogo(club, u)} />{club.name}</span>}
-        subtitle={[club.country, club.leagueTier, club.trainingCategory ? `${t('Training category')}: ${club.trainingCategory}` : '', isYouthName(club.name) ? 'Youth' : ''].filter(Boolean).join(' · ') || 'Club'}
+        subtitle={[club.country, club.leagueTier, club.trainingCategory ? `${t('Training category')}: ${club.trainingCategory}` : '', isYouthName(club.name) ? t('Youth') : ''].filter(Boolean).join(' · ') || t('Club')}
         action={<div style={{ display: 'flex', gap: 8 }}>
           <Link to="/clubs" className="btn btn-secondary" style={{ height: 36, textDecoration: 'none' }}>{t("All clubs")}</Link>
           {canEdit && <button className="btn btn-primary" onClick={onEdit} style={{ height: 36 }}><Icon name="edit" size={12} /><span className="btn-text">{t("Edit")}</span></button>}

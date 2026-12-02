@@ -2129,6 +2129,8 @@ const FA = {
   'FIFA updates': 'به‌روزرسانی‌های FIFA',
   'Transfer checklists before a window closes': 'فهرست‌های بررسی انتقال پیش از بسته شدن پنجره',
   'Daily, 04:15 UTC': 'روزانه، 04:15 UTC',
+  'Type country name...': 'نام کشور را بنویسید…',
+  'Select countries...': 'کشورها را انتخاب کنید…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

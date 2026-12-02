@@ -87,7 +87,7 @@ function DocRow({ d, canEdit, canDelete, hasOlder, onOpen, onRead, onFile, onCom
         </div>
         {d.readNote && <div {...en} style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4, textAlign: 'start' }}>{d.readNote}</div>}
       </div>
-      <div className="action-btns" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         {d.file && <button className="btn btn-secondary btn-sm" onClick={() => onOpen(d)}>{t('Open')}</button>}
         {(d.pdfUrl || d.pageUrl) && <LinkIcon url={d.pdfUrl || d.pageUrl} emoji="↗" label={t("FIFA's page")} />}
         {hasOlder && <button className="btn btn-ghost btn-sm" onClick={() => onCompare(d)}>{t('Compare with the previous edition')}</button>}

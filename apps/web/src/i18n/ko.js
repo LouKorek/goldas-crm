@@ -2059,6 +2059,8 @@ const KO = {
   'FIFA updates': 'FIFA 업데이트',
   'Transfer checklists before a window closes': '이적 기간 마감 전 이적 체크리스트',
   'Daily, 04:15 UTC': '매일 04:15 UTC',
+  'Type country name...': '국가 이름 입력…',
+  'Select countries...': '국가 선택…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

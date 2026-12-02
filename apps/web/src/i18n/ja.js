@@ -2059,6 +2059,8 @@ const JA = {
   'FIFA updates': 'FIFA の更新',
   'Transfer checklists before a window closes': '移籍期間終了前の移籍チェックリスト',
   'Daily, 04:15 UTC': '毎日 04:15 UTC',
+  'Type country name...': '国名を入力…',
+  'Select countries...': '国を選択…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

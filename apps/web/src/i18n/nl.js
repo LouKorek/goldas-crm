@@ -2130,6 +2130,8 @@ const NL = {
   'FIFA updates': 'FIFA-updates',
   'Transfer checklists before a window closes': 'Transferchecklists voordat een transferperiode sluit',
   'Daily, 04:15 UTC': 'Dagelijks, 04:15 UTC',
+  'Type country name...': 'Typ een landnaam…',
+  'Select countries...': 'Kies landen…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

@@ -2130,6 +2130,8 @@ const RO = {
   'FIFA updates': 'Noutăți FIFA',
   'Transfer checklists before a window closes': 'Listele de verificare ale transferurilor înainte de închiderea perioadei',
   'Daily, 04:15 UTC': 'Zilnic, 04:15 UTC',
+  'Type country name...': 'Scrieți numele țării…',
+  'Select countries...': 'Alegeți țările…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

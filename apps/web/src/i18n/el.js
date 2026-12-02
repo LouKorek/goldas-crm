@@ -2130,6 +2130,8 @@ const EL = {
   'FIFA updates': 'Ενημερώσεις FIFA',
   'Transfer checklists before a window closes': 'Λίστες ελέγχου μεταγραφής πριν κλείσει μια περίοδος',
   'Daily, 04:15 UTC': 'Καθημερινά, 04:15 UTC',
+  'Type country name...': 'Πληκτρολογήστε όνομα χώρας…',
+  'Select countries...': 'Επιλέξτε χώρες…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

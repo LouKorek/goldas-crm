@@ -2098,6 +2098,8 @@ const UK = {
   'FIFA updates': 'Оновлення FIFA',
   'Transfer checklists before a window closes': 'Чек-листи трансферів перед закриттям вікна',
   'Daily, 04:15 UTC': 'Щодня, 04:15 UTC',
+  'Type country name...': 'Введіть назву країни…',
+  'Select countries...': 'Виберіть країни…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

@@ -2059,6 +2059,8 @@ const HR = {
   'FIFA updates': 'Novosti FIFA-e',
   'Transfer checklists before a window closes': 'Popisi za provjeru transfera prije zatvaranja prijelaznog roka',
   'Daily, 04:15 UTC': 'Dnevno, 04:15 UTC',
+  'Type country name...': 'Upišite naziv države…',
+  'Select countries...': 'Odaberite države…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

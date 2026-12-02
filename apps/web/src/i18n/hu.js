@@ -2059,6 +2059,8 @@ const HU = {
   'FIFA updates': 'FIFA-frissítések',
   'Transfer checklists before a window closes': 'Átigazolási ellenőrzőlisták az átigazolási időszak vége előtt',
   'Daily, 04:15 UTC': 'Naponta, 04:15 UTC',
+  'Type country name...': 'Írja be az ország nevét…',
+  'Select countries...': 'Válasszon országokat…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,

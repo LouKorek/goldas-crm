@@ -2059,6 +2059,8 @@ const ZH = {
   'FIFA updates': 'FIFA 更新',
   'Transfer checklists before a window closes': '转会窗口关闭前的转会清单',
   'Daily, 04:15 UTC': '每天 04:15 UTC',
+  'Type country name...': '输入国家名称…',
+  'Select countries...': '选择国家…',
 
   // ── FIFA A: calculator ──
   // Package A adds its keys under this note, in all 24 dictionaries,
