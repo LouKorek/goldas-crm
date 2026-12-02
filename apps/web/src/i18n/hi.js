@@ -888,7 +888,7 @@ const HI = {
   'tracked': 'निगरानी में',
   'new': 'नए',
   'Transfermarkt scouting: Jewish and Israeli connections abroad': 'Transfermarkt स्काउटिंग: विदेश में यहूदी और इज़राइली संबंध',
-  '{n} candidates marked as seen.': '{n} उम्मीदवार देखे गए चिह्नित किए गए।',
+  '{n} candidates marked as seen.': '{n} उम्मीदवारों को देखा हुआ चिह्नित किया गया।',
   'No scan has run yet': 'अभी तक कोई स्कैन नहीं चला',
   'Star': 'तारांकित करें',
   'Unstar': 'तारांकन हटाएँ',
@@ -2111,6 +2111,7 @@ const HI = {
   'filled': 'भरी गई',
   'closed': 'बंद',
   '{money}/mo': '{money}/माह',
+  'Fitting players: {n}': 'उपयुक्त खिलाड़ी: {n}',
 };
 
 export default HI;

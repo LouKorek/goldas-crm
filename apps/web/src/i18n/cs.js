@@ -2041,6 +2041,7 @@ const CS = {
   'filled': 'obsazeno',
   'closed': 'uzavřeno',
   '{money}/mo': '{money}/měs.',
+  'Fitting players: {n}': 'Vhodní hráči: {n}',
 };
 
 export default CS;

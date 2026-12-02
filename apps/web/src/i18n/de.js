@@ -2112,6 +2112,7 @@ const DE = {
   'filled': 'besetzt',
   'closed': 'geschlossen',
   '{money}/mo': '{money}/Monat',
+  'Fitting players: {n}': 'Passende Spieler: {n}',
 };
 
 export default DE;

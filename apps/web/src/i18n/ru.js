@@ -2080,6 +2080,7 @@ const RU = {
   'filled': 'закрыт',
   'closed': 'закрыт',
   '{money}/mo': '{money}/мес.',
+  'Fitting players: {n}': 'Подходящие игроки: {n}',
 };
 
 export default RU;

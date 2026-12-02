@@ -2041,6 +2041,7 @@ const JA = {
   "filled": "充足",
   "closed": "終了",
   "{money}/mo": "{money}/月",
+  'Fitting players: {n}': '該当選手：{n}',
 };
 
 export default JA;

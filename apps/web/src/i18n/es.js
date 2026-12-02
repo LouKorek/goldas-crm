@@ -2114,6 +2114,7 @@ const ES = {
   'filled': 'cubierta',
   'closed': 'cerrada',
   '{money}/mo': '{money}/mes',
+  'Fitting players: {n}': 'Jugadores que encajan: {n}',
 };
 
 export default ES;

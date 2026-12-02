@@ -2041,6 +2041,7 @@ const ZH = {
   "filled": "已满足",
   "closed": "已关闭",
   "{money}/mo": "{money}/月",
+  'Fitting players: {n}': '匹配球员：{n}',
 };
 
 export default ZH;

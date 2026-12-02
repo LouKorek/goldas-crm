@@ -940,7 +940,7 @@ const TR = {
   'Hide records': 'Kayıtları gizle',
   'Nothing here for this filter.': 'Bu filtrede bir şey yok.',
   'Click any slice, bar or tile to filter the whole board.': 'Tüm panoyu filtrelemek için herhangi bir dilime, çubuğa veya kutucuğa tıklayın.',
-  'players in this category': 'bu kategorideki oyuncu',
+  'players in this category': 'oyuncu bu kategoride',
   'players under representation': 'temsil edilen oyuncu',
   'open': 'açık',
   'private to': 'yalnızca şu kişiye özel:',
@@ -2111,6 +2111,7 @@ const TR = {
   'filled': 'dolduruldu',
   'closed': 'kapandı',
   '{money}/mo': '{money}/ay',
+  'Fitting players: {n}': 'Uygun oyuncu: {n}',
 };
 
 export default TR;

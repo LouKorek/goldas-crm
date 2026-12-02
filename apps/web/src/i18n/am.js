@@ -2111,6 +2111,7 @@ const AM = {
   'filled': 'ተሟልቷል',
   'closed': 'ተዘግቷል',
   '{money}/mo': '{money}/በወር',
+  'Fitting players: {n}': 'ተስማሚ ተጫዋቾች፦ {n}',
 };
 
 export default AM;

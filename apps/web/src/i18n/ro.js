@@ -2112,6 +2112,7 @@ const RO = {
   'filled': 'ocupată',
   'closed': 'închisă',
   '{money}/mo': '{money}/lună',
+  'Fitting players: {n}': 'Jucători potriviți: {n}',
 };
 
 export default RO;

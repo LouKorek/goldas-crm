@@ -2114,6 +2114,7 @@ const IT = {
   'filled': 'coperta',
   'closed': 'chiusa',
   '{money}/mo': '{money}/mese',
+  'Fitting players: {n}': 'Giocatori adatti: {n}',
 };
 
 export default IT;

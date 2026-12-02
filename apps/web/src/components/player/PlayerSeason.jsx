@@ -50,7 +50,7 @@ function SeasonChart({ rows }) {
         const g = Math.max(0, Number(s.goals) || 0);
         const a = Math.max(0, Number(s.assists) || 0);
         const marks = [...Array(g).fill('g'), ...Array(a).fill('a')].slice(0, MAX_MARKS);
-        const tip = [`${fmtDate(r.date)} · ${r.homeTeam} – ${r.awayTeam}`, `${min}′`, g ? `${g} ${t('goals')}` : '', a ? `${a} ${t('assists')}` : '', s.rating != null ? `${t('Rating')} ${s.rating}` : ''].filter(Boolean).join(' · ');
+        const tip = [`${fmtDate(r.date)} · ${r.homeTeam} – ${r.awayTeam}`, `${min}′`, g ? `${t('Goals')}: ${g}` : '', a ? `${t('Assists')}: ${a}` : '', s.rating != null ? `${t('Rating')} ${s.rating}` : ''].filter(Boolean).join(' · ');
         return (
           <g key={r.matchId || i}>
             <title>{tip}</title>

@@ -2113,6 +2113,7 @@ const HE = {
   'filled': 'אוישה',
   'closed': 'סגורה',
   '{money}/mo': '{money}/mo',
+  'Fitting players: {n}': 'שחקנים מתאימים: {n}',
 };
 
 export default HE;

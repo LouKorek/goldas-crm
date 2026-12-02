@@ -2112,6 +2112,7 @@ const NL = {
   'filled': 'ingevuld',
   'closed': 'gesloten',
   '{money}/mo': '{money}/maand',
+  'Fitting players: {n}': 'Passende spelers: {n}',
 };
 
 export default NL;

@@ -2041,6 +2041,7 @@ const KO = {
   "filled": "충족",
   "closed": "종료됨",
   "{money}/mo": "{money}/월",
+  'Fitting players: {n}': '적합한 선수: {n}',
 };
 
 export default KO;

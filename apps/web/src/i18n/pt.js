@@ -2115,6 +2115,7 @@ const PT = {
   'filled': 'atendida',
   'closed': 'fechada',
   '{money}/mo': '{money}/mês',
+  'Fitting players: {n}': 'Jogadores compatíveis: {n}',
 };
 
 export default PT;

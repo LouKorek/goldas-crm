@@ -2080,6 +2080,7 @@ const PL = {
   'filled': 'obsadzone',
   'closed': 'zamknięte',
   '{money}/mo': '{money}/mies.',
+  'Fitting players: {n}': 'Pasujący zawodnicy: {n}',
 };
 
 export default PL;

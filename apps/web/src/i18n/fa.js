@@ -2111,6 +2111,7 @@ const FA = {
   'filled': 'تأمین شد',
   'closed': 'بسته شد',
   '{money}/mo': '{money} در ماه',
+  'Fitting players: {n}': 'بازیکنان مناسب: {n}',
 };
 
 export default FA;

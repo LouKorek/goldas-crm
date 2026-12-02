@@ -2080,6 +2080,7 @@ const UK = {
   'filled': 'закрито',
   'closed': 'закрито',
   '{money}/mo': '{money}/міс.',
+  'Fitting players: {n}': 'Відповідні гравці: {n}',
 };
 
 export default UK;

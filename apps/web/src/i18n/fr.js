@@ -2114,6 +2114,7 @@ const FR = {
   'filled': 'pourvu',
   'closed': 'clôturée',
   '{money}/mo': '{money}/mois',
+  'Fitting players: {n}': 'Joueurs correspondants : {n}',
 };
 
 export default FR;

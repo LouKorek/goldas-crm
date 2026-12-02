@@ -2041,6 +2041,7 @@ const HU = {
   'filled': 'betöltve',
   'closed': 'lezárva',
   '{money}/mo': '{money}/hó',
+  'Fitting players: {n}': 'Megfelelő játékosok: {n}',
 };
 
 export default HU;

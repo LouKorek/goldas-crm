@@ -2041,6 +2041,7 @@ const HR = {
   'filled': 'popunjeno',
   'closed': 'zatvoreno',
   '{money}/mo': '{money}/mj.',
+  'Fitting players: {n}': 'Odgovarajući igrači: {n}',
 };
 
 export default HR;

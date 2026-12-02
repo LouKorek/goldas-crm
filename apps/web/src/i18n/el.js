@@ -2112,6 +2112,7 @@ const EL = {
   'filled': 'καλύφθηκε',
   'closed': 'κλειστό',
   '{money}/mo': '{money}/μήνα',
+  'Fitting players: {n}': 'Κατάλληλοι παίκτες: {n}',
 };
 
 export default EL;

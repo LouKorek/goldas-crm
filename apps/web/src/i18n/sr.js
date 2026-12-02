@@ -2041,6 +2041,7 @@ const SR = {
   'filled': 'popunjeno',
   'closed': 'zatvoreno',
   '{money}/mo': '{money}/mes.',
+  'Fitting players: {n}': 'Odgovarajući igrači: {n}',
 };
 
 export default SR;

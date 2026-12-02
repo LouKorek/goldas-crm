@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { listenCollection, addDoc_, updateDoc_, deleteDoc_, restoreDoc_, PATHS } from 'lib/db';
 import { listenPlayers } from 'data/players';
 import { topMatches, daysAway, STAGE_LABELS } from '@goldas/domain';
-import { t, relDays, tl, fixCounts, locale } from 'lib/i18n';
+import { t, relDays, tl, locale } from 'lib/i18n';
 import { POSITIONS, CONTACT_ROLES, COUNTRIES, fmtDate } from 'lib/constants';
 import { Modal, Field, ChipGroup, SortTh, SearchInput, FilterBar, PageHeader, ExportMenu,
          Empty, Spinner, useConfirm, PhoneDisplay, PhoneActions, RowActions, NumberInput, DateInput } from 'components/ui/UI';
@@ -924,7 +924,7 @@ export default function Requirements() {
                 {!p.ageNotSpecified && (p.ageMin || p.ageMax) && <span>{p.ageMin && p.ageMax ? `${p.ageMin}–${p.ageMax}` : p.ageMin || p.ageMax}</span>}
                 {(p.transferFee && p.transferFee !== 'Not specified') && <span>€{Number(p.transferFee).toLocaleString(locale())}</span>}
                 {(p.salary && p.salary !== 'Not specified') && <span>{t('{money}/mo', { money: `€${Number(p.salary).toLocaleString(locale())}` })}</span>}
-                {matchCount[p.id] > 0 && <span style={{ color: 'var(--green-ok)', fontWeight: 700 }}>{fixCounts(`${matchCount[p.id]} ${t('matches')}`)}</span>}
+                {matchCount[p.id] > 0 && <span style={{ color: 'var(--green-ok)', fontWeight: 700 }}>{t('Fitting players: {n}', { n: matchCount[p.id] })}</span>}
                 {!isOpenReq(p) && <span className="m-sub">{reqStatusLabel(p.status)}</span>}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
