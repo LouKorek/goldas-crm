@@ -2113,6 +2113,40 @@ const EL = {
   'closed': 'κλειστό',
   '{money}/mo': '{money}/μήνα',
   'Fitting players: {n}': 'Κατάλληλοι παίκτες: {n}',
+
+  // ── FIFA wave: the Regulations area, its screens and its weekly jobs ──
+  'Regulations': 'Κανονισμοί',
+  'Transfer windows': 'Μεταγραφικές περίοδοι',
+  'Compensation calculator': 'Υπολογιστής αποζημιώσεων',
+  'Training compensation and solidarity': 'Αποζημίωση εκπαίδευσης και αλληλεγγύη',
+  'FIFA library': 'Βιβλιοθήκη FIFA',
+  'National-team eligibility': 'Δικαίωμα συμμετοχής στην εθνική ομάδα',
+  'Deal simulator': 'Προσομοιωτής συμφωνίας',
+  'This screen is being built.': 'Αυτή η οθόνη είναι υπό κατασκευή.',
+  'FIFA transfer windows check': 'Έλεγχος μεταγραφικών περιόδων FIFA',
+  'Weekly, Monday 04:00 UTC': 'Εβδομαδιαία, Δευτέρα 04:00 UTC',
+  'FIFA library watch': 'Παρακολούθηση βιβλιοθήκης FIFA',
+  'Weekly, Monday 04:30 UTC': 'Εβδομαδιαία, Δευτέρα 04:30 UTC',
+
+  // ── FIFA A: calculator ──
+  // Package A adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA A note)
+
+  // ── FIFA B: windows ──
+  // Package B adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA B note)
+
+  // ── FIFA C: library and eligibility ──
+  // Package C adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA C note)
+
+  // ── FIFA D: deal desk ──
+  // Package D adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA D note)
 };
 
 export default EL;

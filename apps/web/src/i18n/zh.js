@@ -2042,6 +2042,40 @@ const ZH = {
   "closed": "已关闭",
   "{money}/mo": "{money}/月",
   'Fitting players: {n}': '匹配球员：{n}',
+
+  // ── FIFA wave: the Regulations area, its screens and its weekly jobs ──
+  'Regulations': '规章',
+  'Transfer windows': '转会窗口',
+  'Compensation calculator': '补偿计算器',
+  'Training compensation and solidarity': '培训补偿与团结贡献',
+  'FIFA library': 'FIFA 文库',
+  'National-team eligibility': '国家队参赛资格',
+  'Deal simulator': '交易模拟器',
+  'This screen is being built.': '此页面正在建设中。',
+  'FIFA transfer windows check': 'FIFA 转会窗口检查',
+  'Weekly, Monday 04:00 UTC': '每周一 04:00 UTC',
+  'FIFA library watch': 'FIFA 文库监测',
+  'Weekly, Monday 04:30 UTC': '每周一 04:30 UTC',
+
+  // ── FIFA A: calculator ──
+  // Package A adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA A note)
+
+  // ── FIFA B: windows ──
+  // Package B adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA B note)
+
+  // ── FIFA C: library and eligibility ──
+  // Package C adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA C note)
+
+  // ── FIFA D: deal desk ──
+  // Package D adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA D note)
 };
 
 export default ZH;

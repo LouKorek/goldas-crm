@@ -33,6 +33,12 @@ const DesignSystem = lazy(() => import('pages/DesignSystem'));
 const YouTubeUpload = lazy(() => import('pages/YouTubeUpload'));
 const PlayerPage = lazy(() => import('pages/PlayerPage'));
 const SignPage = lazy(() => import('pages/SignPage'));
+// The FIFA wave: the Regulations area (calculator, windows, library, eligibility, deal simulator).
+const FifaCalculator = lazy(() => import('pages/FifaCalculator'));
+const TransferWindows = lazy(() => import('pages/TransferWindows'));
+const FifaLibrary = lazy(() => import('pages/FifaLibrary'));
+const Eligibility = lazy(() => import('pages/Eligibility'));
+const DealSimulator = lazy(() => import('pages/DealSimulator'));
 import ErrorBoundary, { install as installErrorReporting } from 'components/ErrorBoundary';
 
 installErrorReporting();
@@ -179,6 +185,13 @@ function Crm() {
                 <Route path="pipeline/jewish/tm-watch" element={<Navigate to="/scouting/tm-watch" replace />} />
                 <Route path="scouting" element={<Navigate to="/scouting/tm-watch" replace />} />
                 <Route path="scouting/tm-watch" element={<TmWatch />} />
+                {/* Regulations: open to every role; what each may change is decided inside the screens and on the server. */}
+                <Route path="fifa" element={<Navigate to="/fifa/windows" replace />} />
+                <Route path="fifa/calculator" element={<FifaCalculator />} />
+                <Route path="fifa/windows" element={<TransferWindows />} />
+                <Route path="fifa/library" element={<FifaLibrary />} />
+                <Route path="fifa/eligibility" element={<Eligibility />} />
+                <Route path="fifa/simulator" element={<DealSimulator />} />
                 <Route path="notifications"  element={<Notifications />} />
                 {/* Personal to-do board — every signed-in user gets their
                     own, and only ever sees their own. */}

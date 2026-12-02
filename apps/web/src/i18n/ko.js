@@ -2042,6 +2042,40 @@ const KO = {
   "closed": "종료됨",
   "{money}/mo": "{money}/월",
   'Fitting players: {n}': '적합한 선수: {n}',
+
+  // ── FIFA wave: the Regulations area, its screens and its weekly jobs ──
+  'Regulations': '규정',
+  'Transfer windows': '이적 기간',
+  'Compensation calculator': '보상금 계산기',
+  'Training compensation and solidarity': '육성 보상금과 연대 기여금',
+  'FIFA library': 'FIFA 자료실',
+  'National-team eligibility': '국가대표 자격',
+  'Deal simulator': '거래 시뮬레이터',
+  'This screen is being built.': '이 화면은 준비 중입니다.',
+  'FIFA transfer windows check': 'FIFA 이적 기간 점검',
+  'Weekly, Monday 04:00 UTC': '매주 월요일 04:00 UTC',
+  'FIFA library watch': 'FIFA 자료실 모니터링',
+  'Weekly, Monday 04:30 UTC': '매주 월요일 04:30 UTC',
+
+  // ── FIFA A: calculator ──
+  // Package A adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA A note)
+
+  // ── FIFA B: windows ──
+  // Package B adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA B note)
+
+  // ── FIFA C: library and eligibility ──
+  // Package C adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA C note)
+
+  // ── FIFA D: deal desk ──
+  // Package D adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA D note)
 };
 
 export default KO;

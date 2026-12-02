@@ -1,7 +1,7 @@
 // The navigation, defined once. The sidebar, the mobile index, the bottom
 // bar and the global search all read this list, so a screen is added in one
-// place. Seven areas, in the order the agency works: home, players, market,
-// clubs, calendar, scouting, Golda, plus admin.
+// place. Eight areas, in the order the agency works: home, players, market,
+// clubs, calendar, scouting, regulations, Golda, plus admin.
 import { t } from './i18n';
 
 export const AREAS = [
@@ -55,6 +55,18 @@ export const AREAS = [
     ],
   },
   {
+    // The FIFA wave: rules and dates from FIFA's own documents, each cited.
+    // Reading is open to every role; edits are decided inside each screen.
+    key: 'fifa', label: t('Regulations'), icon: 'doc', path: '/fifa/windows',
+    items: [
+      { label: t('Transfer windows'), path: '/fifa/windows', icon: 'calendar' },
+      { label: t('Compensation calculator'), path: '/fifa/calculator', icon: 'dashboard' },
+      { label: t('FIFA library'), path: '/fifa/library', icon: 'doc' },
+      { label: t('National-team eligibility'), path: '/fifa/eligibility', icon: 'user' },
+      { label: t('Deal simulator'), path: '/fifa/simulator', icon: 'market' },
+    ],
+  },
+  {
     key: 'golda', label: t('Golda'), icon: 'chat', path: '/golda',
     items: [{ label: t('Golda'), path: '/golda' }],
   },
@@ -93,6 +105,7 @@ export function areaOf(pathname) {
   if (pathname.startsWith('/players')) return 'players';
   if (pathname.startsWith('/matches') || pathname.startsWith('/calendar')) return 'calendar';
   if (pathname.startsWith('/clubs') || pathname.startsWith('/contacts')) return 'clubs';
+  if (pathname.startsWith('/fifa')) return 'fifa';
   if (pathname.startsWith('/golda')) return 'golda';
   return 'admin';
 }

@@ -2114,6 +2114,40 @@ const HE = {
   'closed': 'סגורה',
   '{money}/mo': '{money}/mo',
   'Fitting players: {n}': 'שחקנים מתאימים: {n}',
+
+  // ── FIFA wave: the Regulations area, its screens and its weekly jobs ──
+  'Regulations': 'תקנות',
+  'Transfer windows': 'חלונות העברות',
+  'Compensation calculator': 'מחשבון פיצויים',
+  'Training compensation and solidarity': 'פיצויי אימון וסולידריות',
+  'FIFA library': 'ספריית FIFA',
+  'National-team eligibility': 'זכאות לנבחרת',
+  'Deal simulator': 'סימולטור עסקה',
+  'This screen is being built.': 'המסך הזה עוד בבנייה.',
+  'FIFA transfer windows check': 'בדיקת חלונות ההעברות של FIFA',
+  'Weekly, Monday 04:00 UTC': 'שבועי, יום שני 04:00 UTC',
+  'FIFA library watch': 'מעקב אחר ספריית FIFA',
+  'Weekly, Monday 04:30 UTC': 'שבועי, יום שני 04:30 UTC',
+
+  // ── FIFA A: calculator ──
+  // Package A adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA A note)
+
+  // ── FIFA B: windows ──
+  // Package B adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA B note)
+
+  // ── FIFA C: library and eligibility ──
+  // Package C adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA C note)
+
+  // ── FIFA D: deal desk ──
+  // Package D adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA D note)
 };
 
 export default HE;

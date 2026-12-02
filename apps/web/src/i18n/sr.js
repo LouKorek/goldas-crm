@@ -2042,6 +2042,40 @@ const SR = {
   'closed': 'zatvoreno',
   '{money}/mo': '{money}/mes.',
   'Fitting players: {n}': 'Odgovarajući igrači: {n}',
+
+  // ── FIFA wave: the Regulations area, its screens and its weekly jobs ──
+  'Regulations': 'Pravilnici',
+  'Transfer windows': 'Prelazni rokovi',
+  'Compensation calculator': 'Kalkulator naknada',
+  'Training compensation and solidarity': 'Naknada za obuku i solidarnost',
+  'FIFA library': 'FIFA biblioteka',
+  'National-team eligibility': 'Pravo nastupa za reprezentaciju',
+  'Deal simulator': 'Simulator transfera',
+  'This screen is being built.': 'Ovaj ekran je još u izradi.',
+  'FIFA transfer windows check': 'Provera prelaznih rokova FIFA',
+  'Weekly, Monday 04:00 UTC': 'Nedeljno, ponedeljak 04:00 UTC',
+  'FIFA library watch': 'Praćenje FIFA biblioteke',
+  'Weekly, Monday 04:30 UTC': 'Nedeljno, ponedeljak 04:30 UTC',
+
+  // ── FIFA A: calculator ──
+  // Package A adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA A note)
+
+  // ── FIFA B: windows ──
+  // Package B adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA B note)
+
+  // ── FIFA C: library and eligibility ──
+  // Package C adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA C note)
+
+  // ── FIFA D: deal desk ──
+  // Package D adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA D note)
 };
 
 export default SR;

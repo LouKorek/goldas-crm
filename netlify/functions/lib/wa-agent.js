@@ -46,6 +46,8 @@ const { researchTools, RESEARCH_TOOL_DEFS, researchSection } = require('./golda-
 // Golda 3.0: the deal room and what-ifs, regulation pointers, her own approved rules.
 const { dealTools, dealSection, DEAL_TOOL_DEFS } = require('./golda-deal.js');
 const { regulationTools, regulationSection, REGULATION_TOOL_DEF } = require('./regulations.js');
+// The FIFA wave's tools (calculator, windows, library, eligibility, deal desk), one registry.
+const { FIFA_TOOL_DEFS, FIFA_READ_TOOLS, FIFA_TOOL_ACTION, fifaTools, fifaSection } = require('./golda-fifa.js');
 const { reviewTools, reviewSection, approvedRules, rulesSection, PROMPT_RULES_TOOL_DEF } = require('./golda-review.js');
 const { checkDraft } = require('./golda-factcheck.js');
 const { rtlScores } = require('./golda-graphic.js');
@@ -355,7 +357,7 @@ ${researchSection()}
 ${outreachSection(channel)}
 ${networkSection(identity.role)}
 ${radarSection(identity.role)}
-${[dealSection(identity.role), regulationSection(), reviewSection(identity.role)].filter(Boolean).join('\n')}
+${[dealSection(identity.role), regulationSection(), fifaSection(identity.role), reviewSection(identity.role)].filter(Boolean).join('\n')}
 ${voiceSection(channel) ? `${voiceSection(channel)}\n` : ''}- "מה האחרון שכתבנו עם <מועדון>" / "מה כתבו לנו מ…" / the last e-mails with a club, a contact or about a deal → mail_recent (admins and managers; read-only, from the mail the CRM keeps). Answer with the date, who wrote to whom, the subject and the snippet, newest first, and the Gmail link. You never send or answer mail.
 - "מה השתנה…" / what changed (this week, since yesterday, on a player, by someone) → changes. "מה המצב" / the big picture → overview.
 - "ספרי לי על <שחקן>" / "מה המצב של…" / before a call or meeting about a player → find the player, then player_brief (one call has everything), plus a short web search for recent news when useful. Answer as a briefing: who he is and where he stands, the dates that matter with days left, deals and fits, the next games, what is missing, and "*מה עכשיו:*". The same for a club with club_brief ("מה יש לנו עם מכבי…").
@@ -506,6 +508,10 @@ Object.assign(TOOL_ACTION, { research_start: 'edit', research_status: 'edit' });
 TOOLS.push(...DEAL_TOOL_DEFS, REGULATION_TOOL_DEF, PROMPT_RULES_TOOL_DEF);
 READ_TOOLS.add('regulation_check');
 Object.assign(TOOL_ACTION, { deal_scenarios: 'money', finance_whatif: 'money', prompt_rules: 'manage_settings' });
+// The FIFA wave (lib/golda-fifa.js): each package's tools, read set and actions come from its own module.
+TOOLS.push(...FIFA_TOOL_DEFS);
+FIFA_READ_TOOLS.forEach((n) => READ_TOOLS.add(n));
+Object.assign(TOOL_ACTION, FIFA_TOOL_ACTION);
 // The app has no voice notes, so voice_reply is offered on WhatsApp only.
 const toolsFor = (role, channel = 'whatsapp') => TOOLS.filter((t) => (READ_TOOLS.has(t.name) || can(role, TOOL_ACTION[t.name])) && !(t.name === 'voice_reply' && channel === 'app'));
 // Anthropic-hosted tools; they run server-side, nothing to implement here.
@@ -945,6 +951,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
   Object.assign(impl, radarTools({ db, identity, role }));   // Golda 3.0: the market radar
   Object.assign(impl, researchTools({ db, identity, role, channel, state }));
   Object.assign(impl, dealTools({ db, identity, role }), regulationTools({ db, role, can }), reviewTools({ db, identity, role }));
+  Object.assign(impl, fifaTools({ db, identity, role, can, channel, state }));
   return { state, run: async (name, input) => {
     if (!impl[name]) throw new Error(`unknown tool ${name}`);
     const out = await impl[name](input || {});

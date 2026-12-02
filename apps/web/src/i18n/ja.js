@@ -2042,6 +2042,40 @@ const JA = {
   "closed": "終了",
   "{money}/mo": "{money}/月",
   'Fitting players: {n}': '該当選手：{n}',
+
+  // ── FIFA wave: the Regulations area, its screens and its weekly jobs ──
+  'Regulations': '規則',
+  'Transfer windows': '移籍期間',
+  'Compensation calculator': '補償金計算',
+  'Training compensation and solidarity': '育成補償金と連帯貢献金',
+  'FIFA library': 'FIFA ライブラリ',
+  'National-team eligibility': '代表資格',
+  'Deal simulator': '取引シミュレーター',
+  'This screen is being built.': 'この画面は準備中です。',
+  'FIFA transfer windows check': 'FIFA 移籍期間のチェック',
+  'Weekly, Monday 04:00 UTC': '毎週月曜 04:00 UTC',
+  'FIFA library watch': 'FIFA ライブラリの監視',
+  'Weekly, Monday 04:30 UTC': '毎週月曜 04:30 UTC',
+
+  // ── FIFA A: calculator ──
+  // Package A adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA A note)
+
+  // ── FIFA B: windows ──
+  // Package B adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA B note)
+
+  // ── FIFA C: library and eligibility ──
+  // Package C adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA C note)
+
+  // ── FIFA D: deal desk ──
+  // Package D adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA D note)
 };
 
 export default JA;

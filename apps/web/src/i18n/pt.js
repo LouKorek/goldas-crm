@@ -2116,6 +2116,40 @@ const PT = {
   'closed': 'fechada',
   '{money}/mo': '{money}/mês',
   'Fitting players: {n}': 'Jogadores compatíveis: {n}',
+
+  // ── FIFA wave: the Regulations area, its screens and its weekly jobs ──
+  'Regulations': 'Regulamentos',
+  'Transfer windows': 'Janelas de transferência',
+  'Compensation calculator': 'Calculadora de compensações',
+  'Training compensation and solidarity': 'Compensação por formação e solidariedade',
+  'FIFA library': 'Biblioteca da FIFA',
+  'National-team eligibility': 'Elegibilidade para a seleção',
+  'Deal simulator': 'Simulador de negociação',
+  'This screen is being built.': 'Esta tela está em construção.',
+  'FIFA transfer windows check': 'Verificação das janelas de transferência da FIFA',
+  'Weekly, Monday 04:00 UTC': 'Semanal, segunda-feira 04:00 UTC',
+  'FIFA library watch': 'Acompanhamento da biblioteca da FIFA',
+  'Weekly, Monday 04:30 UTC': 'Semanal, segunda-feira 04:30 UTC',
+
+  // ── FIFA A: calculator ──
+  // Package A adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA A note)
+
+  // ── FIFA B: windows ──
+  // Package B adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA B note)
+
+  // ── FIFA C: library and eligibility ──
+  // Package C adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA C note)
+
+  // ── FIFA D: deal desk ──
+  // Package D adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA D note)
 };
 
 export default PT;

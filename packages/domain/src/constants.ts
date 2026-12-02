@@ -370,3 +370,27 @@ export const flagEmoji = (country: string): string => {
   if (!/^[A-Z]{2}$/.test(code)) return '';
   return String.fromCodePoint(...[...code].map((ch) => 0x1F1E6 + ch.charCodeAt(0) - 65));
 };
+
+// ── FIFA wave: the citation every FIFA engine returns ──────────────────────
+// Fixed by the scaffold (plan 3.3) so the calculator, the windows, the
+// eligibility check and the deal desk cite the same way, and the page and
+// Golda can show a rule without knowing it.
+//   verified    read in the regulator's own document on readOn
+//   unverified  the document was not read: the row names the topic only
+//   guidance    FIFA's Help Centre or another explanation, not the regulation
+//   not_read    named as a source to check, nothing was read
+export type RuleStatus = 'verified' | 'unverified' | 'guidance' | 'not_read';
+export interface RuleSource {
+  document: string;
+  edition: string;
+  article: string;
+  url: string;
+  readOn: string;
+  status: RuleStatus;
+}
+/** What every FIFA engine result carries besides its own fields. */
+export interface RuleOutcome {
+  sources: RuleSource[];
+  notes: string[];
+  assumptions: string[];
+}

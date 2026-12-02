@@ -2112,6 +2112,40 @@ const AM = {
   'closed': 'ተዘግቷል',
   '{money}/mo': '{money}/በወር',
   'Fitting players: {n}': 'ተስማሚ ተጫዋቾች፦ {n}',
+
+  // ── FIFA wave: the Regulations area, its screens and its weekly jobs ──
+  'Regulations': 'ደንቦች',
+  'Transfer windows': 'የዝውውር መስኮቶች',
+  'Compensation calculator': 'የካሳ ማስያ',
+  'Training compensation and solidarity': 'የስልጠና ካሳ እና የትብብር መዋጮ',
+  'FIFA library': 'የFIFA ቤተ መጻሕፍት',
+  'National-team eligibility': 'ለብሔራዊ ቡድን ብቁነት',
+  'Deal simulator': 'የስምምነት አስመሳይ',
+  'This screen is being built.': 'ይህ ገጽ በግንባታ ላይ ነው።',
+  'FIFA transfer windows check': 'የFIFA የዝውውር መስኮቶች ፍተሻ',
+  'Weekly, Monday 04:00 UTC': 'በየሳምንቱ፣ ሰኞ 04:00 UTC',
+  'FIFA library watch': 'የFIFA ቤተ መጻሕፍት ክትትል',
+  'Weekly, Monday 04:30 UTC': 'በየሳምንቱ፣ ሰኞ 04:30 UTC',
+
+  // ── FIFA A: calculator ──
+  // Package A adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA A note)
+
+  // ── FIFA B: windows ──
+  // Package B adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA B note)
+
+  // ── FIFA C: library and eligibility ──
+  // Package C adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA C note)
+
+  // ── FIFA D: deal desk ──
+  // Package D adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA D note)
 };
 
 export default AM;

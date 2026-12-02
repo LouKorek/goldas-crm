@@ -2112,6 +2112,40 @@ const AR = {
   'Checks that could not run (the answer went out as it was)': 'عمليات تدقيق لم تُجرَ (أُرسلت الإجابة كما هي)',
   'Dates, times, numbers, sums and names in each answer are read against what her tools returned. An answer with none of them is not checked.': 'تُقارَن التواريخ والأوقات والأرقام والمبالغ والأسماء في كل إجابة بما أعادته أدواتها. والإجابة التي لا تحتوي على أي منها لا تُدقَّق.',
   'Fitting players: {n}': 'لاعبون مناسبون: {n}',
+
+  // ── FIFA wave: the Regulations area, its screens and its weekly jobs ──
+  'Regulations': 'اللوائح',
+  'Transfer windows': 'فترات الانتقالات',
+  'Compensation calculator': 'حاسبة التعويضات',
+  'Training compensation and solidarity': 'تعويض التدريب والتضامن',
+  'FIFA library': 'مكتبة FIFA',
+  'National-team eligibility': 'أهلية اللعب للمنتخب',
+  'Deal simulator': 'محاكي الصفقة',
+  'This screen is being built.': 'هذه الشاشة قيد الإنشاء.',
+  'FIFA transfer windows check': 'فحص فترات انتقالات FIFA',
+  'Weekly, Monday 04:00 UTC': 'أسبوعيًا، الاثنين 04:00 UTC',
+  'FIFA library watch': 'متابعة مكتبة FIFA',
+  'Weekly, Monday 04:30 UTC': 'أسبوعيًا، الاثنين 04:30 UTC',
+
+  // ── FIFA A: calculator ──
+  // Package A adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA A note)
+
+  // ── FIFA B: windows ──
+  // Package B adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA B note)
+
+  // ── FIFA C: library and eligibility ──
+  // Package C adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA C note)
+
+  // ── FIFA D: deal desk ──
+  // Package D adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA D note)
 };
 
 export default AR;

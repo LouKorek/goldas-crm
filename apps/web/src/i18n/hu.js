@@ -2042,6 +2042,40 @@ const HU = {
   'closed': 'lezárva',
   '{money}/mo': '{money}/hó',
   'Fitting players: {n}': 'Megfelelő játékosok: {n}',
+
+  // ── FIFA wave: the Regulations area, its screens and its weekly jobs ──
+  'Regulations': 'Szabályzatok',
+  'Transfer windows': 'Átigazolási időszakok',
+  'Compensation calculator': 'Kártérítés-kalkulátor',
+  'Training compensation and solidarity': 'Nevelési kártérítés és szolidaritási hozzájárulás',
+  'FIFA library': 'FIFA-könyvtár',
+  'National-team eligibility': 'Válogatottsági jogosultság',
+  'Deal simulator': 'Ügyletszimulátor',
+  'This screen is being built.': 'Ez a képernyő még készül.',
+  'FIFA transfer windows check': 'A FIFA átigazolási időszakainak ellenőrzése',
+  'Weekly, Monday 04:00 UTC': 'Hetente, hétfő 04:00 UTC',
+  'FIFA library watch': 'A FIFA-könyvtár figyelése',
+  'Weekly, Monday 04:30 UTC': 'Hetente, hétfő 04:30 UTC',
+
+  // ── FIFA A: calculator ──
+  // Package A adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA A note)
+
+  // ── FIFA B: windows ──
+  // Package B adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA B note)
+
+  // ── FIFA C: library and eligibility ──
+  // Package C adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA C note)
+
+  // ── FIFA D: deal desk ──
+  // Package D adds its keys under this note, in all 24 dictionaries,
+  // with the same keys in each. The other FIFA packages never write here,
+  // so the four blocks merge apart. (end of the FIFA D note)
 };
 
 export default HU;
