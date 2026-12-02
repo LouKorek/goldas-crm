@@ -232,8 +232,10 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
   sent.followups.n += followups.length;
   const newReqs = quiet ? [] : safe(() => pro.newRequirementFits({ requirements: data.requirements, players: data.players, deals: data.deals, since, now }), []);
   const userNames = Object.fromEntries((data.users || []).map((u) => [String(u.email || u.id || '').toLowerCase(), (u.name || '').split(' ')[0] || u.email]));
-  const windowsNow = safe(() => tw.windowStatus(now), null);
-  const marks = quiet ? [] : safe(() => tw.windowMarks(now), []);
+  // The windows of the store (lib/fifa-windows.js, the seed while it is empty), for the associations that matter.
+  const fromStore = await tw.loadWindowRows(db, data).catch((e) => { job.note(`windows store failed (${(e && (e.code || e.name)) || 'error'})`); return null; });
+  const windowsNow = safe(() => (fromStore ? tw.windowStatus(now, fromStore.rows, fromStore.meta) : tw.windowStatus(now)), null);
+  const marks = quiet ? [] : safe(() => (fromStore ? tw.windowMarks(now, fromStore.rows) : tw.windowMarks(now)), []);
   const recapTime = pro.isRecapTime(now);
   const recapData = recapTime ? await loadWeek(db).catch(() => ({ audit: [] })) : null;
   // Sunday 10:00: the week's scouting for open requirements, once a day whatever happens after.
