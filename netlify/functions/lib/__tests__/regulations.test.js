@@ -364,3 +364,22 @@ test('regulation_check reads the library: the first documents hold no newer edit
   const again = await tools.regulation_check({ topic: 'eligibility' });
   assert.match(again.flags[0].text, /\(May 2026\)/);
 });
+
+test('with the windows store: the club association\'s window comes from it, and art. 6 points at it while it is closed', async () => {
+  const { loadWindows } = require('../fifa-windows.js');
+  const windows = await loadWindows(fakeDb());   // empty store: the seed (FIFA's CSV)
+  const args = (today) => ({ player: adult(), deal: deal({ playerId: 'p2' }), club: { country: 'Germany' }, today, windows });
+  const closed = regulationFlags(args('2026-11-25'));
+  const w = closed.flags.find((x) => x.id === 'window_league');
+  assert.match(w.line, /חלון ההעברות של Germany סגור היום, ונפתח ב-1\.1\.2027/);
+  assert.match(w.line, /עמוד חלונות ההעברות של פיפ"א/);
+  assert.equal(w.source.url, 'https://inside.fifa.com/transfer-system/player-transfers');
+  assert.match(closed.flags.find((x) => x.id === 'rstp_registration_periods').line, /סגור היום/);
+  const closing = regulationFlags(args('2027-01-28'));
+  assert.match(closing.flags.find((x) => x.id === 'window_league').line, /נסגר ב-1\.2\.2027 בשעה 20:00: נשארו 4 ימים/);
+  assert.ok(!ids(closing.flags).includes('rstp_registration_periods'), 'open window: no art. 6 pointer');
+  assert.match(regulationFlags(args('2027-01-31')).flags.find((x) => x.id === 'window_league').line, /נשאר יום אחד/);
+  assert.ok(!ids(regulationFlags(args('2027-01-01')).flags).includes('window_league'), 'more than a month left: no flag');
+  // No deal: no window flag, whatever the store says.
+  assert.ok(!ids(regulationFlags({ player: adult(), club: { country: 'Germany' }, today: '2026-11-25', windows }).flags).includes('window_league'));
+});

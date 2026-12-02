@@ -27,7 +27,7 @@
 // A row read in a document of the FIFA library (lib/fifa-library.js) names it
 // by docKey and the edition it was read in: when the library holds a newer
 // edition, the flag says so.
-const { israelDate, daysBetween, ageOn, stageOfPlayer, isClosedStage, stageIndex, playerName } = require('@goldas/domain');
+const { israelDate, daysBetween, ageOn, stageOfPlayer, isClosedStage, stageIndex, playerName, periodStatus, currentClaims } = require('@goldas/domain');
 const { WINDOWS } = require('./transfer-windows.js');
 
 const READ_ON = '2026-11-25';
@@ -241,7 +241,8 @@ const RULES = [
     topic: 'תקופות הרישום לפי תקנון RSTP',
     he: 'לפי סעיף 6 בתקנון RSTP של פיפ"א, שחקן נרשם רק באחת משתי תקופות הרישום השנתיות שקובעת ההתאחדות הרלוונטית; הסעיף קובע גם את האורך של כל תקופה ואת החריגים לרישום מחוץ לתקופה. הנוסח של סעיף 6 זהה במהדורת יולי 2025 ובמהדורת ינואר 2027. המועדים של כל התאחדות נמצאים במסך חלונות ההעברות.',
     source: rstpSource('art. 6'),
-    when: () => null,
+    // Linked to the windows store: when the window of the deal's club's association is closed today.
+    when: (c) => (c.window && (c.window.state === 'closed' || c.window.state === 'after') ? 'חלון ההעברות של ההתאחדות של המועדון סגור היום' : null),
   },
   // ── Training rewards (RSTP arts 20, 21, 21bis) ────────────────────────────
   {
@@ -343,9 +344,44 @@ function flagOf(rule, ctx, why) {
   return { id: rule.id, area: rule.area, status: rule.status, ...(rule.topic ? { topic: rule.topic } : {}), he, why: why || '', source: { document: s.document, article: s.article || '', readIn: s.readIn || '', url: s.url }, readOn: rule.readOn, line };
 }
 
-/** The window of the deal's league today, from the league table (never an official source). */
+// The store of the transfer windows screen (lib/fifa-windows.js loadWindows):
+// one document per association, each date a claim with its source. The flag
+// names the source the shown dates come from and, when sources disagree, both
+// and the cautious date the countdown uses (engines/registrationPeriods).
+const FIFA_WINDOWS_PAGE = 'https://inside.fifa.com/transfer-system/player-transfers';
+const isStore = (windows) => Array.isArray(windows) && windows.some((w) => w && Array.isArray(w.periods));
+const SOURCE_HE = { fifa_tool: 'עמוד חלונות ההעברות של פיפ"א (התאריכים שההתאחדות הזינה במערכת של פיפ"א; פיפ"א אינה אחראית לדיוקם)', association: 'הפרסום של ההתאחדות עצמה', unofficial: 'מקור שאינו רשמי' };
+
+/** The window of the club's association today, from the windows store; null when it says nothing new. */
+const SOURCE_SHORT = { fifa_tool: 'פיפ"א', association: 'ההתאחדות', unofficial: 'מקור לא רשמי' };
+function storeWindowFlag(ctx, status) {
+  const e = status.effective;
+  if (!e) return null;
+  const assoc = status.associationName || status.association;
+  const name = assoc === ctx.clubCountry ? assoc : `${assoc} (${ctx.clubCountry})`;
+  const cd = status.countdown || { opens: e.opens, closes: e.closes };
+  let he;
+  if (status.state === 'open') {
+    if (status.daysLeft > WINDOW_CLOSING_DAYS) return null;
+    he = `חלון ההעברות של ${name} נסגר ב-${dmy(cd.closes)}${cd.closes === e.closes && e.closesAt ? ` בשעה ${e.closesAt}` : ''}: ${status.daysLeft === 1 ? 'נשאר יום אחד' : `נשארו ${status.daysLeft} ימים`}.`;
+  } else if (status.state === 'closed') he = `חלון ההעברות של ${name} סגור היום, ונפתח ב-${dmy(cd.opens)}.`;
+  else he = `חלון ההעברות של ${name} סגור היום, והמועד הבא לא רשום.`;
+  const used = e.used || {};
+  he = `${he} המקור: ${SOURCE_HE[used.source] || used.source || ''}.`;
+  if (e.conflict) {
+    const parts = currentClaims(e.claims).map((c) => `${SOURCE_SHORT[c.source] || c.source}: ${dmy(c.opens)}–${dmy(c.closes)}`).join('; ');
+    he = `${he} המקורות לא מסכימים (${parts}); הספירה לאחור לפי התאריך הזהיר.`;
+  }
+  if (e.unofficialOnly) he = `${he} המועדים האלה לא ממקור רשמי.`;
+  const url = used.source === 'fifa_tool' ? FIFA_WINDOWS_PAGE : (used.url || FIFA_WINDOWS_PAGE);
+  const source = { document: used.source === 'fifa_tool' ? 'FIFA transfer windows page' : (used.note || SOURCE_HE[used.source] || ''), article: '', readIn: '', url };
+  return flagOf({ id: 'window_league', area: 'windows', status: e.unofficialOnly ? 'unverified' : 'verified', he, source, readOn: used.readOn || WINDOWS_READ_ON }, ctx, 'העסקה מול מועדון בהתאחדות הזאת');
+}
+
+/** The window of the deal's league today: from the windows store when given, else the old league table (never an official source). */
 function windowFlag(ctx, windows) {
   if (!ctx.openDeal || !ctx.clubCountry) return null;
+  if (isStore(windows)) return ctx.window ? storeWindowFlag(ctx, ctx.window) : null;
   const mine = windows.filter((w) => w.country.toLowerCase() === ctx.clubCountry.toLowerCase());
   if (!mine.length) return null;
   const open = mine.find((w) => w.opens <= ctx.today && ctx.today <= w.closes);
@@ -375,10 +411,18 @@ function windowFlag(ctx, windows) {
  * Optional: club, requirement (for the club's country), topic (an area, or
  * 'all': every row of it, whatever the records say), money (false = payments
  * are not read), library (the FIFA library's rows: a newer edition than the
- * one a row was read in is said on its flag), rules and windows (tests).
+ * one a row was read in is said on its flag), windows (the store's associations
+ * from lib/fifa-windows.js loadWindows: the club's association's window and the
+ * registration-period pointer then come from it; otherwise the league table,
+ * which is what tests pass) and rules (tests).
  */
 function regulationFlags({ player = null, deal = null, club = null, requirement = null, today = israelDate(new Date()), topic = '', money = true, rules = RULES, windows = WINDOWS, library = [] } = {}) {
   const ctx = contextOf({ player, deal, club, requirement, today, money, library });
+  // The club's association's men's window in the store, for the window flag and the art. 6 pointer.
+  if (isStore(windows) && ctx.openDeal && ctx.clubCountry) {
+    const st = periodStatus(windows, { country: ctx.clubCountry, category: 'men', today });
+    ctx.window = st.association ? st : null;
+  }
   const asked = (r) => topic === 'all' || topic === r.area;
   const ASKED = 'נושא שנשאל';
   const touched = [];   // every row that touches the case, verified or not
@@ -436,7 +480,9 @@ function regulationTools({ db, role, can = () => false }) {
       const requirement = deal ? await doc('club_requirements', deal.requirementId) : null;
       const today = israelDate(now);
       const library = await require('./fifa-library.js').listDocuments(db, { today }).catch(() => []);
-      const out = regulationFlags({ player, deal, club, requirement, today, topic: input.topic || '', money: can(role, 'money'), library });
+      // The same dates as the transfer windows screen (the store, or its seed while it is empty).
+      const windows = deal ? await require('./fifa-windows.js').loadWindows(db).catch(() => WINDOWS) : WINDOWS;
+      const out = regulationFlags({ player, deal, club, requirement, today, topic: input.topic || '', money: can(role, 'money'), library, windows });
       return {
         today: out.today,
         about: { ...(player ? { player: playerName(player), playerId: player.id } : {}), ...(deal ? { dealId: deal.id, club: deal.clubName || '', stage: deal.stage || '' } : {}) },

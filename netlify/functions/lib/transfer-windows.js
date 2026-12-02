@@ -73,19 +73,36 @@ function windowMarks(now = new Date(), windows = WINDOWS) {
     else if (toOpen <= 0 && CLOSE_MARKS.includes(toClose)) ev = { kind: 'closes', days: toClose, date: w.closes };
     if (!ev) continue;
     const k = `${ev.kind}|${ev.days}`;
-    if (!groups.has(k)) groups.set(k, { ...ev, leagues: [], key: `tw|${w.kind}|${today}|${k}` });
+    if (!groups.has(k)) groups.set(k, { ...ev, leagues: [], codes: [], key: `tw|${w.kind}|${today}|${k}` });
+    if (w.code && !groups.get(k).codes.includes(w.code)) groups.get(k).codes.push(w.code);
     groups.get(k).leagues.push(`${w.league}${ev.kind === 'closes' && w.closesAt ? ` (${w.closes.slice(8, 10)}/${w.closes.slice(5, 7)} ${w.closesAt})` : ''}`);
   }
   return [...groups.values()];
 }
 
 /** One WhatsApp message for the day's marks. */
-function buildWindowMessage(first, marks) {
+/**
+ * The message for the window marks of the day. dealsOf(code) → the deals of
+ * that association with open checklist items (lib/golda-deal-desk.js
+ * openChecklistDeals), named under a closing window.
+ */
+function buildWindowMessage(first, marks, dealsOf = null) {
   if (!marks.length) return '';
   const lines = [`*חלונות העברות, ${first}* 🔁`];
   for (const m of marks.sort((a, b) => a.days - b.days)) {
-    const when = m.days === 0 ? 'נפתח היום' : m.kind === 'opens' ? `נפתח בעוד ${m.days} ימים` : m.days === 1 ? 'נסגר מחר' : `נסגר בעוד ${m.days} ימים`;
+    const when = m.days === 0 ? 'נפתח היום'
+      : m.kind === 'opens' ? (m.days === 1 ? 'נפתח מחר' : `נפתח בעוד ${m.days} ימים`)
+        : m.days === 1 ? 'נסגר מחר' : `נסגר בעוד ${m.days} ימים`;
     lines.push(`• ${when}: ${m.leagues.join(', ')}`);
+    if (m.kind !== 'closes' || typeof dealsOf !== 'function') continue;
+    const seen = new Set();
+    for (const code of m.codes || []) {
+      for (const d of dealsOf(code) || []) {
+        if (seen.has(d.dealId)) continue;
+        seen.add(d.dealId);
+        lines.push(`   ◦ ${d.player}${d.club ? ` → ${d.club}` : ''}: ${d.open === 1 ? 'פריט אחד פתוח' : `${d.open} פריטים פתוחים`} מתוך ${d.total} ברשימת ההעברה. ${d.link}`);
+      }
+    }
   }
   lines.push('', 'כדאי לבדוק עכשיו מי מהשחקנים צריך מועדון לפני הסגירה. אפשר לשאול אותי "מי מתאים לחלון".');
   return lines.join('\n');
@@ -124,6 +141,38 @@ const fifaReadOn = (associations) => associations.flatMap((a) => a.periods || []
  * The store's men's windows of the associations that matter, as rows for
  * windowStatus/windowMarks (golda-briefing). { rows, meta }.
  */
+// The hourly briefing reads the windows through a cache of the day (app_meta/goldaWindowsDay):
+// the store and the clubs are read again only when the day changes, the store is
+// saved (lib/fifa-windows.js deletes the cache) or the clubs and countries in play change.
+const DAY_CACHE = 'goldaWindowsDay';
+function inPlayKey(data = {}) {
+  const parts = new Set();
+  for (const d of data.deals || []) if (!d.deletedAt && !d.closedAt) parts.add(`d:${d.clubId || ''}:${d.stage || ''}`);
+  for (const p of data.players || []) if (!p.deletedAt && (!p.stage || p.stage === 'represented')) parts.add(`p:${p.currentClubId || ''}:${p.leagueCountry || ''}`);
+  return require('crypto').createHash('sha1').update([...parts].sort().join('|')).digest('hex');
+}
+async function windowRowsForDay(db, data, today) {
+  const ref = db.collection('app_meta').doc(DAY_CACHE);
+  const key = inPlayKey(data);
+  const snap = await ref.get().catch(() => null);
+  const c = snap && snap.exists ? snap.data() : null;
+  if (c && c.date === today && c.key === key && Array.isArray(c.rows)) return { rows: c.rows, meta: c.meta || {}, cached: true };
+  const fresh = await loadWindowRows(db, data);
+  await ref.set({ date: today, key, rows: fresh.rows, meta: fresh.meta, at: new Date().toISOString() }).catch(() => {});
+  return { ...fresh, cached: false };
+}
+async function forgetDayCache(db) {
+  await db.collection('app_meta').doc(DAY_CACHE).delete().catch(() => {});
+}
+/** dealsOf(code) for buildWindowMessage: read the clubs and the store once, only on a day with a closing mark. */
+async function checklistDealsOf(db, data, today) {
+  const fw = require('./fifa-windows.js');
+  const { openChecklistDeals } = require('./golda-deal-desk.js');
+  const rows = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const [associations, clubs] = await Promise.all([fw.loadWindows(db), data.clubs || db.collection('clubs').get().then(rows)]);
+  const input = { deals: data.deals || [], players: data.players || [], clubs, associations, today };
+  return (code) => openChecklistDeals(input, code);
+}
 async function loadWindowRows(db, data = {}) {
   const fw = require('./fifa-windows.js');
   const associations = await fw.loadWindows(db);
@@ -182,4 +231,4 @@ async function transferWindowsAnswer(db, input = {}, now = new Date()) {
   return { ...base, ...st, note: 'Men\'s windows of Israel, the main leagues and the associations of open deals and represented players. Ask with association or country for another one, or category for women or amateur.' };
 }
 
-module.exports = { WINDOWS, windowStatus, windowMarks, buildWindowMessage, TRANSFER_TOOL_DEF, SOURCE, loadWindowRows, transferWindowsAnswer, rowsOf, CORE };
+module.exports = { WINDOWS, windowStatus, windowMarks, buildWindowMessage, TRANSFER_TOOL_DEF, SOURCE, loadWindowRows, windowRowsForDay, forgetDayCache, checklistDealsOf, DAY_CACHE, transferWindowsAnswer, rowsOf, CORE };

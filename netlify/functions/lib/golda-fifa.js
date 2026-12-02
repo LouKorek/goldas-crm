@@ -6,7 +6,8 @@
 //   TOOL_DEFS  the tool definitions offered to the model
 //   READ       names open to every role (reading)
 //   ACTIONS    { name: action } for the rest, checked with can(role, action)
-//   tools(ctx) the implementations, ctx = { db, identity, role, can, channel, state }
+//   tools(ctx) the implementations, ctx = { db, identity, role, can, channel, state, media }
+//              (media: the file sent with this WhatsApp message, e.g. FIFA's windows CSV)
 //   section(role)  the lines this package adds to the prompt ('' for none)
 //
 // lib/wa-agent.js wires this file once; a package changes only its own

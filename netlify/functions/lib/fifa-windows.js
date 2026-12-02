@@ -200,6 +200,8 @@ async function ensureSeeded(db, now) {
 
 async function saveAssociations(db, list, who, now) {
   await Promise.all(list.map((a) => windowsCol(db).doc(a.code).set({ ...a, updatedAt: now.toISOString(), updatedBy: who })));
+  // The briefing's cache of the day (lib/transfer-windows.js) is read again on its next run.
+  await require('./transfer-windows.js').forgetDayCache(db);
 }
 
 /** Step 1 of an import: parse, compare with the store, keep it pending. Changes nothing in fifa_windows. */
@@ -467,9 +469,6 @@ function tools(ctx) {
       const status = periodStatus(await loadWindows(db), { association: r.code, category: input.category || 'men', today: israelDate(now) });
       return { saved: true, ...r, status: { state: status.state, daysLeft: status.daysLeft, daysToOpen: status.daysToOpen, countdown: status.countdown, notes: status.notes }, rule: RULE, disclaimer: DISCLAIMER };
     },
-    // The existing transfer_windows tool (lib/transfer-windows.js), now read from this store.
-    // wa-agent.js still lists its old body; the registry's implementations are assigned after it, so this one answers.
-    transfer_windows: async (input = {}) => require('./transfer-windows.js').transferWindowsAnswer(db, input, new Date()),
   };
 }
 

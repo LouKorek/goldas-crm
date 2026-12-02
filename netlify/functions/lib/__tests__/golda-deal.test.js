@@ -190,7 +190,8 @@ test('the model\'s wording may carry no number at all: a sentence with one is dr
 });
 
 const seed = (over = {}) => fakeDb({ players: { p1: dana(), p2: other, p3: dollars }, deals: { d1: deal() }, club_requirements: { r1: requirement() }, clubs: { c1: { name: 'FC Köln', country: 'Germany' } }, ...over });
-const snapshot = (db) => JSON.stringify([...db.data].map(([k, v]) => [k, [...v]]));
+// A collection only read (the windows store, empty here) is not a write.
+const snapshot = (db) => JSON.stringify([...db.data].filter(([, v]) => v.size).map(([k, v]) => [k, [...v]]));
 const fakeClient = (text, calls = []) => ({ beta: { messages: { stream: (req) => ({ finalMessage: async () => { calls.push(req); return { stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: { input_tokens: 1000, output_tokens: 200 } }; } }) } } });
 
 test('deal_scenarios and finance_whatif are refused without the money permission', async () => {
@@ -214,8 +215,10 @@ test('deal_scenarios: the answer is built by code, saves nothing and sends nothi
   assert.doesNotMatch(out.text, /—/);
   assert.equal(out.reasoning, undefined);
   assert.match(out.rule, /outreach_prepare/);
-  // The German window comes with it, marked as not officially verified, with the closing line.
-  assert.ok(out.regulation.flags.some((l) => /Bundesliga/.test(l) && /לא אומת מול מקור רשמי/.test(l) && /עורך דין/.test(l)));
+  // The German association's window comes from the windows store (here FIFA's seed), with its source and the closing line.
+  // (Whether it is a flag today depends on the real date: closed, or closing within a month.)
+  assert.ok(!out.regulation.flags.some((l) => /Bundesliga/.test(l)), 'not the old league table');
+  for (const l of out.regulation.flags.filter((x) => /חלון ההעברות של Germany/.test(x))) assert.ok(/עמוד חלונות ההעברות של פיפ"א/.test(l) && /עורך דין/.test(l), l);
   // A rule read from a whole document is named by its topic only: the deal room stays short, and regulation_check has it in full.
   assert.ok(Array.isArray(out.regulation.alsoTouches));
   for (const t of out.regulation.alsoTouches) assert.ok(t.length < 80 && !/מקור:/.test(t), t);

@@ -203,3 +203,55 @@ test('the briefing\'s marks read the store: 14 days before Israel\'s cautious cl
   const st = tw.windowStatus(new Date('2026-12-20T08:00:00Z'), rows, meta);
   assert.match(st.source, /FIFA transfer windows page/);
 });
+
+test('WhatsApp: the file sent with the message reaches the CSV import, and transfer_windows answers from the store', async () => {
+  const { createTools } = require('../wa-agent.js');
+  const db = fakeDb();
+  const admin = { firestore: { FieldValue: { serverTimestamp: () => new Date(), arrayUnion: (...a) => a, delete: () => undefined, increment: (n) => n } } };
+  const media = { mimeType: 'text/csv', filename: 'transfer windows.csv', buffer: Buffer.from(CSV) };
+  const tools = createTools({ db, admin, identity: { email: 'lou.korek@gmail.com', name: 'לו', role: 'admin' }, media, session: {}, assistantName: 'גולדה', channel: 'whatsapp' });
+  const parse = (r) => (typeof r === 'string' ? JSON.parse(r) : r.output ? JSON.parse(r.output) : r);
+  const p = parse(await tools.run('transfer_windows_set', { action: 'import_preview' }));
+  assert.equal(p.summary.rows, 5);
+  const a = parse(await tools.run('transfer_windows', { association: 'Israel' }));
+  assert.equal(a.association.code, 'ISR');
+  assert.equal(a.disclaimer, DISCLAIMER);
+});
+
+test('the window message names the deals of a closing association with open checklist items', async () => {
+  const db = fakeDb({
+    clubs: { c1: { name: 'Hapoel Test', country: 'Israel' } },
+    players: { p1: { name: 'Noam Levi', stage: 'represented', dob: '2000-01-01' } },
+    deals: { d1: { playerId: 'p1', playerName: 'Noam Levi', clubId: 'c1', clubName: 'Hapoel Test', stage: 'Negotiation', transferChecklist: { moveType: 'permanent', association: 'ISR' } } },
+  });
+  const data = { deals: db.all('deals'), players: db.all('players') };
+  const { rows } = await tw.loadWindowRows(db, data);
+  const marks = tw.windowMarks(new Date('2027-01-27T08:00:00Z'), rows);
+  const isr = marks.find((m) => m.kind === 'closes' && m.codes.includes('ISR'));
+  assert.ok(isr);
+  const dealsOf = await tw.checklistDealsOf(db, data, '2027-01-27');
+  const msg = tw.buildWindowMessage('לו', [isr], dealsOf);
+  assert.match(msg, /נסגר בעוד 14 ימים/);
+  assert.match(msg, /Noam Levi → Hapoel Test: \d+ פריטים פתוחים מתוך \d+ ברשימת ההעברה/);
+  assert.match(msg, /d1/);
+  assert.doesNotMatch(tw.buildWindowMessage('לו', [isr]), /Noam Levi/, 'without the deals: the old message');
+  // An opening mark one day ahead reads "tomorrow", not "in 1 days".
+  assert.match(tw.buildWindowMessage('לו', [{ kind: 'opens', days: 1, leagues: ['X'], codes: [] }]), /נפתח מחר/);
+});
+
+test('the briefing reads the windows store once a day: the cache of the day, dropped when the store is saved or the clubs in play change', async () => {
+  const db = fakeDb();
+  const data = { deals: [], players: [] };
+  const first = await tw.windowRowsForDay(db, data, '2027-01-27');
+  assert.equal(first.cached, false);
+  const again = await tw.windowRowsForDay(db, data, '2027-01-27');
+  assert.equal(again.cached, true);
+  assert.deepEqual(again.rows, first.rows);
+  assert.equal((await tw.windowRowsForDay(db, data, '2027-01-28')).cached, false, 'a new day reads again');
+  assert.equal((await tw.windowRowsForDay(db, { deals: [{ id: 'd9', clubId: 'c9', stage: 'Negotiation' }], players: [] }, '2027-01-28')).cached, false, 'a new club in play reads again');
+  const mgr = fw.tools({ db, identity: { email: 'dani@x.com' }, role: 'manager', can: () => true, state: {} });
+  await tw.windowRowsForDay(db, data, '2027-01-28');
+  await mgr.transfer_windows_set({ association: 'ISR', category: 'men', source: 'unofficial', opens: '2027-01-10', closes: '2027-02-12', note: 'sport5.co.il' });
+  const after = await tw.windowRowsForDay(db, data, '2027-01-28');
+  assert.equal(after.cached, false, 'a saved claim drops the cache');
+});

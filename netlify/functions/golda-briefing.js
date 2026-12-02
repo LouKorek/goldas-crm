@@ -233,9 +233,13 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
   const newReqs = quiet ? [] : safe(() => pro.newRequirementFits({ requirements: data.requirements, players: data.players, deals: data.deals, since, now }), []);
   const userNames = Object.fromEntries((data.users || []).map((u) => [String(u.email || u.id || '').toLowerCase(), (u.name || '').split(' ')[0] || u.email]));
   // The windows of the store (lib/fifa-windows.js, the seed while it is empty), for the associations that matter.
-  const fromStore = await tw.loadWindowRows(db, data).catch((e) => { job.note(`windows store failed (${(e && (e.code || e.name)) || 'error'})`); return null; });
+  const fromStore = await tw.windowRowsForDay(db, data, today).catch((e) => { job.note(`windows store failed (${(e && (e.code || e.name)) || 'error'})`); return null; });
   const windowsNow = safe(() => (fromStore ? tw.windowStatus(now, fromStore.rows, fromStore.meta) : tw.windowStatus(now)), null);
   const marks = quiet ? [] : safe(() => (fromStore ? tw.windowMarks(now, fromStore.rows) : tw.windowMarks(now)), []);
+  // A closing window names the deals with open checklist items (lib/golda-deal-desk.js): read only when a closing mark is about to be sent.
+  let dealsOfP = null;
+  const dealsOfFor = (ms) => (!ms.some((m) => m.kind === 'closes') ? null
+    : (dealsOfP = dealsOfP || tw.checklistDealsOf(db, data, today).catch((e) => { job.note(`checklist deals failed (${(e && (e.code || e.name)) || 'error'})`); return null; })));
   const recapTime = pro.isRecapTime(now);
   const recapData = recapTime ? await loadWeek(db).catch(() => ({ audit: [] })) : null;
   // Sunday 10:00: the week's scouting for open requirements, once a day whatever happens after.
@@ -307,7 +311,7 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
         if (u.role === 'admin' && playerNotes.length) { await say(u, buildPlayerNotesMessage(first, playerNotes), 'update'); count++; notesHeard = true; job.note(`${playerNotes.length} player note(s) → ${u.email}`); }
         const myMarks = team ? marks.filter((m) => !sent.alerts[`${u.email}|${m.key}`]) : [];
         if (myMarks.length) {
-          await say(u, tw.buildWindowMessage(first, myMarks), 'update');
+          await say(u, tw.buildWindowMessage(first, myMarks, await dealsOfFor(myMarks)), 'update');
           myMarks.forEach((m) => { sent.alerts[`${u.email}|${m.key}`] = today; });
           count++;
         }
