@@ -1,0 +1,50 @@
+// The English shapes of the texts the shared domain builds with numbers and
+// names in them (alert facts, match reasons, payment lines). tx() reads such
+// a text by matching it against these keys, so the Arabic screen can show
+// it; each key has its Hebrew in he.js and its Arabic in ar.js like any other.
+// Keep a key here in step with the text in packages/domain/src/engines.
+const DYNAMIC = [
+  'today',
+  'tomorrow',
+  '{n} days ago',
+  'in {n} days',
+  'Contract at {club} ends {when}',
+  'Contract ends {when}',
+  '{what} passed {when}',
+  '{what} is {when}',
+  'Representation ends {when}',
+  'Passport expires {when}',
+  'Turns {age} {when}',
+  'Turns {age} {when} · adult',
+  'Match {when}',
+  'Match {when} at {time}',
+  'Match {when} · {place}',
+  'Match {when} at {time} · {place}',
+  '{n} days in "{stage}" without progress',
+  'Requirement expired {when}',
+  'Task due today',
+  'Task {n} days overdue',
+  'Sync linked no matches: {detail}',
+  'Night job "{name}" failed: {error}',
+  '{money} (balance)',
+  '{money} from {name}',
+  '{money} (balance) from {name}',
+  '{payment} paid',
+  '{payment} 1 day late',
+  '{payment} {n} days late',
+  '{payment} due today',
+  '{payment} due in 1 day',
+  '{payment} due in {n} days',
+  'Position {pos} ✓',
+  '{pos} as secondary position',
+  'Plays {pos}, not {wanted}',
+  'Age {age} ✓',
+  'Age {age}, {n} years outside range',
+  'Age {age} outside range',
+  'Asks {n}% over budget',
+  'Contract ends in {n} days',
+  'Other ({n})',
+  'Q{q} {y}',
+];
+
+export default DYNAMIC;

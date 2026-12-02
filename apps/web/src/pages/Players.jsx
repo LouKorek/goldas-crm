@@ -12,7 +12,7 @@ import { toast } from 'components/ui/UI';
 import DocViewer from 'components/DocViewer';
 import AgeGroupField from 'components/ui/AgeGroupField';
 import { useRole } from 'lib/roleContext';
-import { t } from 'lib/i18n';
+import { t, tv } from 'lib/i18n';
 import { playerCompleteness } from '@goldas/domain';
 import { listenSyncReport, scoreTone, scoreBg } from 'data/completeness';
 
@@ -96,10 +96,10 @@ function PlayerView({ player, onClose }) {
           <Row label={t("Gender")}        value={player.gender} />
           <Row label={t("Date of Birth")} value={player.dob?`${fmtDate(player.dob)} (${age} yrs)`:null} />
           <Row label={t("Nationalities")} value={(player.nationalities||[]).join(', ')} />
-          <Row label={t("EU Status")}     value={isEU?'🇪🇺 European':'Non-EU'} />
+          <Row label={t("EU Status")}     value={t(isEU?'🇪🇺 European':'Non-EU')} />
           <Row label={t("Position")}      value={player.primaryPosition} />
           <Row label={t("Secondary")}     value={(player.secondaryPositions||[]).join(', ')} />
-          <Row label={t("Foot")}          value={player.foot} />
+          <Row label={t("Foot")}          value={tv(player.foot)} />
           <Row label={t("Nat. Team")}     value={natTeamStatusOf(player.natTeamStatus)} />
           <Row label={t("IFA Squad")}     value={player.autoFetch?.ifa?.teamId
             ? <a href={`https://www.football.org.il/team-details/team-games/?team_id=${player.autoFetch.ifa.teamId}`}
@@ -112,7 +112,7 @@ function PlayerView({ player, onClose }) {
         </div>
         <div>
           <div className="form-section-title">{t("Club & Contract")}</div>
-          <Row label={t("Contract Status")} value={player.contractStatus} />
+          <Row label={t("Contract Status")} value={tv(player.contractStatus)} />
           <Row label={t("Club")}            value={player.contractStatus==='Free'?'Free Agent':(player.currentClub ? `${player.currentClub}${player.currentClubIsYouth?' 🌱':'' }` : null)} />
           {player.contractStatus==='Loan' && <Row label={t("Loan From")} value={player.loanFrom} />}
           <Row label={t("League")}          value={player.league} />
@@ -434,19 +434,19 @@ export default function Players() {
                 <div style={{display:'flex',alignItems:'center',gap:8}}>
                   <Link to={`/players/${p.id}`} style={{fontWeight:600,fontSize:14.5,flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',color:'inherit',textDecoration:'none'}}>{p.fullName}</Link>
                   <ScoreBadge score={scoreOf(p)} size={9.5} />
-                  <span className="badge" style={{background:pIsEU?'var(--blue-bg)':'var(--red-bg)',color:pIsEU?'var(--blue)':'var(--red)',fontSize:9.5,flexShrink:0}}>{pIsEU?'EU':'Non-EU'}</span>
+                  <span className="badge" style={{background:pIsEU?'var(--blue-bg)':'var(--red-bg)',color:pIsEU?'var(--blue)':'var(--red)',fontSize:9.5,flexShrink:0}}>{t(pIsEU?'EU':'Non-EU')}</span>
                 </div>
                 <div className="m-meta" style={{marginTop:5}}>
                   {p.primaryPosition&&<span style={{color:'var(--gold)',fontWeight:600}}>{p.primaryPosition}</span>}
                   {Array.isArray(p.secondaryPositions)&&p.secondaryPositions.length>0&&<span className="m-sub">({p.secondaryPositions.join(', ')})</span>}
                   {p.dob&&<span>{fmtDate(p.dob)} ({pAge})</span>}
-                  {p.foot&&<span>{p.foot}</span>}
+                  {p.foot&&<span>{tv(p.foot)}</span>}
                 </div>
                 <div className="m-meta" style={{marginTop:5}}>
                   <span style={{fontWeight:500,color:'var(--text-1)'}}>{p.contractStatus==='Free'?'Free Agent':(p.currentClub||'—')}</span>
                   {p.currentClubIsYouth&&<span style={{background:'var(--green-bg)',border:'1px solid var(--green-bg)',borderRadius: 6,color:'var(--green-ok)',fontSize:9,fontWeight:700,padding:'1px 5px'}}>U19</span>}
                   {p.league&&<span className="m-sub">{p.league}</span>}
-                  <span className="badge" style={{background:p.contractStatus==='Free'?'var(--amber-bg)':p.contractStatus==='Under Contract'?'var(--green-bg)':'var(--blue-bg)',color:p.contractStatus==='Free'?'var(--amber)':p.contractStatus==='Under Contract'?'var(--green-ok)':'var(--blue)',fontSize:9.5}}>{p.contractStatus||'—'}</span>
+                  <span className="badge" style={{background:p.contractStatus==='Free'?'var(--amber-bg)':p.contractStatus==='Under Contract'?'var(--green-bg)':'var(--blue-bg)',color:p.contractStatus==='Free'?'var(--amber)':p.contractStatus==='Under Contract'?'var(--green-ok)':'var(--blue)',fontSize:9.5}}>{tv(p.contractStatus)||'—'}</span>
                 </div>
                 {(p.contractEnd||p.reprEnd||p.passportExpiry||natTeamStatusOf(p.natTeamStatus))&&(
                   <div className="m-meta" style={{marginTop:5,fontSize:11}}>
@@ -527,7 +527,7 @@ export default function Players() {
                         <NatFlags nats={p.nationalities} />
                         <div style={{marginTop:3}}>
                           <span className="badge" style={{background:pIsEU?'var(--blue-bg)':'var(--red-bg)',color:pIsEU?'var(--blue)':'var(--red)',fontSize:10}}>
-                            {pIsEU?'EU':'Non-EU'}
+                            {t(pIsEU?'EU':'Non-EU')}
                           </span>
                         </div>
                       </td>
@@ -546,7 +546,7 @@ export default function Players() {
                       </td>
                       <td style={{textAlign:'center'}}>
                         <span className="badge" style={{background:p.contractStatus==='Free'?'var(--amber-bg)':p.contractStatus==='Under Contract'?'var(--green-bg)':'var(--blue-bg)',color:p.contractStatus==='Free'?'var(--amber)':p.contractStatus==='Under Contract'?'var(--green-ok)':'var(--blue)',fontSize:10}}>
-                          {p.contractStatus||'—'}
+                          {tv(p.contractStatus)||'—'}
                         </span>
                       </td>
                       <td style={{color:alertColor(contractDays),fontSize:11}}>{p.contractEnd?fmtDate(p.contractEnd):'—'}</td>
@@ -597,7 +597,7 @@ export default function Players() {
           <Field label={t("Nationalities")}>
             <CountrySelect value={f('nationalities')} onChange={s('nationalities')} />
             <div style={{marginTop:6,display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
-              <span className="badge" style={{background:isEU?'var(--blue-bg)':'var(--red-bg)',color:isEU?'var(--blue)':'var(--red)'}}>{isEU?'🇪🇺 EU Player':'Non-EU'}</span>
+              <span className="badge" style={{background:isEU?'var(--blue-bg)':'var(--red-bg)',color:isEU?'var(--blue)':'var(--red)'}}>{t(isEU?'🇪🇺 EU Player':'Non-EU')}</span>
             </div>
           </Field>
           <Field label={t("National Team Status")}><ChipGroup options={NAT_TEAM_STATUS} value={f('natTeamStatus')} onChange={s('natTeamStatus')} /></Field>

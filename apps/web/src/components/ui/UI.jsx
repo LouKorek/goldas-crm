@@ -540,7 +540,7 @@ export function EUBadge({ is }) {
     <span className="badge" style={{
       background: is ? 'rgba(96,165,250,0.15)' : 'rgba(248,113,113,0.12)',
       color: is ? 'var(--blue)' : 'var(--red)',
-    }}>{is ? '🇪🇺 EU' : 'Non-EU'}</span>
+    }}>{t(is ? '🇪🇺 EU' : 'Non-EU')}</span>
   );
 }
 
@@ -710,7 +710,7 @@ export function FilterBar({ filters, setFilters, options }) {
         <div key={opt.key} className="filter-cell" style={{ minWidth: 140 }}>
           <select value={filters[opt.key] || ''} onChange={e => setFilters(f => ({ ...f, [opt.key]: e.target.value }))}>
             <option value="">{opt.label}{t(": All")}</option>
-            {opt.values.map(v => <option key={v} value={v}>{v}</option>)}
+            {opt.values.map(v => <option key={v} value={v}>{tv(v)}</option>)}
           </select>
         </div>
       ))}

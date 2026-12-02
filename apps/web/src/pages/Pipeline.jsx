@@ -11,7 +11,7 @@ import { Modal, Field, ChipGroup, CountrySelect, DateInput, SortTh, SearchInput,
 import Icon from 'components/ui/Icons';
 import { toast } from 'components/ui/UI';
 import { useRole } from 'lib/roleContext';
-import { t, tv, getLang } from 'lib/i18n';
+import { t, tv, tl } from 'lib/i18n';
 import { DEAL_STAGE_LABELS, CATEGORY_LABELS, resolveAgeGroup, isYouthAge } from '@goldas/domain';
 import AgeGroupField from 'components/ui/AgeGroupField';
 
@@ -36,16 +36,16 @@ const CAT = { men:'Men', women:'Women', youth:'Youth', jewish:'Jewish abroad' };
 // chips, search) lands on this one screen, so a market always looks the same.
 export const SCOPES = ['all', 'men', 'women', 'youth', 'jewish'];
 export const scopePath = (c) => (!c || c === 'all' ? '/market/prospects' : `/pipeline/${c}`);
-const stageLabel = (s) => (getLang() === 'he' ? DEAL_STAGE_LABELS[s] || s : s);
+const stageLabel = (s) => (DEAL_STAGE_LABELS[s] ? tl({ he: DEAL_STAGE_LABELS[s], en: s }) : s);
 
 export const AgeGroupChip = ({ player, size = 9 }) => {
   if (!player?.dob || !isYouthAge(player.dob)) return null;
   const g = resolveAgeGroup(player);
   if (!g) return null;
-  return <span title={t('Age group')} style={{ background: 'var(--blue-bg)', border: '1px solid var(--blue-bg)', color: 'var(--blue)', fontSize: size, fontWeight: 700, padding: '1px 5px', whiteSpace: 'nowrap' }}>{getLang() === 'he' ? g.he : g.en}{player.ageGroupOverride ? ' ✎' : ''}</span>;
+  return <span title={t('Age group')} style={{ background: 'var(--blue-bg)', border: '1px solid var(--blue-bg)', color: 'var(--blue)', fontSize: size, fontWeight: 700, padding: '1px 5px', whiteSpace: 'nowrap' }}>{tl(g)}{player.ageGroupOverride ? ' ✎' : ''}</span>;
 };
 
-const MarketTag = ({ p }) => <span style={{ fontSize: 10, fontWeight: 700, color: CAT_COLOR[p.category] || 'var(--text-3)', whiteSpace: 'nowrap' }}>{CATEGORY_LABELS[p.category]?.[getLang() === 'he' ? 'he' : 'en'] || p.category}</span>;
+const MarketTag = ({ p }) => <span style={{ fontSize: 10, fontWeight: 700, color: CAT_COLOR[p.category] || 'var(--text-3)', whiteSpace: 'nowrap' }}>{tl(CATEGORY_LABELS[p.category]) || p.category}</span>;
 const CAT_EMOJI = { men:'🏃', women:'🏃‍♀️', youth:'🌱', jewish:'✡️' };
 const CAT_COLOR = { men:'var(--green-ok)', women:'var(--pink)', youth:'var(--blue)', jewish:'var(--purple)' };
 
@@ -732,15 +732,15 @@ export default function Pipeline({ category = null }) {
                   {Array.isArray(p.secondaryPositions)&&p.secondaryPositions.length>0&&<span className="m-sub">({p.secondaryPositions.join(', ')})</span>}
                   {dobDisplay&&<span>{dobDisplay}</span>}
                   {p.category==='youth'&&<AgeGroupChip player={p} />}
-                  {p.foot&&<span>{p.foot}</span>}
-                  <span className="badge" style={{background:pIsEU?'var(--blue-bg)':'var(--red-bg)',color:pIsEU?'var(--blue)':'var(--red)',fontSize:9.5}}>{pIsEU?'EU':'Non-EU'}</span>
+                  {p.foot&&<span>{tv(p.foot)}</span>}
+                  <span className="badge" style={{background:pIsEU?'var(--blue-bg)':'var(--red-bg)',color:pIsEU?'var(--blue)':'var(--red)',fontSize:9.5}}>{t(pIsEU?'EU':'Non-EU')}</span>
                 </div>
                 <div className="m-meta" style={{marginTop:5}}>
-                  <span style={{fontWeight:500,color:'var(--text-1)'}}>{p.currentClub||'Free'}</span>
+                  <bdi style={{fontWeight:500,color:'var(--text-1)'}}>{p.currentClub||t('Free')}</bdi>
                   {p.currentClubIsYouth&&<span style={{background:'var(--green-bg)',border:'1px solid var(--green-bg)',borderRadius: 6,color:'var(--green-ok)',fontSize:9,fontWeight:700,padding:'1px 5px'}}>U19</span>}
                   {p.league&&<span className="m-sub">{p.league}</span>}
                   {(p.transferFee&&p.transferFee!=='Not specified')&&<span>€{Number(p.transferFee).toLocaleString()}</span>}
-                  {(p.salary&&p.salary!=='Not specified')&&<span>€{Number(p.salary).toLocaleString()}/mo</span>}
+                  {(p.salary&&p.salary!=='Not specified')&&<span>{t('{money}/mo', { money: `€${Number(p.salary).toLocaleString()}` })}</span>}
                 </div>
                 {(p.agentName||p.agentPhone)&&(
                   <div className="m-meta" style={{marginTop:5}} onClick={e=>e.stopPropagation()}>
@@ -823,7 +823,7 @@ export default function Pipeline({ category = null }) {
                       <NatFlags nats={p.nationalities} />
                       <div style={{marginTop:3}}>
                         <span className="badge" style={{background:pIsEU?'var(--blue-bg)':'var(--red-bg)',color:pIsEU?'var(--blue)':'var(--red)',fontSize:10}}>
-                          {pIsEU?'EU':'Non-EU'}
+                          {t(pIsEU?'EU':'Non-EU')}
                         </span>
                       </div>
                     </td>
@@ -836,7 +836,7 @@ export default function Pipeline({ category = null }) {
                     {/* Club */}
                     <td>
                       <div style={{display:'flex',alignItems:'center',gap:5}}>
-                        <span style={{fontWeight:500}}>{p.currentClub||'Free'}</span>
+                        <bdi style={{fontWeight:500}}>{p.currentClub||t('Free')}</bdi>
                         {p.currentClubIsYouth&&<span style={{background:'var(--green-bg)',border:'1px solid var(--green-bg)',borderRadius: 6,color:'var(--green-ok)',fontSize:9,fontWeight:700,padding:'1px 5px'}}>U19</span>}
                       </div>
                       <div style={{fontSize:11,color:'var(--text-3)',display:'flex',alignItems:'center',gap:4}}>
@@ -874,7 +874,7 @@ export default function Pipeline({ category = null }) {
                     </td>
                     {/* Salary */}
                     <td style={{color:'var(--text-2)',fontSize:12}}>
-                      <span className="bidi">{p.salary && p.salary!=='Not specified' ? `€${Number(p.salary).toLocaleString()}/mo` : (p.salary||'—')}</span>
+                      <span className="bidi">{p.salary && p.salary!=='Not specified' ? t('{money}/mo', { money: `€${Number(p.salary).toLocaleString()}` }) : (p.salary||'—')}</span>
                     </td>
                     {/* National team */}
                     <td style={{fontSize:12,color:'var(--text-3)'}}>{natTeamStatusOf(p.natTeamStatus)||'—'}</td>

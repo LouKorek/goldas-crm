@@ -6,7 +6,7 @@ import { useAlerts, setAlertSettings } from 'lib/useAlertCount';
 import { PageHeader, Modal, toast, Skeleton } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import { useRole, useCan } from 'lib/roleContext';
-import { t, getLang, relDays } from 'lib/i18n';
+import { t, relDays, tl } from 'lib/i18n';
 import PushSettings from 'components/push/PushSettings';
 
 // Every alert in one list, from the same engine Home and the daily email use
@@ -33,7 +33,6 @@ const TYPE = {
 const COLORS = { critical: 'var(--red)', warning: 'var(--amber)', info: 'var(--blue)', gold: 'var(--gold)' };
 
 function AlertCard({ a }) {
-  const he = getLang() === 'he';
   const c = COLORS[a.severity] || COLORS.info;
   const body = (
     <div style={{
@@ -48,7 +47,7 @@ function AlertCard({ a }) {
           {a.overdue && a.type !== 'deal_stale' && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, fontWeight: 700, letterSpacing: 0, background: 'rgba(240,114,110,0.14)', color: 'var(--red)', border: '1px solid rgba(240,114,110,0.4)', padding: '1px 7px' }}>{t('OVERDUE')}</span>}
           {a.subject.name}
         </div>
-        <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginTop: 3 }}>{a.proof[he ? 'he' : 'en']}</div>
+        <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginTop: 3 }}>{tl(a.proof)}</div>
         {a.dueDate && <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>{fmtDate(a.dueDate)}{a.days !== null ? ` · ${relDays(a.days)}` : ''}</div>}
       </div>
     </div>

@@ -14,7 +14,7 @@
 // name and the name of the admin who made it).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AGREEMENT_PLACEHOLDERS, checkTemplate, fillTemplate, agreementValues, agreementBlocks, agreementPeriod, isMinorOn, israelDate, AGREEMENT_DEFAULT_MONTHS, AGREEMENT_MAX_MONTHS, playerName } from '@goldas/domain';
-import { t, fmtDateTime, getLang } from 'lib/i18n';
+import { t, tl, fmtDateTime } from 'lib/i18n';
 import { Skeleton, Field, toast, useConfirm } from 'components/ui/UI';
 import SignaturePad from 'components/SignaturePad';
 import { listenPlayers } from 'data/players';
@@ -68,7 +68,6 @@ function Template({ lang, saved, players, onSaved }) {
     check.sections.length ? t('Sections not closed properly: {list}', { list: check.sections.map((k) => `{{#${k}}}`).join(', ') }) : '',
     check.tooLong ? t('The text is too long.') : '',
   ].filter(Boolean);
-  const he = getLang() === 'he';
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
@@ -100,7 +99,7 @@ function Template({ lang, saved, players, onSaved }) {
           {AGREEMENT_PLACEHOLDERS.map((p) => (
             <div key={p.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(150px, auto) minmax(0, 1fr)', gap: 10, alignItems: 'baseline', fontSize: 12.5, padding: '3px 0', borderBottom: '1px solid var(--rule)' }}>
               <button type="button" className="chip" onClick={() => insert(p.key)} dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5, justifySelf: 'start' }}>{`{{${p.key}}}`}</button>
-              <span style={{ color: 'var(--text-2)' }}>{he ? p.he : p.en}</span>
+              <span style={{ color: 'var(--text-2)' }}>{tl(p)}</span>
             </div>
           ))}
           {[['#minor', t('Text only for a player under 18, closed with {{/minor}}')], ['#adult', t('Text only for an adult player, closed with {{/adult}}')]].map(([k, d]) => (

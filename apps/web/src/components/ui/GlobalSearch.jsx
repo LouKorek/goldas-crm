@@ -7,7 +7,7 @@ import { withPlayerMarket } from 'data/deals';
 import { useRole } from 'lib/roleContext';
 import { playerName, STAGE_LABELS } from '@goldas/domain';
 import { DESTINATIONS } from 'lib/nav';
-import { t, getLang } from 'lib/i18n';
+import { t, tl, isRtl } from 'lib/i18n';
 import Icon from './Icons';
 
 // One search for everything: players, candidates, clubs, contacts, deals,
@@ -29,7 +29,6 @@ export default function GlobalSearch({ open, onClose }) {
   const deals = useMemo(() => withPlayerMarket(rawDeals, players), [rawDeals, players]);
   const [tasks, setTasks] = useState([]);
   const inputRef = useRef(null);
-  const he = getLang() === 'he';
 
   useEffect(() => {
     if (!open) return;
@@ -73,7 +72,7 @@ export default function GlobalSearch({ open, onClose }) {
       const hay = norm([playerName(p), p.currentClub, p.primaryPosition, p.agentName, (p.nationalities || []).join(' ')].join(' '));
       if (!hit(hay, words)) continue;
       const st = p.stage || 'represented';
-      const sub = [STAGE_LABELS[st]?.[he ? 'he' : 'en'], p.currentClub, p.primaryPosition].filter(Boolean).join(' · ');
+      const sub = [tl(STAGE_LABELS[st]), p.currentClub, p.primaryPosition].filter(Boolean).join(' · ');
       out.push({ kind: 'player', label: playerName(p), sub, icon: 'players', go: () => navigate(st === 'represented' ? `/players/${p.id}` : `/pipeline/${p.category || 'men'}`, { state: st === 'represented' ? undefined : { focus: p.id } }) });
       if (out.length > 40) break;
     }
@@ -90,7 +89,7 @@ export default function GlobalSearch({ open, onClose }) {
       if (hit(norm([x.title, x.notes].join(' ')), words)) out.push({ kind: 'task', label: x.title, sub: x.dueDate || '', icon: 'tasks', go: () => navigate('/tasks', { state: { focus: x.id } }) });
     }
     return out.slice(0, 30);
-  }, [q, players, clubs, contacts, deals, tasks, isAdmin, canEdit, navigate, he]);
+  }, [q, players, clubs, contacts, deals, tasks, isAdmin, canEdit, navigate]);
 
   useEffect(() => { setSel(0); }, [q]);
 
@@ -121,7 +120,7 @@ export default function GlobalSearch({ open, onClose }) {
             const first = i === 0 || results[i - 1].kind !== r.kind;
             return (
               <React.Fragment key={`${r.kind}-${r.label}-${i}`}>
-                {first && <div style={{ padding: '10px 14px 4px', fontSize: 9.5, fontWeight: 700, color: 'var(--gold-dk)', letterSpacing: he ? 0 : '0.14em', textTransform: 'none' }}>{KIND[r.kind]}</div>}
+                {first && <div style={{ padding: '10px 14px 4px', fontSize: 9.5, fontWeight: 700, color: 'var(--gold-dk)', letterSpacing: isRtl() ? 0 : '0.14em', textTransform: 'none' }}>{KIND[r.kind]}</div>}
                 <button onMouseEnter={() => setSel(i)} onClick={() => choose(r)}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 44, padding: '8px 14px',

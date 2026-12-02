@@ -29,9 +29,26 @@
   <link rel="preload" href="/fonts/Heebo-400.ttf" as="font" type="font/ttf" crossorigin />
 
   <title>Gold A&S — סוכנות כדורגל</title>
-  <!-- Day / night before the first paint (same key as src/lib/theme.js). -->
+  <!-- Day / night and the interface language before the first paint (same
+       keys as src/lib/theme.js and src/lib/i18n.js). The Arabic face is
+       preloaded only when the interface is Arabic. -->
   <script>
     (function () {
+      try {
+        // The right-to-left languages of src/i18n/languages.js; the app sets
+        // lang and dir again from that table at startup (lib/i18n.js).
+        var l = localStorage.getItem('lang');
+        if (l && /^[a-z]{2,3}$/.test(l) && l !== 'he') {
+          document.documentElement.setAttribute('lang', l);
+          document.documentElement.setAttribute('dir', ['ar', 'fa'].indexOf(l) >= 0 ? 'rtl' : 'ltr');
+        }
+        if (l === 'ar' || l === 'fa') {
+          var f = document.createElement('link');
+          f.rel = 'preload'; f.as = 'font'; f.type = 'font/woff2'; f.crossOrigin = 'anonymous';
+          f.href = '/fonts/NotoSansArabic.woff2';
+          document.head.appendChild(f);
+        }
+      } catch (e) {}
       try {
         var t = localStorage.getItem('theme');
         if (t === 'dark') {

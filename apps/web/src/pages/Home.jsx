@@ -7,7 +7,7 @@ import { listenTrainings, trainingsInRange } from 'data/trainings';
 import { listenGoldaAudit } from 'data/golda';
 import { fmtDate } from 'lib/constants';
 import { useRole, useCan } from 'lib/roleContext';
-import { t, fmtDateTime, getLang } from 'lib/i18n';
+import { t, fmtLongDate, tl, getLang } from 'lib/i18n';
 import { playerName, israelDate, addDays, AGE_GROUPS } from '@goldas/domain';
 import { PageHeader, Skeleton } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
@@ -35,7 +35,7 @@ export default function Home() {
 
   return (
     <div>
-      <PageHeader brand title={`${greeting()}, ${name?.split(' ')[0] || ''}`} subtitle={fmtDateTime(new Date()).slice(0, 8)}
+      <PageHeader brand title={`${greeting()}${getLang() === 'ar' ? '،' : ','} ${name?.split(' ')[0] || ''}`} subtitle={fmtLongDate(new Date(), { day: '2-digit', month: '2-digit', year: '2-digit' })}
         tabs={[{ label: t('Today'), path: '/home/today', on: tab === 'today' }, { label: t('Snapshot'), path: '/home/snapshot', on: tab === 'snapshot' }]} />
       <InstallHint />
       {tab === 'snapshot' ? <React.Suspense fallback={<Skeleton rows={6} />}><Snapshot /></React.Suspense> : <Today />}
@@ -49,9 +49,9 @@ function Section({ title, sub, children, to, count }) {
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 10 }}>
         <div className="section-label" style={{ marginBottom: 0 }}>{title}</div>
         {count !== undefined && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--gold)' }}>{count}</span>}
-        {sub && <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{sub}</span>}
+        {sub && <span style={{ fontSize: 11, color: 'var(--text-3)', whiteSpace: 'nowrap' }}>{sub}</span>}
         <span style={{ flex: 1 }} />
-        {to && <Link to={to} style={{ fontSize: 11, color: 'var(--gold)', textDecoration: 'none' }}>{t('View all')}</Link>}
+        {to && <Link to={to} style={{ fontSize: 11, color: 'var(--gold)', textDecoration: 'none', whiteSpace: 'nowrap' }}>{t('View all')}</Link>}
       </div>
       {children}
     </section>
@@ -105,7 +105,6 @@ function Today() {
   const dayMs = 86400000;
   const today = israelDate(now);
   const tomorrow = addDays(today, 1);
-  const he = getLang() === 'he';
 
   // One engine for everything that needs action (domain engines/alerts.ts).
   const alerts = useMemo(() => (players ? unifiedAlerts({ players, matches, deals, requirements, tasks, jobs, settings, now, money }) : null), [players, matches, deals, requirements, tasks, jobs, settings, money]); // eslint-disable-line
@@ -113,13 +112,13 @@ function Today() {
   const COLOR = { critical: 'var(--red)', warning: 'var(--amber)', info: 'var(--blue)', gold: 'var(--gold)' };
   const actions = useMemo(() => (alerts ? alerts.alerts.filter((a) => a.type !== 'match').map((a) => ({
     tag: a.type === 'birthday' && a.age === 18 ? '18' : TAG[a.type], color: COLOR[a.severity], title: a.subject.name,
-    sub: `${a.proof[he ? 'he' : 'en']}${a.dueDate ? ` · ${fmtDate(a.dueDate)}` : ''}`, to: alertLink(a),
-  })) : []), [alerts, he]); // eslint-disable-line
+    sub: `${tl(a.proof)}${a.dueDate ? ` · ${fmtDate(a.dueDate)}` : ''}`, to: alertLink(a),
+  })) : []), [alerts]); // eslint-disable-line
 
   const nameOf = (id) => playerName((players || []).find((p) => p.id === id) || {});
   const games = useMemo(() => [
     ...matches.filter((m) => !m.deletedAt && (m.date === today || m.date === tomorrow)).map((m) => ({ id: `m${m.id}`, date: m.date, time: m.time || '', title: `${m.homeTeam} ${t('vs')} ${m.awayTeam}`, sub: [m.time, m.stadiumName, (m.linkedPlayers || []).map(nameOf).filter(Boolean).join(', ')].filter(Boolean).join(' · '), to: '/calendar', color: 'var(--blue)' })),
-    ...trainingsInRange(trainings, today, tomorrow).filter((o) => !o.cancelled).map((o) => ({ id: `t${o.trainingId}${o.sourceDate}`, date: o.date, time: o.time, title: `${t('Training')}: ${o.training?.title || ''}`, sub: [o.time, AGE_GROUPS.find((g) => g.id === o.training?.ageGroup)?.[he ? 'he' : 'en'], o.training?.place, (o.training?.linkedPlayers || []).map(nameOf).filter(Boolean).join(', ')].filter(Boolean).join(' · '), to: '/calendar', color: 'var(--green-ok)' })),
+    ...trainingsInRange(trainings, today, tomorrow).filter((o) => !o.cancelled).map((o) => ({ id: `t${o.trainingId}${o.sourceDate}`, date: o.date, time: o.time, title: `${t('Training')}: ${o.training?.title || ''}`, sub: [o.time, tl(AGE_GROUPS.find((g) => g.id === o.training?.ageGroup)), o.training?.place, (o.training?.linkedPlayers || []).map(nameOf).filter(Boolean).join(', ')].filter(Boolean).join(' · '), to: '/calendar', color: 'var(--green-ok)' })),
   ].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), [matches, trainings, today, tomorrow, players]); // eslint-disable-line
 
   const golda = useMemo(() => audit
@@ -133,7 +132,7 @@ function Today() {
   const failed = night.filter((j) => j.status === 'error');
 
   if (!players) return <Skeleton rows={6} />;
-  const ACTION = { create: he ? 'יצרה' : 'created', update: he ? 'עדכנה' : 'updated', delete: he ? 'מחקה' : 'deleted' };
+  const ACTION = { create: t('created'), update: t('updated'), delete: t('deleted') };
 
   return (
     <div className="home-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>

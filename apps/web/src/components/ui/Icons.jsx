@@ -76,6 +76,8 @@ const GLYPHS = {
   edit:      <><path d="M11.2 2.6l2.2 2.2-8 8-3 .8.8-3z" {...P} /></>,
   trash:     <><path d="M3 4.5h10M6.4 4.5V3h3.2v1.5M4.4 4.5l.7 9h5.8l.7-9" {...P} /></>,
   copy:      <><rect x="5" y="5" width="9" height="9" {...P} /><path d="M11 5V2H2v9h3" {...P} /></>,
+  // Globe: the interface language.
+  globe:     <><circle cx="8" cy="8" r="5.8" {...P} /><path d="M2.2 8h11.6M8 2.2c1.6 1.6 2.4 3.5 2.4 5.8S9.6 12.2 8 13.8C6.4 12.2 5.6 10.3 5.6 8S6.4 3.8 8 2.2z" {...P} /></>,
   external:  <><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5" {...P} /><path d="M11.5 9.5v4h-9v-9h4" {...P} /></>,
 };
 

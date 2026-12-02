@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from 'lib/firebase';
 import { useRole } from 'lib/roleContext';
-import { t, fmtDateTime, getLang } from 'lib/i18n';
+import { t, tl, fmtDateTime } from 'lib/i18n';
 import { PageHeader, Skeleton, Empty, ChipGroup, Field, toast, useConfirm } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import DocViewer from 'components/DocViewer';
@@ -20,30 +20,21 @@ import {
 
 const TAB_KEY = 'golda-tab';
 
+// In English; Hebrew and Arabic come from the dictionaries.
 const COLLECTION_LABEL = {
-  he: {
-    players: 'שחקנים', pipeline_men: 'מועמדים (גברים)', pipeline_women: 'מועמדות (נשים)', pipeline_youth: 'מועמדים (נוער)',
-    pipeline_jewish: 'יהודים', club_requirements: 'דרישות מועדונים', contacts: 'אנשי קשר', matches: 'משחקים',
-    tasks: 'משימות', clubs: 'מועדונים', deals: 'עסקאות', trainings: 'אימונים', tmWatch: 'מעקב TM',
-  },
-  en: {
-    players: 'Players', pipeline_men: 'Candidates (men)', pipeline_women: 'Candidates (women)', pipeline_youth: 'Candidates (youth)',
-    pipeline_jewish: 'Jewish', club_requirements: 'Club requirements', contacts: 'Contacts', matches: 'Matches',
-    tasks: 'Tasks', clubs: 'Clubs', deals: 'Deals', trainings: 'Trainings', tmWatch: 'TM Watch',
-  },
+  players: 'Players', pipeline_men: 'Candidates (men)', pipeline_women: 'Candidates (women)', pipeline_youth: 'Candidates (youth)',
+  pipeline_jewish: 'Jewish', club_requirements: 'Club requirements', contacts: 'Contacts', matches: 'Matches',
+  tasks: 'Tasks', clubs: 'Clubs', deals: 'Deals', trainings: 'Trainings', tmWatch: 'TM Watch',
 };
 const FIELD_LABEL = {
-  he: {
-    fullName: 'שם', playerName: 'שם', currentClub: 'מועדון', primaryPosition: 'עמדה', secondaryPositions: 'עמדות נוספות',
-    dob: 'תאריך לידה', height: 'גובה', foot: 'רגל', nationalities: 'אזרחויות', contractEnd: 'סיום חוזה', contractStatus: 'סטטוס חוזה',
-    reprEnd: 'סיום ייצוג', passportExpiry: 'תוקף דרכון', phone: 'טלפון', contactPhone: 'טלפון', email: 'אימייל', notes: 'הערות',
-    status: 'סטטוס', stage: 'שלב', category: 'קטגוריה', agentName: 'סוכן', videoLink: 'וידאו', profileLink: 'פרופיל',
-    contractFiles: 'מסמכי חוזה', passportFiles: 'מסמכי דרכון', reprFiles: 'מסמכי ייצוג', photoFiles: 'תמונה', title: 'כותרת', dueDate: 'תאריך יעד',
-    done: 'בוצע', clubName: 'מועדון', contactName: 'איש קשר', contactRole: 'תפקיד', date: 'תאריך', time: 'שעה',
-    homeTeam: 'קבוצה ביתית', awayTeam: 'קבוצה אורחת', venue: 'מגרש', salary: 'שכר', position: 'עמדה', linkedClubs: 'מועדונים מקושרים',
-    place: 'מקום', rule: 'חזרה', exceptions: 'חריגים', validUntil: 'בתוקף עד', enteredStageAt: 'נכנס לשלב', history: 'היסטוריה',
-  },
-  en: {},
+  fullName: 'Name', playerName: 'Name', currentClub: 'Club', primaryPosition: 'Position', secondaryPositions: 'Other positions', dob: 'Date of birth',
+  height: 'Height', foot: 'Foot', nationalities: 'Nationalities', contractEnd: 'Contract end', contractStatus: 'Contract status', reprEnd: 'Representation end',
+  passportExpiry: 'Passport expiry', phone: 'Phone', contactPhone: 'Phone', email: 'Email', notes: 'Notes', status: 'Status',
+  stage: 'Stage', category: 'Category', agentName: 'Agent', videoLink: 'Video', profileLink: 'Profile', contractFiles: 'Contract documents',
+  passportFiles: 'Passport documents', reprFiles: 'Representation documents', photoFiles: 'Photo', title: 'Title', dueDate: 'Due date', done: 'Done',
+  clubName: 'Club', contactName: 'Contact', contactRole: 'Role', date: 'Date', time: 'Time', homeTeam: 'Home team',
+  awayTeam: 'Away team', venue: 'Ground', salary: 'Salary', position: 'Position', linkedClubs: 'Linked clubs', place: 'Place',
+  rule: 'Repeats', exceptions: 'Exceptions', validUntil: 'Valid until', enteredStageAt: 'Entered the stage', history: 'History',
 };
 const HIDDEN_FIELDS = /^(updatedAt|lastEdited|createdAt|enteredStageAt|history|closedAt|name)$|^lastEdited/;
 
@@ -75,7 +66,6 @@ export default function Golda() {
   const { email, name, canEdit } = useRole();
   const location = useLocation();
   const navigate = useNavigate();
-  const he = getLang() === 'he';
   const [tab, setTab] = useState(() => location.state?.tab || localStorage.getItem(TAB_KEY) || 'chat');
   useEffect(() => { localStorage.setItem(TAB_KEY, tab); }, [tab]);
   const [me, setMe] = useState(null);
@@ -83,7 +73,7 @@ export default function Golda() {
 
   return (
     <div className={tab === 'chat' ? 'table-page' : undefined}>
-      <PageHeader title={t('Golda')} subtitle={he ? 'העוזרת של הסוכנות. מדברים איתה כאן או בוואטסאפ, וכל שינוי שהיא עושה נרשם עם מי ביקש.' : 'The agency assistant. Talk to her here or on WhatsApp; every change she makes is recorded with who asked.'}>
+      <PageHeader title={t('Golda')} subtitle={t('The agency assistant. Talk to her here or on WhatsApp; every change she makes is recorded with who asked.')}>
         <div className="tabs" role="tablist" style={{ display: 'flex', gap: 0, borderBottom: '1px solid var(--border-2)', marginTop: 8 }}>
           {[['chat', t('Chat')], ['actions', t('Actions')], ['settings', t('My briefing')]].map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
@@ -94,15 +84,14 @@ export default function Golda() {
         </div>
       </PageHeader>
       {tab === 'chat' && <Chat me={me} email={email} name={name} prefill={location.state?.prefill} onPrefilled={() => navigate(location.pathname, { replace: true, state: {} })} />}
-      {tab === 'actions' && <Actions email={email} canEdit={canEdit} he={he} />}
-      {tab === 'settings' && <Settings me={me} email={email} he={he} />}
+      {tab === 'actions' && <Actions email={email} canEdit={canEdit} />}
+      {tab === 'settings' && <Settings me={me} email={email} />}
     </div>
   );
 }
 
 // ── Chat ─────────────────────────────────────────────────────────
 function Chat({ me, email, name, prefill, onPrefilled }) {
-  const he = getLang() === 'he';
   const key = useMemo(() => (me ? sessionKeyFor({ ...me, email }) : null), [me, email]);
   const [history, setHistory] = useState(null);
   const [pending, setPending] = useState([]);     // messages sent from here and not yet in the thread
@@ -135,11 +124,11 @@ function Chat({ me, email, name, prefill, onPrefilled }) {
     const out = (history || []).map((h, i) => ({ id: `h${i}`, role: h.role, text: h.text, at: h.at, channel: h.channel, buttons: h.buttons, files: h.files, answerId: h.role === 'assistant' ? h.id : null }));
     for (const p of pending) {
       out.push({ id: p.id, role: 'user', text: p.text, at: p.sentAt, mine: true });
-      if (p.state === 'done' || p.state === 'error' || p.state === 'reply_pending') out.push({ id: `${p.id}_r`, role: 'assistant', text: p.reply || (he ? 'משהו השתבש.' : 'Something went wrong.'), at: p.sentAt + 1, error: p.state === 'error', buttons: p.buttons, files: p.files, answerId: p.state === 'error' ? null : p.id });
+      if (p.state === 'done' || p.state === 'error' || p.state === 'reply_pending') out.push({ id: `${p.id}_r`, role: 'assistant', text: p.reply || (t('Something went wrong.')), at: p.sentAt + 1, error: p.state === 'error', buttons: p.buttons, files: p.files, answerId: p.state === 'error' ? null : p.id });
       else out.push({ id: `${p.id}_typing`, role: 'assistant', typing: true, at: p.sentAt + 1 });
     }
     return out;
-  }, [history, pending, he]);
+  }, [history, pending]);
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [items.length]);
 
@@ -160,7 +149,7 @@ function Chat({ me, email, name, prefill, onPrefilled }) {
   const rate = async (answerId, v) => {
     const next = rated[answerId] === v ? 0 : v;
     setRated((r) => ({ ...r, [answerId]: next }));
-    try { await sendGoldaFeedback(answerId, next); if (next < 0) toast.success(he ? 'תודה, גולדה תלמד מזה.' : 'Thanks, Golda will learn from this.'); } catch (e) {
+    try { await sendGoldaFeedback(answerId, next); if (next < 0) toast.success(t('Thanks, Golda will learn from this.')); } catch (e) {
       setRated((r) => ({ ...r, [answerId]: rated[answerId] || 0 }));
       toast.error(e.message || t('Could not send.'));
     }
@@ -174,11 +163,11 @@ function Chat({ me, email, name, prefill, onPrefilled }) {
       <div style={{ flex: 1, overflowY: 'auto', padding: '16px 16px 8px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {items.length === 0 && (
           <div style={{ margin: 'auto', textAlign: 'center', color: 'var(--text-3)', fontSize: 13, maxWidth: 420 }}>
-            <div style={{ fontSize: 15, color: 'var(--text-1)', fontWeight: 600, marginBottom: 6 }}>{he ? `שלום ${first}, אני גולדה.` : `Hi ${first}, I'm Golda.`}</div>
-            {he ? 'שאלו אותי על השחקנים, המועדונים והעסקאות, או בקשו ממני לעדכן משהו. אפשר להתחיל מאחת השאלות למטה.' : 'Ask me about players, clubs and deals, or ask me to update something.'}
+            <div style={{ fontSize: 15, color: 'var(--text-1)', fontWeight: 600, marginBottom: 6 }}>{t("Hi {first}, I'm Golda.", { first })}</div>
+            {t('Ask me about players, clubs and deals, or ask me to update something.')}
           </div>
         )}
-        {items.map((m) => <Bubble key={m.id} m={m} he={he} rating={m.answerId ? rated[m.answerId] || 0 : 0} onRate={m.answerId ? (v) => rate(m.answerId, v) : null} onOpenFile={(i) => setDocs({ files: m.files, idx: i })} />)}
+        {items.map((m) => <Bubble key={m.id} m={m} rating={m.answerId ? rated[m.answerId] || 0 : 0} onRate={m.answerId ? (v) => rate(m.answerId, v) : null} onOpenFile={(i) => setDocs({ files: m.files, idx: i })} />)}
         {(() => {
           // Golda's last answer may offer taps (the same buttons WhatsApp shows).
           const last = items[items.length - 1];
@@ -197,7 +186,7 @@ function Chat({ me, email, name, prefill, onPrefilled }) {
         </div>
       )}
       <form onSubmit={(e) => { e.preventDefault(); send(); }} style={{ display: 'flex', gap: 8, padding: 12, borderTop: '1px solid var(--rule)', alignItems: 'flex-end' }}>
-        <textarea ref={taRef} value={text} onChange={(e) => setText(e.target.value)} rows={1} placeholder={he ? 'כתבו לגולדה…' : 'Write to Golda…'}
+        <textarea ref={taRef} value={text} onChange={(e) => setText(e.target.value)} rows={1} placeholder={t('Write to Golda…')}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
           style={{ minHeight: 42, maxHeight: 140, resize: 'none', flex: 1 }} />
         <button type="submit" className="btn btn-primary" disabled={!text.trim() || sending} style={{ height: 42 }}>
@@ -228,7 +217,7 @@ function GraphicCaption({ caption }) {
   );
 }
 
-function Bubble({ m, he, rating = 0, onRate = null, onOpenFile = null }) {
+function Bubble({ m, rating = 0, onRate = null, onOpenFile = null }) {
   const mine = m.role === 'user';
   const thumb = (v, glyph, label) => (
     <button type="button" onClick={() => onRate(v)} aria-label={label} aria-pressed={rating === v} title={label}
@@ -242,7 +231,7 @@ function Bubble({ m, he, rating = 0, onRate = null, onOpenFile = null }) {
         color: m.error ? 'var(--red)' : mine ? 'var(--on-accent)' : 'var(--text-1)',
         borderRadius: 14, [mine ? 'borderStartStartRadius' : 'borderStartEndRadius']: 4, boxShadow: 'var(--shadow-sm)',
       }}>
-        {m.typing ? <Typing he={he} /> : <Rich text={m.text} />}
+        {m.typing ? <Typing /> : <Rich text={m.text} />}
         {!m.typing && Array.isArray(m.files) && m.files.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
             {m.files.map((f, i) => (
@@ -258,7 +247,7 @@ function Bubble({ m, he, rating = 0, onRate = null, onOpenFile = null }) {
         <div style={{ fontSize: 10, color: mine ? 'var(--on-accent)' : 'var(--text-3)', opacity: mine ? 0.75 : 1, marginTop: 4, textAlign: 'end' }}>
           {!mine && !m.typing && onRate && (
             <span style={{ float: 'inline-start', marginTop: -3 }}>
-              {thumb(1, '👍', he ? 'תשובה טובה' : 'Good answer')}{thumb(-1, '👎', he ? 'תשובה לא טובה' : 'Bad answer')}
+              {thumb(1, '👍', t('Good answer'))}{thumb(-1, '👎', t('Bad answer'))}
             </span>
           )}
           {m.at ? fmtDateTime(new Date(m.at)) : ''}{m.channel === 'whatsapp' && mine ? ' · WhatsApp' : ''}
@@ -268,8 +257,8 @@ function Bubble({ m, he, rating = 0, onRate = null, onOpenFile = null }) {
   );
 }
 
-function Typing({ he }) {
-  return <span style={{ color: 'var(--text-3)', fontStyle: 'italic' }}>{he ? 'גולדה כותבת…' : 'Golda is typing…'}</span>;
+function Typing() {
+  return <span style={{ color: 'var(--text-3)', fontStyle: 'italic' }}>{t('Golda is typing…')}</span>;
 }
 
 /** WhatsApp-style text: *bold*, _italic_, and links that open the app in place. */
@@ -292,14 +281,13 @@ function Rich({ text }) {
 }
 
 // ── Actions ───────────────────────────────────────────────────────
-function Actions({ email, canEdit, he }) {
+function Actions({ email, canEdit }) {
   const [rows, setRows] = useState(null);
   const [names, setNames] = useState({});
   const [scope, setScope] = useState('all');
   const pending = useRef(new Set());
   const { confirm, dialog } = useConfirm();
   useEffect(() => listenGoldaAudit(setRows), []);
-  const L = he ? 'he' : 'en';
   const list = useMemo(() => (rows || []).filter((a) => scope === 'all' || a.onBehalfOf === email).slice(0, 200), [rows, scope, email]);
 
   // Resolve the names the rows themselves do not carry, once per record.
@@ -317,37 +305,37 @@ function Actions({ email, canEdit, he }) {
     });
   }, [list, names]);
 
-  const ACTION = { create: he ? 'יצרה' : 'created', update: he ? 'עדכנה' : 'updated', delete: he ? 'מחקה' : 'deleted' };
+  const ACTION = { create: t('created'), update: t('updated'), delete: t('deleted') };
   const label = (a) => {
     const own = nameOf(a.after) || nameOf(a.before);
     if (own) return own;
     const cached = names[`${a.collection}/${a.docId}`];
     if (cached) return cached;
-    if (cached === null) return he ? 'רשומה שנמחקה' : 'Deleted record';
-    return he ? 'רשומה' : 'Record';
+    if (cached === null) return t('Deleted record');
+    return t('Record');
   };
-  const collectionLabel = (c) => COLLECTION_LABEL[L][c] || COLLECTION_LABEL.en[c] || c || '';
-  const fieldLabel = (k) => FIELD_LABEL[L][k] || k;
+  const collectionLabel = (c) => (COLLECTION_LABEL[c] ? t(COLLECTION_LABEL[c]) : c || '');
+  const fieldLabel = (k) => (FIELD_LABEL[k] ? t(FIELD_LABEL[k]) : k);
   const fieldValue = (k, v) => {
-    if (k === 'stage' && he && DEAL_STAGE_LABELS?.[v]) return DEAL_STAGE_LABELS[v];
-    if (Array.isArray(v) && v.length && v[0]?.name) return he ? `${v.length} קבצים` : `${v.length} files`;
+    if (k === 'stage' && DEAL_STAGE_LABELS?.[v]) return tl({ he: DEAL_STAGE_LABELS[v], en: v });
+    if (Array.isArray(v) && v.length && v[0]?.name) return t('{n} files', { n: v.length });
     if (Array.isArray(v)) return v.map((x) => (typeof x === 'object' ? x?.name || x?.clubName || x?.stage || '' : String(x))).filter(Boolean).join(', ').slice(0, 60);
     if (v && typeof v === 'object') return v.toDate ? fmtDateTime(v.toDate()) : '…';
-    if (typeof v === 'boolean') return v ? (he ? 'כן' : 'yes') : (he ? 'לא' : 'no');
+    if (typeof v === 'boolean') return v ? (t('yes')) : (t('no'));
     return String(v ?? '').slice(0, 60);
   };
 
   const undo = async (a) => {
-    const ok = await confirm(he ? `לבטל את הפעולה "${ACTION[a.action] || a.action} · ${label(a)}"?` : `Undo "${ACTION[a.action] || a.action} · ${label(a)}"?`, { confirmLabel: he ? 'בטל פעולה' : 'Undo' });
+    const ok = await confirm(t('Undo "{v} · {n}"?', { v: ACTION[a.action] || a.action, n: label(a) }), { confirmLabel: t('Undo') });
     if (!ok) return;
-    try { await undoGoldaAction(a); toast.success(he ? 'הפעולה בוטלה.' : 'Undone.'); }
+    try { await undoGoldaAction(a); toast.success(t('Undone.')); }
     catch (e) { toast.error(e.message || t('Could not undo.')); }
   };
 
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-        <ChipGroup options={['all', 'mine']} labels={[he ? 'כל הצוות' : 'Everyone', he ? 'שלי' : 'Mine']} value={scope} onChange={setScope} required />
+        <ChipGroup options={['all', 'mine']} labels={[t('Everyone'), t('Mine')]} value={scope} onChange={setScope} required />
         <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>{rows ? `${list.length}` : ''}</span>
       </div>
       {!rows ? <Skeleton rows={8} /> : list.length === 0 ? <Empty message={t('Golda made no changes yet.')} /> : (
@@ -361,7 +349,7 @@ function Actions({ email, canEdit, he }) {
                   <div style={{ fontSize: 14, fontWeight: 600 }}>
                     {to && !a.undone && a.action !== 'delete' ? <Link to={to} style={{ color: 'inherit', textDecoration: 'none' }}>{label(a)}</Link> : label(a)}
                     <span style={{ color: 'var(--text-3)', fontWeight: 400, fontSize: 12 }}> · {collectionLabel(a.collection)}</span>
-                    {a.undone && <span style={{ color: 'var(--text-3)', fontSize: 11.5 }}> · {he ? 'בוטל' : 'undone'}</span>}
+                    {a.undone && <span style={{ color: 'var(--text-3)', fontSize: 11.5 }}> · {t('undone')}</span>}
                   </div>
                   {a.action === 'update' && a.after && (
                     <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3, overflowWrap: 'anywhere' }}>
@@ -372,9 +360,9 @@ function Actions({ email, canEdit, he }) {
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-3)', textAlign: 'end', flexShrink: 0 }}>
                   <div>{fmtDateTime(a.at?.toDate?.())}</div>
-                  <div>{a.sender || a.byName || ''}{a.channel === 'app' ? (he ? ' · באפליקציה' : ' · in app') : ''}</div>
+                  <div>{a.sender || a.byName || ''}{a.channel === 'app' ? (t(' · in app')) : ''}</div>
                   {canEdit && !a.undone && (a.before !== undefined) && (
-                    <button type="button" className="btn btn-ghost" onClick={() => undo(a)} style={{ padding: '3px 8px', fontSize: 10, marginTop: 4 }}>{he ? 'בטל' : 'Undo'}</button>
+                    <button type="button" className="btn btn-ghost" onClick={() => undo(a)} style={{ padding: '3px 8px', fontSize: 10, marginTop: 4 }}>{t('Undo')}</button>
                   )}
                 </div>
               </div>
@@ -389,7 +377,7 @@ function Actions({ email, canEdit, he }) {
 
 // ── Settings ─────────────────────────────────────────────────────
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i));
-function Settings({ me, email, he }) {
+function Settings({ me, email }) {
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -398,7 +386,7 @@ function Settings({ me, email, he }) {
   if (!form) return <Skeleton rows={4} />;
   const save = async () => {
     setSaving(true);
-    try { await saveMyPrefs(email, { ...form, whatsapp: normalizePhone(form.whatsapp) }); toast.success(he ? 'ההגדרות נשמרו.' : 'Saved.'); }
+    try { await saveMyPrefs(email, { ...form, whatsapp: normalizePhone(form.whatsapp) }); toast.success(t('Saved.')); }
     catch (e) { toast.error(e.message || t('Save failed.')); }
     finally { setSaving(false); }
   };
@@ -406,16 +394,15 @@ function Settings({ me, email, he }) {
   return (
     <div className="card card-body" style={{ maxWidth: 560 }}>
       <p style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 0 }}>
-        {he ? 'גולדה שולחת תדריך קצר כל בוקר: משחקים ואימונים היום, מה דורש פעולה ומה היא עשתה. התראות דחופות (חוזה שמסתיים תוך שבוע, עבודת לילה שנכשלה) נשלחות ברגע שהן מופיעות.'
-          : 'Golda sends a short briefing every morning: today\'s games and trainings, what needs action and what she did. Urgent alerts (a contract ending within a week, a failed night job) go out as they appear.'}
+        {t("Golda sends a short briefing every morning: today's games and trainings, what needs action and what she did. Urgent alerts (a contract ending within a week, a failed night job) go out as they appear.")}
       </p>
-      <Field label={he ? 'ערוצים' : 'Channels'} hint={he ? 'האימייל היומי ממשיך להגיע למי שסימן אימייל במסך הצוות.' : 'The daily email keeps going to whoever has email alerts on.'}>
-        <ChipGroup multi options={['whatsapp', 'email']} labels={[he ? 'וואטסאפ' : 'WhatsApp', he ? 'אימייל' : 'Email']} value={form.channels} onChange={(v) => setForm((f) => ({ ...f, channels: v }))} />
+      <Field label={t('Channels')} hint={t('The daily email keeps going to whoever has email alerts on.')}>
+        <ChipGroup multi options={['whatsapp', 'email']} labels={[t('WhatsApp'), t('Email')]} value={form.channels} onChange={(v) => setForm((f) => ({ ...f, channels: v }))} />
       </Field>
-      <Field label={he ? 'מספר הוואטסאפ שלי' : 'My WhatsApp number'} required={wa} hint={he ? 'המספר שממנו כותבים לגולדה. גולדה מזהה לפיו מי כותב ופועלת בשמו.' : 'The number you write to Golda from. She recognises you by it and acts in your name.'}>
+      <Field label={t('My WhatsApp number')} required={wa} hint={t('The number you write to Golda from. She recognises you by it and acts in your name.')}>
         <input value={form.whatsapp} inputMode="tel" dir="ltr" placeholder="0501234567" onChange={(e) => setForm((f) => ({ ...f, whatsapp: e.target.value }))} />
       </Field>
-      <Field label={he ? 'שעת התדריך (שעון ישראל)' : 'Briefing hour (Israel time)'}>
+      <Field label={t('Briefing hour (Israel time)')}>
         <select value={String(form.briefingHour)} onChange={(e) => setForm((f) => ({ ...f, briefingHour: Number(e.target.value) }))} style={{ maxWidth: 140 }}>
           {HOURS.map((h) => <option key={h} value={h}>{h.padStart(2, '0')}:30</option>)}
         </select>
@@ -423,7 +410,7 @@ function Settings({ me, email, he }) {
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
         <button className="btn btn-primary" onClick={save} disabled={saving || (wa && !normalizePhone(form.whatsapp))}>{saving ? t('Saving…') : t('Save')}</button>
       </div>
-      {wa && me?.whatsapp ? <Delivery phone={me.whatsapp} he={he} /> : null}
+      {wa && me?.whatsapp ? <Delivery phone={me.whatsapp} /> : null}
     </div>
   );
 }
@@ -436,7 +423,7 @@ const WINDOW_H = 24;
  * for 24 hours after I last wrote to her. Afterwards she sends a short
  * template with a button; one tap (or any message) releases what waited.
  */
-function Delivery({ phone, he }) {
+function Delivery({ phone }) {
   const [d, setD] = useState(null);
   const [meta, setMeta] = useState(null);
   const [now, setNow] = useState(Date.now());
@@ -449,17 +436,17 @@ function Delivery({ phone, he }) {
   const left = last ? last + WINDOW_H * HOUR - now : 0;
   const open = left > HOUR;
   const all = meta?.templates || (meta?.template ? { [meta.template.name]: meta.template } : {});
-  const stateOf = (t) => {
-    if (!t) return he ? 'עדיין לא נבדקה' : 'not checked yet';
-    const st = Object.values(t.accounts || {}).map((a) => a.status);
-    if (st.includes('APPROVED')) return he ? 'מאושרת' : 'approved';
-    if (st.includes('PENDING')) return he ? 'ממתינה לאישור Meta' : 'awaiting Meta review';
-    if (st.includes('REJECTED')) return he ? 'נדחתה על ידי Meta' : 'rejected by Meta';
-    return he ? 'לא זמינה' : 'unavailable';
+  const stateOf = (tpl) => {
+    if (!tpl) return t('not checked yet');
+    const st = Object.values(tpl.accounts || {}).map((a) => a.status);
+    if (st.includes('APPROVED')) return t('approved');
+    if (st.includes('PENDING')) return t('awaiting Meta review');
+    if (st.includes('REJECTED')) return t('rejected by Meta');
+    return t('unavailable');
   };
   const digestOk = Object.values(all.golda_digest?.accounts || {}).some((a) => a.status === 'APPROVED');
   const updateOk = Object.values(all.golda_update?.accounts || {}).some((a) => a.status === 'APPROVED');
-  const tplState = `${he ? 'תמצית (התוכן בהודעה)' : 'digest (content in the message)'}: ${stateOf(all.golda_digest)} · ${he ? 'הודעת כפתור' : 'pointer'}: ${stateOf(all.golda_update)}${!digestOk && !updateOk ? (he ? ' · בינתיים נשלחת תבנית hello_world של Meta' : ' · meanwhile Meta\'s hello_world is sent') : ''}`;
+  const tplState = `${t('digest (content in the message)')}: ${stateOf(all.golda_digest)} · ${t('pointer')}: ${stateOf(all.golda_update)}${!digestOk && !updateOk ? (t(" · meanwhile Meta's hello_world is sent")) : ''}`;
   const hrs = Math.max(1, Math.round(left / HOUR));
   const Row = ({ label, children }) => (
     <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid var(--border-2)', fontSize: 13 }}>
@@ -468,29 +455,28 @@ function Delivery({ phone, he }) {
   );
   return (
     <div style={{ marginTop: 20 }} data-testid="golda-delivery">
-      <h3 style={{ fontSize: 14, margin: '0 0 4px' }}>{he ? 'משלוח הודעות יזומות' : 'Delivery of proactive messages'}</h3>
+      <h3 style={{ fontSize: 14, margin: '0 0 4px' }}>{t('Delivery of proactive messages')}</h3>
       <p style={{ fontSize: 12, color: 'var(--text-3)', margin: '0 0 8px' }}>
-        {he ? 'וואטסאפ מאפשר לגולדה לכתוב חופשי רק 24 שעות אחרי ההודעה האחרונה שלך אליה. אחרי זה היא שולחת תבנית מאושרת: את תמצית העדכון עם כפתור לפירוט המלא, ולחיצה אחת (או כל הודעה) משחררת את הטקסט המלא.'
-          : 'WhatsApp lets Golda write freely only for 24 hours after your last message to her. Then she sends an approved template: the update\'s summary with a button for the full text; one tap (or any message) releases it.'}
+        {t("WhatsApp lets Golda write freely only for 24 hours after your last message to her. Then she sends an approved template: the update's summary with a button for the full text; one tap (or any message) releases it.")}
       </p>
-      <Row label={he ? 'החלון פתוח' : 'Window'}>
-        {!last ? (he ? 'לא ידוע עדיין (ייפתח בהודעה הבאה שלך לגולדה)' : 'unknown yet (opens with your next message to Golda)')
-          : open ? <span style={{ color: 'var(--green-ok)' }}>{he ? `כן, עוד כ-${hrs} שעות` : `yes, about ${hrs}h left`}</span>
-            : <span style={{ color: 'var(--amber)' }}>{he ? 'סגור. הודעה אחת ממך לגולדה פותחת אותו' : 'closed. One message from you to Golda opens it'}</span>}
+      <Row label={t('Window')}>
+        {!last ? (t('unknown yet (opens with your next message to Golda)'))
+          : open ? <span style={{ color: 'var(--green-ok)' }}>{t('yes, about {hrs}h left', { hrs })}</span>
+            : <span style={{ color: 'var(--amber)' }}>{t('closed. One message from you to Golda opens it')}</span>}
       </Row>
-      <Row label={he ? 'הודעות שמחכות' : 'Waiting'}>{d.pending.length ? (he ? `${d.pending.length} (יישלחו כשתכתוב/י לגולדה)` : `${d.pending.length} (sent when you write to Golda)`) : (he ? 'אין' : 'none')}</Row>
-      {c.lastDelivered ? <Row label={he ? 'נמסרה לאחרונה' : 'Last delivered'}>{fmtDateTime(new Date(c.lastDelivered))}</Row> : null}
-      {c.lastFailure?.at ? <Row label={he ? 'כישלון אחרון' : 'Last failure'}>{fmtDateTime(new Date(c.lastFailure.at))}{c.lastFailure.code === 131047 ? (he ? ' · מחוץ לחלון 24 השעות' : ' · outside the 24h window') : c.lastFailure.message ? ` · ${c.lastFailure.message}` : ''}</Row> : null}
-      {c.lastReengageAt ? <Row label={he ? 'תבנית התנעה נשלחה' : 'Re-engagement sent'}>{fmtDateTime(new Date(c.lastReengageAt))}{c.lastReengageTemplate ? ` · ${c.lastReengageTemplate}` : ''}{c.lastReengageError ? ` · ${he ? 'נכשלה' : 'failed'}` : ''}</Row> : null}
-      <Row label={he ? 'התבניות של גולדה' : 'Golda\'s templates'}>{tplState}</Row>
-      <Row label={he ? 'הודעות קוליות' : 'Voice notes'}>{speechState(meta?.speech, he)}</Row>
-      {meta?.speech?.state && meta.speech.state !== 'ok' ? <VoiceFix he={he} state={meta.speech.state} /> : null}
+      <Row label={t('Waiting')}>{d.pending.length ? (t('{n} (sent when you write to Golda)', { n: d.pending.length })) : (t('none'))}</Row>
+      {c.lastDelivered ? <Row label={t('Last delivered')}>{fmtDateTime(new Date(c.lastDelivered))}</Row> : null}
+      {c.lastFailure?.at ? <Row label={t('Last failure')}>{fmtDateTime(new Date(c.lastFailure.at))}{c.lastFailure.code === 131047 ? (t(' · outside the 24h window')) : c.lastFailure.message ? ` · ${c.lastFailure.message}` : ''}</Row> : null}
+      {c.lastReengageAt ? <Row label={t('Re-engagement sent')}>{fmtDateTime(new Date(c.lastReengageAt))}{c.lastReengageTemplate ? ` · ${c.lastReengageTemplate}` : ''}{c.lastReengageError ? ` · ${t('failed')}` : ''}</Row> : null}
+      <Row label={t("Golda's templates")}>{tplState}</Row>
+      <Row label={t('Voice notes')}>{speechState(meta?.speech)}</Row>
+      {meta?.speech?.state && meta.speech.state !== 'ok' ? <VoiceFix state={meta.speech.state} /> : null}
     </div>
   );
 }
 
 /** One button that switches voice-note transcription on (admins). */
-function VoiceFix({ he, state }) {
+function VoiceFix({ state }) {
   const { isAdmin } = useRole();
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState(null);
@@ -503,19 +489,18 @@ function VoiceFix({ he, state }) {
     <div style={{ padding: '8px 0', borderTop: '1px solid var(--border-2)', display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => run(enableVoiceNotes)}>
-          {busy ? (he ? 'מפעיל…' : 'Switching on…') : (he ? 'הפעל תמלול הודעות קוליות' : 'Switch on voice notes')}
+          {busy ? (t('Switching on…')) : (t('Switch on voice notes'))}
         </button>
-        <button type="button" className="btn" disabled={busy} onClick={() => run(async () => { const r = await checkVoiceNotes(); return { ok: r.state === 'ok', message: r.state === 'ok' ? (he ? 'התמלול פעיל.' : 'Transcription works.') : r.message || r.state }; })}>
-          {he ? 'בדוק שוב' : 'Check again'}
+        <button type="button" className="btn" disabled={busy} onClick={() => run(async () => { const r = await checkVoiceNotes(); return { ok: r.state === 'ok', message: r.state === 'ok' ? (t('Transcription works.')) : r.message || r.state }; })}>
+          {t('Check again')}
         </button>
       </div>
       <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
-        {he ? 'חלון אחד של Google נפתח ומפעיל את שירות התמלול בפרויקט. Google נותנת 60 דקות בחודש בחינם, ואחר כך פחות מ-10 אגורות לדקה.'
-          : 'One Google window switches the transcription service on. Google gives 60 free minutes a month, then a few cents a minute.'}
+        {t('One Google window switches the transcription service on. Google gives 60 free minutes a month, then a few cents a minute.')}
       </div>
       {out && (
         <div style={{ fontSize: 12.5, color: out.ok ? 'var(--green-ok)' : 'var(--amber)' }}>
-          {out.message}{out.link ? <> · <a href={out.link} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)' }}>{he ? 'פתח את Google' : 'Open Google'}</a></> : null}
+          {out.message}{out.link ? <> · <a href={out.link} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)' }}>{t('Open Google')}</a></> : null}
         </div>
       )}
     </div>
@@ -523,15 +508,15 @@ function VoiceFix({ he, state }) {
 }
 
 /** How the voice-note transcription service stands, from app_meta/whatsapp.speech. */
-function speechState(sp, he) {
-  if (!sp || !sp.state) return he ? 'עוד לא נשלחה הודעה קולית' : 'no voice note yet';
+function speechState(sp) {
+  if (!sp || !sp.state) return t('no voice note yet');
   const when = sp.at ? ` · ${fmtDateTime(new Date(sp.at))}` : '';
-  if (sp.state === 'ok') return <span style={{ color: 'var(--green-ok)' }}>{he ? 'פעיל, גולדה מתמללת' : 'on, Golda transcribes'}{when}</span>;
+  if (sp.state === 'ok') return <span style={{ color: 'var(--green-ok)' }}>{t('on, Golda transcribes')}{when}</span>;
   const why = {
-    needs_billing: he ? 'צריך להפעיל חיוב בפרויקט Google' : 'billing must be enabled on the Google project',
-    needs_api: he ? 'שירות התמלול של Google עוד לא מופעל' : 'Google Speech-to-Text is not enabled yet',
-    needs_permission: he ? 'אין הרשאה לשירות התמלול' : 'no permission for the transcription service',
-  }[sp.state] || (he ? 'תקלה זמנית בתמלול' : 'a transient transcription error');
+    needs_billing: t('billing must be enabled on the Google project'),
+    needs_api: t('Google Speech-to-Text is not enabled yet'),
+    needs_permission: t('no permission for the transcription service'),
+  }[sp.state] || (t('a transient transcription error'));
   return <span style={{ color: 'var(--amber)' }}>{why}{when}</span>;
 }
 

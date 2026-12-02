@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { playerCompleteness, calendarBlock, playerName } from '@goldas/domain';
 import { listenSyncReport, scoreTone } from 'data/completeness';
 import { useRole } from 'lib/roleContext';
-import { t, getLang } from 'lib/i18n';
+import { t, tl, listSep } from 'lib/i18n';
 import { PlayerCard } from './PlayerCard';
 
 // The player's file, on his page: the score and what is missing, most
@@ -30,12 +30,11 @@ export default function PlayerChecklist({ p }) {
   const c = playerCompleteness(p, { syncReport: report || null });
   if (!c) return null;
 
-  const he = getLang() === 'he';
   const name = playerName(p);
-  const label = (i) => i.label[he ? 'he' : 'en'];
+  const label = (i) => tl(i.label);
   const edit = () => navigate('/players', { state: { editId: p.id, back: true } });
   const ask = (prefill) => navigate('/golda', { state: { tab: 'chat', prefill } });
-  const askSite = () => ask(he ? `תוסיפי את ${name} לאתר gold-as.com. התמונה שלו מצורפת.` : `Add ${name} to the website gold-as.com. His picture is attached.`);
+  const askSite = () => ask(t('Add {name} to the website gold-as.com. His picture is attached.', { name }));
   const title = c.onboarding ? t('Player onboarding') : t('File completeness');
   const fix = (i) => {
     if (i.fix === 'golda') return <button type="button" style={linkBtn} onClick={askSite}>{t('Ask Golda')}</button>;
@@ -44,7 +43,7 @@ export default function PlayerChecklist({ p }) {
 
   // A full-width strip above the cards, so its height never stretches them.
   const strip = { marginBottom: 14 };
-  const unknown = c.unknown.length > 0 ? `${t('Not known yet')}: ${c.unknown.map(label).join(', ')}` : '';
+  const unknown = c.unknown.length > 0 ? `${t('Not known yet')}: ${c.unknown.map(label).join(listSep())}` : '';
 
   // A complete file: one quiet line, no list.
   if (c.missing.length === 0) {
@@ -68,7 +67,7 @@ export default function PlayerChecklist({ p }) {
           );
         })}
       </div>
-      <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 8 }}>{t('In the file')}: {c.done.map(label).join(', ') || '—'}</div>
+      <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 8 }}>{t('In the file')}: {c.done.map(label).join(listSep()) || '—'}</div>
       {unknown && <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6 }}>{unknown}</div>}
     </PlayerCard>
   );
