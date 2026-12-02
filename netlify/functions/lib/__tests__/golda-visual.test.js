@@ -311,3 +311,10 @@ test('a long cell goes on two lines broken after the score, not cut; a short one
   assert.equal(v.cellLines('30.6.2027', { maxWidth: 240, weight: 400 }).length, 1);
   assert.equal(v.cellLines('תיקו 1-1 מול מכבי חיפה', { maxWidth: 260, weight: 400, wrap: false }).length, 1);
 });
+
+test('Golda answers in the language the writer wrote in, buttons stay as written', () => {
+  const p = systemPrompt('גולדה', { name: 'לו', role: 'admin', email: 'lou@x.com' });
+  assert.match(p, /answer in the language the writer wrote their latest message in: Hebrew, English or Arabic/);
+  assert.match(p, /Button labels .* stay exactly as written/);
+  assert.doesNotMatch(p, /always in Hebrew/);
+});
