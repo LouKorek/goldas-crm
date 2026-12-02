@@ -48,6 +48,14 @@
           f.href = '/fonts/NotoSansArabic.woff2';
           document.head.appendChild(f);
         }
+        // Greek, Cyrillic and Latin Extended interfaces set their text in
+        // the self-hosted Noto Sans LGC (src/index.css).
+        if (['ru', 'uk', 'sr', 'el', 'pl', 'cs', 'hr', 'hu'].indexOf(l) >= 0) {
+          var g = document.createElement('link');
+          g.rel = 'preload'; g.as = 'font'; g.type = 'font/woff2'; g.crossOrigin = 'anonymous';
+          g.href = '/fonts/NotoSansLGC-400.woff2';
+          document.head.appendChild(g);
+        }
       } catch (e) {}
       try {
         var t = localStorage.getItem('theme');

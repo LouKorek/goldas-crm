@@ -7,7 +7,7 @@ import { fmtDate } from 'lib/constants';
 import { PageHeader, ChipGroup, Empty, Spinner, toast } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import { useRole } from 'lib/roleContext';
-import { t } from 'lib/i18n';
+import { t, locale } from 'lib/i18n';
 
 // Social dashboard — Instagram growth for @goldas_loukorek, built from the
 // daily PUBLIC snapshots collected by ig-watch-background (no account access).
@@ -22,7 +22,7 @@ const TYPE_META = {
 };
 
 const tsToDate = (ts) => (ts && typeof ts.toDate === 'function') ? ts.toDate() : (ts ? new Date(ts) : null);
-const fmtNum = (n) => (n == null ? '—' : n.toLocaleString());
+const fmtNum = (n) => (n == null ? '—' : n.toLocaleString(locale()));
 
 // ── Minimal SVG line chart with post-day markers ──────────────────
 function TrendChart({ days, postDays, height = 220 }) {
@@ -59,7 +59,7 @@ function TrendChart({ days, postDays, height = 220 }) {
         <g key={i}>
           <line x1={PAD_X} x2={W - PAD_X} y1={y(v)} y2={y(v)} stroke="var(--amber-bg)" strokeWidth="1" />
           <text x={PAD_X - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="var(--text-3)">
-            {Math.round(v).toLocaleString()}
+            {Math.round(v).toLocaleString(locale())}
           </text>
         </g>
       ))}
@@ -113,7 +113,7 @@ function DailyBars({ days, postDays, height = 150 }) {
           {t("New follows per day")}
         </span>
         <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-          {total.toLocaleString()} {t("in this period · best day")} {best.newFollowers} {t("on")} {fmtDate(best.date)}
+          {total.toLocaleString(locale())} {t("in this period · best day")} {best.newFollowers} {t("on")} {fmtDate(best.date)}
         </span>
       </div>
       <div style={{ fontSize: 11.5, color: 'var(--text-3)', padding: '0 2px 8px', lineHeight: 1.5 }}>
@@ -170,7 +170,7 @@ function Kpi({ label, value, delta, deltaLabel }) {
       <div style={{ fontFamily: 'var(--font-display)', fontSize: 30, color: 'var(--gold)', lineHeight: 1.15, marginTop: 4 }}>{value}</div>
       {delta != null && (
         <div style={{ fontSize: 11.5, marginTop: 3, color: up ? 'var(--green-ok)' : down ? 'var(--red)' : 'var(--text-3)' }}>
-          {up ? '▲' : down ? '▼' : '•'} {Math.abs(delta).toLocaleString()}{deltaLabel ? ` ${deltaLabel}` : ''}
+          {up ? '▲' : down ? '▼' : '•'} {Math.abs(delta).toLocaleString(locale())}{deltaLabel ? ` ${deltaLabel}` : ''}
         </div>
       )}
     </div>

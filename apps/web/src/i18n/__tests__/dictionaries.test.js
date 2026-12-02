@@ -8,6 +8,10 @@ import LANGUAGES from '../languages.js';
 import HE from '../he.js';
 import DYNAMIC from '../dynamic.js';
 
+// Every dictionary but Hebrew is its own file, loaded on demand; read them all.
+const DICT = {};
+for (const l of LANGUAGES) DICT[l.code] = l.dict !== undefined ? l.dict : (await l.load()).default;
+
 const placeholders = (s) => (String(s).match(/\{\{?[\w/#]+\}?\}/g) || []).sort();
 // Any decimal digit that is not 0-9 (Arabic-Indic, Persian, Devanagari...).
 const NATIVE_DIGIT = /(?![0-9])\p{Nd}/u;
@@ -21,12 +25,13 @@ test('the language table is well formed', () => {
     assert.ok(l.name && l.name.trim(), `${l.code}: its name in its own language`);
     assert.ok(['ltr', 'rtl'].includes(l.dir), `${l.code}: dir is ltr or rtl`);
     assert.doesNotThrow(() => new Intl.DateTimeFormat(`${l.locale}-u-nu-latn`), `${l.code}: locale ${l.locale}`);
-    assert.ok(l.code === 'en' ? l.dict === null : l.dict && typeof l.dict === 'object', `${l.code}: dictionary`);
+    assert.ok(l.code === 'en' ? l.dict === null : DICT[l.code] && typeof DICT[l.code] === 'object', `${l.code}: dictionary`);
+    if (l.code !== 'he' && l.code !== 'en') assert.equal(typeof l.load, 'function', `${l.code}: loaded on demand`);
   }
 });
 
-for (const l of LANGUAGES.filter((x) => x.dict && x.code !== 'he')) {
-  const D = l.dict;
+for (const l of LANGUAGES.filter((x) => DICT[x.code] && x.code !== 'he')) {
+  const D = DICT[l.code];
   test(`${l.code}: every Hebrew key has an entry`, () => {
     const missing = Object.keys(HE).filter((k) => !(k in D));
     assert.deepEqual(missing, [], `in he.js but not in ${l.code}.js: ${missing.join(' | ')}`);
@@ -55,7 +60,7 @@ test('Hebrew values keep the placeholders of their key', () => {
 });
 
 test('every dynamic text shape is in every dictionary', () => {
-  const missing = LANGUAGES.filter((l) => l.dict).flatMap((l) => DYNAMIC.filter((k) => !(k in l.dict)).map((k) => `${l.code}: ${k}`));
+  const missing = LANGUAGES.filter((l) => DICT[l.code]).flatMap((l) => DYNAMIC.filter((k) => !(k in DICT[l.code])).map((k) => `${l.code}: ${k}`));
   assert.deepEqual(missing, []);
 });
 
@@ -63,6 +68,7 @@ test('the Arabic screen reads the texts the domain builds with numbers and names
   const i18n = await import('../../lib/i18n.js');
   // A filled-in name, amount or score is its own bidi island on the Arabic screen.
   const I = (s) => `\u2068${s}\u2069`;
+  await i18n.loadLanguage('ar');
   i18n.setLang('ar');
   assert.equal(i18n.getLang(), 'ar');
   assert.equal(i18n.isRtl(), true);

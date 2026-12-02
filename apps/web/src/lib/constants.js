@@ -7,6 +7,7 @@ export {
   LEAGUE_TIERS, LEAGUE_TIER_VALUES, ALERT_DAYS, COUNTRIES, EU_COUNTRIES,
   isEuropean, ISO2, flagEmoji,
 } from '@goldas/domain';
+import { locale } from './i18n.js';
 
 // ── Time slots ────────────────────────────────────────────────────
 export const TIME_SLOTS = Array.from({ length: 4 * 24 }, (_, i) => {
@@ -30,7 +31,7 @@ export const calcAge = (dob) => {
 // ── Format number with commas ─────────────────────────────────────
 export const fmtNum = (n) => {
   if (!n || n === 'Not specified') return n || '—';
-  return Number(String(n).replace(/,/g,'')).toLocaleString();
+  return Number(String(n).replace(/,/g,'')).toLocaleString(locale());
 };
 
 // ── Format date ───────────────────────────────────────────────────

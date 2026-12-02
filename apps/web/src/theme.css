@@ -44,6 +44,24 @@ html:is([lang="ar"], [lang="fa"]) {
   --font-mono:    'Rubik', 'Noto Sans Arabic', 'Assistant', var(--font-system);
   --font-serif:   'Noto Sans Arabic', 'Rubik', 'Assistant', var(--font-system);
 }
+/* Cyrillic, Greek and Latin Extended UI: Assistant has no Cyrillic or Greek
+   and only part of Latin Extended, so body text is set in the self-hosted
+   Noto Sans LGC (index.css), the whole sentence in one face. Rubik carries
+   Cyrillic and Latin Extended and keeps titles and figures; Greek letters in
+   them come from Noto Sans LGC, and Greek titles use it outright. */
+html:is([lang="ru"], [lang="uk"], [lang="sr"], [lang="pl"], [lang="cs"], [lang="hr"], [lang="hu"], [lang="el"]) {
+  --font-body:    'Noto Sans LGC', 'Assistant', var(--font-system);
+  --font-display: 'Rubik', 'Noto Sans LGC', 'Assistant', var(--font-system);
+  --font-mono:    'Rubik', 'Noto Sans LGC', 'Assistant', var(--font-system);
+  --font-serif:   'Rubik', 'Noto Sans LGC', 'Assistant', var(--font-system);
+}
+html[lang="el"] {
+  --font-display: 'Noto Sans LGC', 'Rubik', var(--font-system);
+  --font-serif:   'Noto Sans LGC', 'Rubik', var(--font-system);
+}
+/* Slavic area names run longer than the 60px rail cell ("Календарь",
+   "Kalendarz"); a half point smaller keeps each on one line. */
+html:is([lang="ru"], [lang="uk"], [lang="pl"]) .rail nav a { font-size: 10.5px; letter-spacing: -0.01em; }
 
 /* ── Day (default) ── */
 :root {

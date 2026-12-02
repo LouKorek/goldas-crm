@@ -6,15 +6,34 @@
 // has no dictionary; every other language has a file here with exactly the
 // keys of he.js (a test checks each one against he.js).
 //
-// Adding a language: create xx.js with the keys of he.js, import it below and
-// add its row. Only Hebrew and Arabic are right to left.
+// Hebrew, the default, is bundled with the app (`dict`). Every other
+// dictionary is its own file, fetched only by people who use that language
+// (`load`): lib/i18n.js loadLanguage() reads it before the app's first render,
+// so a page never carries 25 dictionaries.
+//
+// Adding a language: create xx.js with the keys of he.js and add its row with
+// `load: () => import('./xx.js')`. Right to left: he, ar, fa (also listed in
+// apps/web/index.html, so the direction is right before the first paint).
 import HE from './he.js';
-import AR from './ar.js';
 
 export const LANGUAGES = [
   { code: 'he', name: 'עברית', dir: 'rtl', locale: 'he-IL', dict: HE },
   { code: 'en', name: 'English', dir: 'ltr', locale: 'en-GB', dict: null },
-  { code: 'ar', name: 'العربية', dir: 'rtl', locale: 'ar-IL', dict: AR },
+  { code: 'ar', name: 'العربية', dir: 'rtl', locale: 'ar-IL', load: () => import('./ar.js') },
+  { code: 'ru', name: 'Русский', dir: 'ltr', locale: 'ru-RU', load: () => import('./ru.js') },
+  { code: 'uk', name: 'Українська', dir: 'ltr', locale: 'uk-UA', load: () => import('./uk.js') },
+  { code: 'fr', name: 'Français', dir: 'ltr', locale: 'fr-FR', load: () => import('./fr.js') },
+  { code: 'es', name: 'Español', dir: 'ltr', locale: 'es-ES', load: () => import('./es.js') },
+  { code: 'pt', name: 'Português', dir: 'ltr', locale: 'pt-BR', load: () => import('./pt.js') },
+  { code: 'de', name: 'Deutsch', dir: 'ltr', locale: 'de-DE', load: () => import('./de.js') },
+  { code: 'it', name: 'Italiano', dir: 'ltr', locale: 'it-IT', load: () => import('./it.js') },
+  { code: 'nl', name: 'Nederlands', dir: 'ltr', locale: 'nl-NL', load: () => import('./nl.js') },
+  { code: 'ro', name: 'Română', dir: 'ltr', locale: 'ro-RO', load: () => import('./ro.js') },
+  { code: 'el', name: 'Ελληνικά', dir: 'ltr', locale: 'el-GR', load: () => import('./el.js') },
+  { code: 'pl', name: 'Polski', dir: 'ltr', locale: 'pl-PL', load: () => import('./pl.js') },
+  { code: 'zh', name: '简体中文', dir: 'ltr', locale: 'zh-CN', load: () => import('./zh.js') },
+  { code: 'ja', name: '日本語', dir: 'ltr', locale: 'ja-JP', load: () => import('./ja.js') },
+  { code: 'ko', name: '한국어', dir: 'ltr', locale: 'ko-KR', load: () => import('./ko.js') },
 ];
 
 export default LANGUAGES;
