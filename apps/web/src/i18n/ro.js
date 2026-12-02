@@ -2597,12 +2597,14 @@ const RO = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Înregistrarea este prea mare: până la 14 MB (circa 90 de minute). Trimite-o în părți.",
   "Attach a file (PDF, Word, photo or call recording)": "Atașează un fișier (PDF, Word, fotografie sau înregistrare de apel)",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
-  'Offers from mail ({n})': 'Oferte din e-mail ({n})',
-  'Mail that reads like an offer for one of our players. Nothing is opened until you say so.': 'E-mailuri care par o ofertă pentru unul dintre jucătorii noștri. Nimic nu se deschide fără acordul dvs.',
+  'Offers from mail': 'Oferte din e-mail',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'E-mailuri care par o ofertă pentru unul dintre jucătorii noștri. Nicio tranzacție nu se deschide fără acordul dvs.',
   'Not an offer': 'Nu e ofertă',
   'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Citește e-mailul cu oferta de la {club} despre {players} („{subject}”, {date}) și pregătește o schiță de tranzacție.',
   'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Marcați „{subject}” ca nefiind ofertă? Golda nu o mai propune; e-mailul rămâne în Gmail.',
   'Marked as not an offer.': 'Marcat ca nefiind ofertă.',
+  'Mark as not an offer': 'Marchează ca nefiind ofertă',
+  'Could not load the offers from mail.': 'Ofertele din e-mail nu au putut fi încărcate.',
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
   'In the media': 'În presă',
@@ -2613,7 +2615,7 @@ const RO = {
   'Injury': 'Accidentare',
   'Rumour': 'Zvon',
   'Not about this player': 'Nu e despre acest jucător',
-  'Hide "{title}" from this player\'s page? Golda will not store this page for him again.': 'Ascundeți „{title}” de pe pagina acestui jucător? Golda nu va mai salva această pagină pentru el.',
+  'Hide "{title}"? Golda will not add this page to this player again.': 'Ascundeți „{title}”? Golda nu va mai adăuga această pagină la acest jucător.',
   'Hidden. Golda will not show this page again.': 'Ascuns. Golda nu va mai afișa această pagină.',
   'Golda\'s last check: {date}': 'Ultima verificare a Goldei: {date}',
 };

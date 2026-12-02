@@ -2596,12 +2596,14 @@ const FA = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "ضبط بیش از حد بزرگ است: تا 14 MB (حدود 90 دقیقه). آن را در چند بخش بفرستید.",
   "Attach a file (PDF, Word, photo or call recording)": "پیوست فایل (PDF، Word، عکس یا ضبط تماس)",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
-  'Offers from mail ({n})': 'پیشنهادها از ایمیل ({n})',
-  'Mail that reads like an offer for one of our players. Nothing is opened until you say so.': 'ایمیل‌هایی که شبیه پیشنهاد برای یکی از بازیکنان ما هستند. تا شما تأیید نکنید چیزی باز نمی‌شود.',
+  'Offers from mail': 'پیشنهادها از ایمیل',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'ایمیل‌هایی که شبیه پیشنهاد برای یکی از بازیکنان ما هستند. تا شما تأیید نکنید هیچ معامله‌ای باز نمی‌شود.',
   'Not an offer': 'پیشنهاد نیست',
   'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'ایمیل پیشنهاد {club} درباره {players} ("{subject}"، {date}) را بخوان و پیش‌نویس معامله آماده کن.',
   'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': '"{subject}" به‌عنوان «پیشنهاد نیست» علامت زده شود؟ گلدا دیگر آن را پیشنهاد نمی‌کند؛ خود ایمیل در Gmail می‌ماند.',
   'Marked as not an offer.': 'به‌عنوان «پیشنهاد نیست» علامت خورد.',
+  'Mark as not an offer': 'علامت‌گذاری به‌عنوان «پیشنهاد نیست»',
+  'Could not load the offers from mail.': 'پیشنهادها از ایمیل بارگیری نشد.',
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
   'In the media': 'در رسانه‌ها',
@@ -2612,7 +2614,7 @@ const FA = {
   'Injury': 'مصدومیت',
   'Rumour': 'شایعه',
   'Not about this player': 'درباره این بازیکن نیست',
-  'Hide "{title}" from this player\'s page? Golda will not store this page for him again.': '"{title}" از صفحه این بازیکن پنهان شود؟ گلدا دیگر این صفحه را برای او ذخیره نمی‌کند.',
+  'Hide "{title}"? Golda will not add this page to this player again.': '"{title}" پنهان شود؟ گلدا دیگر این صفحه را به این بازیکن اضافه نمی‌کند.',
   'Hidden. Golda will not show this page again.': 'پنهان شد. گلدا دیگر این صفحه را نشان نمی‌دهد.',
   'Golda\'s last check: {date}': 'آخرین بررسی گلدا: {date}',
 };

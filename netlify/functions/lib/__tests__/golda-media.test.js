@@ -120,6 +120,42 @@ test('pick order: a busy player who is due first, then by turn (never read, then
   assert.equal(seen.size, many.length);
 });
 
+test('review 3: busy players take at most 4 of the 8 places, so sixteen of them cannot starve the rest', () => {
+  const P = (id, priority = false) => ({ id, name: id.toUpperCase(), alsoSpelled: '', club: '', position: '', priority });
+  const busy = [...Array(16)].map((_, i) => P(`b${String(i).padStart(2, '0')}`, true));
+  const quiet = [...Array(12)].map((_, i) => P(`q${String(i).padStart(2, '0')}`));
+  const all = [...busy, ...quiet];
+  const map = {};
+  const first = {};
+  for (let day = 0; day < 6; day++) {
+    const pass = M.pickPlayers(all, map, AT + day * DAY);
+    assert.equal(pass.length, 8);
+    assert.ok(pass.filter((p) => p.priority).length <= 4, `day ${day}: at most 4 busy`);
+    for (const p of pass) { map[p.id] = AT + day * DAY; if (first[p.id] === undefined) first[p.id] = day; }
+  }
+  // 12 quiet players at 4 a pass: all read within three passes; the busy ones keep their 4 places.
+  assert.ok(quiet.every((p) => first[p.id] !== undefined && first[p.id] <= 2), 'every quiet player had a turn within three passes');
+  assert.ok(busy.every((p) => first[p.id] !== undefined), 'and every busy one');
+  // Few quiet players: busy ones fill the pass.
+  const few = M.pickPlayers([...busy, P('q-only')], {}, AT);
+  assert.equal(few.length, 8);
+  assert.deepEqual(few.filter((p) => !p.priority).map((p) => p.id), ['q-only']);
+});
+
+test('review 7: what the pass itself can spend (the answer at max_tokens and every search) stays well inside the media share', async () => {
+  // The request one pass really sends.
+  const client = fakeClient([answer([])]);
+  await media.runMedia(dbWith(), NOW, jobOf(), { client, ...ON });
+  const { req } = client.reqs[0];
+  const searches = req.tools.reduce((n, t) => n + (Number(t.max_uses) || 0), 0);
+  const worst = cost.priceOf({ model: req.model, usage: { input_tokens: 0, output_tokens: req.max_tokens, server_tool_use: { web_search_requests: searches } } }).usd;
+  const share = cost.DEFAULT_CAP_USD * M.MEDIA_SHARE;
+  // At most $0.20 of the $0.75 share, leaving the rest for the pages the search reads in.
+  assert.ok(worst <= 0.2 + 1e-9, `the answer and the searches cost $${worst.toFixed(3)}`);
+  assert.ok(share - worst >= 0.5, 'room for the search results');
+  assert.equal(M.SEARCHES_PER_PASS, 8, 'max_uses stays 8');
+});
+
 // ── one pass end to end ───────────────────────────────────────────────────────
 
 test('one pass: one call with web search, only pages the search returned, sure, fresh, new and not blocked; rows, turn map and the day written', async () => {

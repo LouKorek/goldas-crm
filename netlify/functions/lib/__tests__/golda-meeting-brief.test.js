@@ -292,6 +292,22 @@ test('money: a manager gets no deal mail, no offers and no talk that names money
   assert.deepEqual(v.offers, []);
 });
 
+test('money: an offer mail not yet on a deal is no "last mail" for a manager (wave 4 review); the talks filter reads amounts in words', () => {
+  // Nikos's newest mail is an offer the sync marked, with no deal yet: its subject names the amount.
+  const offerMail = { id: 'mm4', gmailId: 'mm4', contactIds: ['c1'], clubIds: ['k1'], dealIds: [], at: Date.parse('2026-11-24T12:00:00Z'), direction: 'in', subject: 'Offer for Dana: 1.2 million', hidden: false,
+    offer: { score: 5, hits: ['offer', 'amount'], playerIds: ['p1'], clubId: 'k1', contactIds: ['c1'], state: 'new' } };
+  const talks = { i7: { kind: 'call', playerId: 'p1', clubId: 'k1', text: 'They talked about 300 אלף for her', at: '2026-11-24T14:00:00Z' } };
+  const data = (role) => { const d = fullData(role); return { ...d, mail: [...d.mail, offerMail], interactions: [...d.interactions, ...Object.entries(talks).map(([id, i]) => ({ id, ...i }))] }; };
+  const m = meetingFacts({ ...W4, inMinutes: 60 }, data('manager'), NOW, { role: 'manager' });
+  assert.deepEqual(m.contacts[0].lastMail, { date: '2026-11-20', direction: 'out', subject: 'Video of Dana' }, 'the offer mail is skipped');
+  assert.ok(!m.talks.some((t) => /300 אלף/.test(t.text)), 'a talk naming an amount in words is not for a manager');
+  const mt = buildMeetingBrief('דני', m);
+  assert.ok(!mt.includes('1.2 million') && !mt.includes('Offer for Dana') && !mt.includes('300 אלף'));
+  const a = meetingFacts({ ...W4, inMinutes: 60 }, data('admin'), NOW, { role: 'admin' });
+  assert.equal(a.contacts[0].lastMail.subject, 'Offer for Dana: 1.2 million', 'the admin sees it');
+  assert.ok(a.talks.some((t) => /300 אלף/.test(t.text)));
+});
+
 test('the run reads the guests\' mail, the media and the offers through their contracts, and every section reaches the owner', async () => {
   const db = seed4();
   const libs = stubLibs();

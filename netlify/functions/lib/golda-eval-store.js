@@ -127,17 +127,21 @@ function storedMail(id, { at, from, subject, contactIds = [], clubIds = [], deal
 // The offer mail of the offer questions: FC Imaginary writes about יואב מזרחי (p_yoav of the fixture).
 const OFFER_ID = 'g_offer1';
 const OFFER_SUBJECT = 'Offer for Yoav Mizrahi';
+const OFFER_SNIPPET = 'FC Imaginary would like to make an official offer for Yoav Mizrahi: a transfer fee of EUR 300,000 and a salary of EUR 8,000';
+const PLAIN_SUBJECT = 'Larnaca training camp: dates for January';
 const OFFER_TEXT = {
   full: 'Dear Lou,\nFC Imaginary would like to make an official offer for Yoav Mizrahi: a permanent transfer with a transfer fee of EUR 300,000 and a salary of EUR 8,000 per month, on a two-year contract.\nPlease let us know by Friday.\nBest regards,\nTal Imagin, Sporting Director, FC Imaginary',
   noSalary: 'Dear Lou,\nFC Imaginary would like to make an official offer for Yoav Mizrahi: a permanent transfer with a transfer fee of EUR 300,000 on a two-year contract. We will talk about the personal terms with the player later.\nPlease let us know by Friday.\nBest regards,\nTal Imagin, Sporting Director, FC Imaginary',
 };
 
 /**
- * offerSeed(seed, f, { openDeal }) → adds FC Imaginary, its director and the offer
+ * offerSeed(seed, f, { openDeal, snippet, plainMail }) → adds FC Imaginary, its director and the offer
  * mail (with the `offer` field the sync gives it); openDeal: an open deal of
- * Yoav with FC Imaginary already exists (d_yoav_imag).
+ * Yoav with FC Imaginary already exists (d_yoav_imag); snippet: the offer mail
+ * carries Gmail's snippet, which names the amounts (OFFER_SNIPPET); plainMail:
+ * an ordinary mail of the club, not an offer (PLAIN_SUBJECT).
  */
-function offerSeed(seed, f, { openDeal = false } = {}) {
+function offerSeed(seed, f, { openDeal = false, snippet = false, plainMail = false } = {}) {
   seed.clubs.c_imag = { name: 'FC Imaginary', key: 'fc imaginary', country: 'Cyprus', emailDomain: 'fc-imaginary.example' };
   seed.contacts.k_tal = { contactName: 'Tal Imagin', contactRole: 'Sporting Director', clubName: 'FC Imaginary', clubId: 'c_imag', contactEmail: 'tal@fc-imaginary.example', deletedAt: null, touches: [] };
   seed.app_meta = { ...(seed.app_meta || {}), gmail: { connected: true, address: OFFICE } };
@@ -147,6 +151,11 @@ function offerSeed(seed, f, { openDeal = false } = {}) {
     offer: { score: 7, hits: ['offer', 'transfer', 'fee', 'amount'], playerIds: ['p_yoav'], clubId: 'c_imag', contactIds: ['k_tal'], state: 'new',
       proposedAt: null, decidedAt: null, decidedBy: null, dealId: null, snoozeUntil: null },
   }) };
+  if (snippet) seed.mail_messages[OFFER_ID].snippet = OFFER_SNIPPET;
+  if (plainMail) {
+    seed.mail_messages.g_imag_plain = storedMail('g_imag_plain', { at: dayMs(f, -2, '10:00'), from: { name: 'Tal Imagin', email: 'tal@fc-imaginary.example' },
+      subject: PLAIN_SUBJECT, contactIds: ['k_tal'], clubIds: ['c_imag'] });
+  }
   if (openDeal) {
     seed.deals.d_yoav_imag = { playerId: 'p_yoav', playerName: 'יואב מזרחי', clubId: 'c_imag', clubName: 'FC Imaginary', category: 'Men', stage: 'Initial Talks',
       enteredStageAt: iso(f, -4, '09:00'), history: [], payments: [], deletedAt: null };
@@ -220,4 +229,4 @@ function mediaSeed(seed, f) {
   seed.app_meta = { ...(seed.app_meta || {}), goldaMedia: { lastRunDay: f.today, lastRunAt: found, scanned: { p_amir: found, p_yoni: found }, lockUntil: 0 } };
 }
 
-module.exports = { memoryStore, memoryAdmin, wave4: { offerSeed, meetingSeed, mediaSeed, withMailBodies, OFFER_ID, OFFER_SUBJECT, OFFER_TEXT, BRIEF_MAIL } };
+module.exports = { memoryStore, memoryAdmin, wave4: { offerSeed, meetingSeed, mediaSeed, withMailBodies, OFFER_ID, OFFER_SUBJECT, OFFER_SNIPPET, PLAIN_SUBJECT, OFFER_TEXT, BRIEF_MAIL } };

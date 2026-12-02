@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { t, isolate } from 'lib/i18n';
 import { fmtDate } from 'lib/constants';
 import { toast, useConfirm } from 'components/ui/UI';
@@ -16,12 +16,13 @@ const TONE = {
   plain: { bg: 'var(--surface-3)', fg: 'var(--text-2)' },
   amber: { bg: 'var(--amber-bg)', fg: 'var(--amber)' },
   red: { bg: 'var(--red-bg)', fg: 'var(--red)' },
-  brass: { bg: 'var(--brass-bg)', fg: 'var(--brass)' },
+  // Transfer talk in the deal-stage badges' gold, so it never reads as the amber rumour chip.
+  gold: { bg: 'var(--gold-dim)', fg: 'var(--gold)' },
 };
 // The kinds of the player_media contract; 'other' gets no chip.
 const KIND = {
   news: ['News', 'plain'], interview: ['Interview', 'plain'], match: ['Match report', 'plain'],
-  transfer: ['Transfer talk', 'brass'], injury: ['Injury', 'red'], rumour: ['Rumour', 'amber'],
+  transfer: ['Transfer talk', 'gold'], injury: ['Injury', 'red'], rumour: ['Rumour', 'amber'],
 };
 const FIRST = 5;
 
@@ -33,15 +34,15 @@ const day = (v) => {
   return ms ? fmtDate(new Date(ms)) : '';
 };
 
-function Mention({ m, canEdit, busy, onHide, first }) {
+const Mention = React.forwardRef(function Mention({ m, canEdit, busy, onHide, first }, ref) {
   const kind = KIND[m.kind];
   const c = kind ? TONE[kind[1]] : null;
   return (
     <div style={{ padding: first ? '0 0 10px' : '10px 0', borderTop: first ? 'none' : '1px solid var(--rule)', opacity: busy ? 0.6 : 1 }}>
       {/* The page's own title, as written, in its own bidi island: a Latin title reads left to right on a Hebrew or Arabic screen, while the card keeps one edge. */}
-      <a href={m.url} target="_blank" rel="noopener noreferrer"
+      <a ref={ref} href={m.url} target="_blank" rel="noopener noreferrer"
         style={{ display: 'block', fontSize: 13.5, fontWeight: 600, color: 'var(--text-1)', textDecoration: 'none', overflowWrap: 'anywhere' }}>
-        <bdi>{m.title || m.host}</bdi><span aria-hidden="true" style={{ color: 'var(--gold)', fontWeight: 400 }}> ↗</span>
+        <bdi>{m.title || m.host}</bdi><span aria-hidden="true" style={{ color: 'var(--gold)', fontWeight: 400 }}>{'\u00a0'}↗</span>
       </a>
       {m.summary && <div style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 3, overflowWrap: 'anywhere' }}><bdi>{m.summary}</bdi></div>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 6, fontSize: 11.5, color: 'var(--text-3)' }}>
@@ -51,14 +52,22 @@ function Mention({ m, canEdit, busy, onHide, first }) {
         {canEdit && (
           // A quiet text action on every row, like "Open in Gmail" on the mail card: the titles stay the strongest thing in the card.
           <button type="button" className="tap-text" disabled={busy} onClick={() => onHide(m)}
-            style={{ marginInlineStart: 'auto', background: 'none', border: 0, padding: 0, font: 'inherit', fontSize: 11.5, color: 'var(--text-3)', textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer' }}>
+            style={{ marginInlineStart: 'auto', background: 'none', border: 0, padding: 0, font: 'inherit', fontSize: 11.5, color: 'var(--text-2)', textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer' }}>
             {t('Not about this player')}
           </button>
         )}
       </div>
     </div>
   );
-}
+});
+
+// The page's own heading, when the card itself is gone after its last mention left.
+const focusPageHeading = () => {
+  const h = typeof document !== 'undefined' ? document.querySelector('main h1, h1') : null;
+  if (!h) return;
+  if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1');
+  h.focus();
+};
 
 /** The card; nothing at all while loading, on an error, or when the player has no mentions. */
 export default function MediaCard({ playerId }) {
@@ -66,6 +75,8 @@ export default function MediaCard({ playerId }) {
   const [busy, setBusy] = useState('');
   const [all, setAll] = useState(false);
   const { confirm, dialog } = useConfirm();
+  const links = useRef({});
+  const focusNext = useRef(undefined);
 
   const load = useCallback(() => {
     let live = true;
@@ -77,13 +88,27 @@ export default function MediaCard({ playerId }) {
   }, [playerId]);
   useEffect(() => (playerId ? load() : undefined), [load, playerId]);
 
+  // After a page is hidden, the focus goes to the title of the mention now in its
+  // place, else the one above it, else the page's own heading.
+  useEffect(() => {
+    if (focusNext.current === undefined) return;
+    const id = focusNext.current;
+    focusNext.current = undefined;
+    const el = id && links.current[id];
+    if (el) el.focus(); else focusPageHeading();
+  }, [data]);
+
   const onHide = async (m) => {
-    const ok = await confirm(t('Hide "{title}" from this player\'s page? Golda will not store this page for him again.', { title: isolate(m.title || m.host || '') }),
+    const ok = await confirm(t('Hide "{title}"? Golda will not add this page to this player again.', { title: isolate(m.title || m.host || '') }),
       { title: t('Not about this player'), confirmLabel: t('Hide') });
     if (!ok) return;
     setBusy(m.id);
     try {
       await hideMention(m.id);
+      const list = data?.mentions || [];
+      const i = list.findIndex((x) => x.id === m.id);
+      const next = list.filter((x) => x.id !== m.id);
+      focusNext.current = (next[i] || next[i - 1] || {}).id || '';
       setData((d) => ({ ...d, mentions: d.mentions.filter((x) => x.id !== m.id) }));
       toast.success(t('Hidden. Golda will not show this page again.'));
     } catch { toast.error(t('Save failed.')); }
@@ -95,7 +120,7 @@ export default function MediaCard({ playerId }) {
   const shown = all ? mentions : mentions.slice(0, FIRST);
   return (
     <PlayerCard title={t('In the media')}>
-      {shown.map((m, i) => <Mention key={m.id} m={m} canEdit={data.canEdit} busy={busy === m.id} onHide={onHide} first={i === 0} />)}
+      {shown.map((m, i) => <Mention key={m.id} ref={(el) => { if (el) links.current[m.id] = el; else delete links.current[m.id]; }} m={m} canEdit={data.canEdit} busy={busy === m.id} onHide={onHide} first={i === 0} />)}
       {(mentions.length > FIRST || data.lastRun) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', borderTop: '1px solid var(--rule)', paddingTop: 8, fontSize: 11.5, color: 'var(--text-3)' }}>
           {data.lastRun && <span>{t('Golda\'s last check: {date}', { date: day(data.lastRun) })}</span>}

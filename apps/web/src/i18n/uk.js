@@ -2565,12 +2565,14 @@ const UK = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "Запис завеликий: до 14 MB (близько 90 хвилин). Надішліть його частинами.",
   "Attach a file (PDF, Word, photo or call recording)": "Прикріпити файл (PDF, Word, фото або запис дзвінка)",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
-  'Offers from mail ({n})': 'Пропозиції з пошти ({n})',
-  'Mail that reads like an offer for one of our players. Nothing is opened until you say so.': 'Листи, схожі на пропозицію щодо одного з наших гравців. Нічого не відкривається без вашої згоди.',
+  'Offers from mail': 'Пропозиції з пошти',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'Листи, схожі на пропозицію щодо одного з наших гравців. Жодна угода не відкривається без вашої згоди.',
   'Not an offer': 'Не пропозиція',
   'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Прочитай лист із пропозицією від {club} щодо {players} («{subject}», {date}) і підготуй чернетку угоди.',
   'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Позначити «{subject}» як не пропозицію? Голда перестане її пропонувати; сам лист залишиться в Gmail.',
   'Marked as not an offer.': 'Позначено як не пропозицію.',
+  'Mark as not an offer': 'Позначити як не пропозицію',
+  'Could not load the offers from mail.': 'Не вдалося завантажити пропозиції з пошти.',
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
   'In the media': 'У ЗМІ',
@@ -2581,7 +2583,7 @@ const UK = {
   'Injury': 'Травма',
   'Rumour': 'Чутка',
   'Not about this player': 'Не про цього гравця',
-  'Hide "{title}" from this player\'s page? Golda will not store this page for him again.': 'Приховати «{title}» на сторінці цього гравця? Голда більше не зберігатиме цю сторінку для нього.',
+  'Hide "{title}"? Golda will not add this page to this player again.': 'Приховати «{title}»? Голда більше не додаватиме цю сторінку до цього гравця.',
   'Hidden. Golda will not show this page again.': 'Приховано. Голда більше не показуватиме цю сторінку.',
   'Golda\'s last check: {date}': 'Остання перевірка Голди: {date}',
 };

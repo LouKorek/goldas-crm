@@ -220,5 +220,34 @@ export function offerSignal(text: string): OfferSignalResult {
   return { score, hits: amount ? [...words, 'amount'] : words };
 }
 
+// A number with thousands separators: matches "300,000", "1.200.000" and "300 000"; rejects "12.05.2026" and "1.5".
+// Try it: https://regex101.com/?flavor=javascript&regex=%5Cd%7B1%2C3%7D(%3F%3A%5B%2C.'%E2%80%99%20%5D%5Cd%7B3%7D)%2B(%3F!%5Cd)&flags=u&testString=300%2C000%0A1.200.000%0A300%20000%0A12.05.2026%0A1.5
+const THOUSANDS = /\d{1,3}(?:[,.'’ ]\d{3})+(?!\d)/u;
+// A plain number of three digits or more that is not part of a date or a time: matches "300" and "250000"; rejects "2026-12-05" and "10:30".
+// Try it: https://regex101.com/?flavor=javascript&regex=(%3F%3C!%5B%5Cd%2F.%3A-%5D)%5Cd%7B3%2C%7D(%3F!%5B%5Cd%2F%3A-%5D)&flags=gu&testString=300%0A250000%0A2026-12-05%0A10%3A30
+const PLAIN = /(?<![\d/.:-])\d{3,}(?![\d/:-])/gu;
+const YEAR = /^(?:19|20)\d{2}$/;
+/** The word groups that make a bare number next to them read as money. */
+const MONEY_GROUPS: ReadonlyArray<OfferHit> = ['offer', 'transfer', 'salary', 'fee'];
+
+/**
+ * mentionsAmount(text): does the text name an amount of money? Any money pattern
+ * of offerSignal ("€250k", "1.2 million", "300 אלף", "2 mln", "8000 per month"),
+ * or a number of three digits or more (not a year, a date or a time) in a text
+ * with a word of the offer, transfer, salary or fee groups ("fee 300,000",
+ * "salary 8000"). Quoted replies are NOT cut: this guards what is shown or kept
+ * (a subject, a task title, a note), so the whole text counts. Used where agency
+ * money must stay out of a line (lib/golda-offers.js, lib/golda-calls.js).
+ */
+export function mentionsAmount(text: string): boolean {
+  const t = String(text ?? '');
+  if (!t) return false;
+  if (AMOUNT.some((re) => re.test(t))) return true;
+  const words = GROUPS.filter(([g, res]) => MONEY_GROUPS.includes(g) && res.some((re) => re.test(t))).length > 0;
+  if (!words) return false;
+  if (THOUSANDS.test(t)) return true;
+  return [...t.matchAll(PLAIN)].some((m) => !YEAR.test(m[0]));
+}
+
 /** True when a text reaches the offer threshold. */
 export const isOfferText = (text: string): boolean => offerSignal(text).score >= OFFER_LIMITS.minScore;

@@ -48,8 +48,8 @@ const post = async (body) => {
 export const hideMention = (id) => post({ kind: 'media', id, action: 'hide' });
 
 /**
- * The offers from mail waiting for an admin, oldest first (the order Golda
- * proposes them in): { offers, address }. An offer as lib/golda-offers.js
+ * The offers from mail waiting for an admin, newest first (the strip shows the
+ * first few, so the latest mail is never behind "Show all"): { offers, address }. An offer as lib/golda-offers.js
  * sends it: { id (the Gmail id), club, clubId, from, players: [{ id, name }],
  * subject, date, at, state, gmail (the link to the mail) }; players become
  * their names here. `address` is the connected mailbox when the server sends
@@ -65,7 +65,7 @@ export const fetchMailOffers = async () => {
       players: (Array.isArray(o.players) ? o.players : []).map((p) => (typeof p === 'string' ? p : p?.name)).filter(Boolean),
       gmailUrl: isWebUrl(o.gmail) ? o.gmail : isWebUrl(o.gmailUrl) ? o.gmailUrl : '',
     }))
-    .sort((a, b) => feedTime(a.at || a.date) - feedTime(b.at || b.date));
+    .sort((a, b) => feedTime(b.at || b.date) - feedTime(a.at || a.date));
   return { offers, address: typeof data?.address === 'string' ? data.address : '' };
 };
 

@@ -646,3 +646,25 @@ test('the mail function: the list and every address action are for an admin only
     currentDb = null;
   }
 });
+
+test('the mail function: a manager cannot act on a live offer mail (it is admin-only like deal mail)', async () => {
+  const db = seedDb();
+  currentDb = db;
+  const offer = (state) => ({ score: 5, hits: ['offer', 'amount'], playerIds: ['p1'], clubId: 'mhfc', contactIds: ['k1'], state });
+  const kept = (id, state) => ({ gmailId: id, threadId: `t-${id}`, at: NOW, direction: 'in', subject: 'Offer: 2 mln', contactIds: ['k1'], clubIds: ['mhfc'], dealIds: [], hidden: false, auto: { contactIds: ['k1'], clubIds: ['mhfc'], dealIds: [] }, offer: offer(state) });
+  await db.collection('mail_messages').doc('o1').set(kept('o1', 'new'));
+  await db.collection('mail_messages').doc('o2').set(kept('o2', 'dismissed'));
+  const { handler } = require('../../mail.js');
+  const post = (body) => handler({ httpMethod: 'POST', headers: { host: 'goldas-crm.netlify.app' }, body: JSON.stringify(body) });
+  try {
+    currentUser = { email: 'm@goldas.example', name: 'M', role: 'manager' };
+    assert.equal((await post({ action: 'reset', id: 'o1' })).statusCode, 404, 'a live offer is not his to see');
+    assert.equal((await post({ action: 'hide', id: 'o1' })).statusCode, 404);
+    assert.equal(db.read('mail_messages', 'o1').hidden, false);
+    assert.equal((await post({ action: 'reset', id: 'o2' })).statusCode, 200, 'a dismissed offer is ordinary mail');
+    currentUser = { email: 'lou@goldas.example', name: 'Lou', role: 'admin' };
+    assert.equal((await post({ action: 'reset', id: 'o1' })).statusCode, 200, 'the admin may');
+  } finally {
+    currentUser = { email: 'lou@goldas.example', name: 'Lou', role: 'admin' };
+  }
+});

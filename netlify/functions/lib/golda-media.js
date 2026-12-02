@@ -63,8 +63,12 @@ const KINDS = ['news', 'interview', 'match', 'transfer', 'injury', 'rumour', 'ot
 const TONES = ['good', 'neutral', 'bad'];
 
 const PLAYERS_PER_PASS = 8;
+const BUSY_PER_PASS = 4;           // at most this many players with a deal or a project in one pass, so the rest keep their turn
 const SEARCHES_PER_PASS = 8;
-const MAX_TOKENS = 8000;
+// The answer is at most 8 players × 3 mentions of a few short fields (about 3,000 tokens) plus
+// low-effort thinking. 6,000 output tokens ($0.12) and 8 searches ($0.08) leave about $0.55 of the
+// $0.75 share for the pages the search reads in, so one pass stays near its share.
+const MAX_TOKENS = 6000;
 const PASS_MAX_MS = 8 * 60000;     // the background function has 15 minutes; the pass stops at 8
 const FRESH_DAYS = 14;             // a page older than this is not news
 const NEW_PER_PLAYER = 3;          // new mentions kept per player in one pass
@@ -138,16 +142,27 @@ function ourPlayers({ players = [], deals = [], projects = [] } = {}) {
 }
 
 /**
- * pickPlayers(list, scanned, now, n) → the players of this pass.
+ * pickPlayers(list, scanned, now, n, busyMax) → the players of this pass.
  * First a player with an open deal or an active project who was not read in
  * the last PRIORITY_DUE_DAYS, then everyone by turn (never read first, then the
- * longest unread), so every player gets a turn however many have deals.
+ * longest unread). At most busyMax (4 of the 8) of them are busy players
+ * while others wait, so sixteen busy players cannot fill every pass and starve
+ * the rest; when there are not enough others, busy players fill the pass.
  */
-function pickPlayers(list = [], scanned = {}, now = Date.now(), n = PLAYERS_PER_PASS) {
+function pickPlayers(list = [], scanned = {}, now = Date.now(), n = PLAYERS_PER_PASS, busyMax = BUSY_PER_PASS) {
   const at = msOf(now);
   const last = (p) => Number(scanned[p.id]) || 0;
   const due = (p) => p.priority && at - last(p) >= PRIORITY_DUE_DAYS * DAY;
-  return [...list].sort((a, b) => Number(due(b)) - Number(due(a)) || last(a) - last(b) || Number(b.priority) - Number(a.priority) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)).slice(0, n);
+  const order = [...list].sort((a, b) => Number(due(b)) - Number(due(a)) || last(a) - last(b) || Number(b.priority) - Number(a.priority) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const out = [];
+  let busy = 0;
+  for (const p of order) {
+    if (out.length >= n) break;
+    if (p.priority) { if (busy >= busyMax) continue; busy++; }
+    out.push(p);
+  }
+  for (const p of order) { if (out.length >= n) break; if (!out.includes(p)) out.push(p); }
+  return out;
 }
 
 // ── the model's answer, cleaned ───────────────────────────────────────────────
@@ -565,6 +580,6 @@ module.exports = {
   TOOL_DEFS, READ, ACTIONS, tools, section, MEDIA_READY, runMedia, forBriefing, forPlayers, http,
   _internal: {
     DEFS, SYSTEM, ourPlayers, pickPlayers, parseMentions, searchPlayers, roomFor, prunable, mediaKey, hostOf, isBlockedHost, webLine, findPlayer,
-    COLLECTION, META, KINDS, TONES, PLAYERS_PER_PASS, SEARCHES_PER_PASS, FRESH_DAYS, NEW_PER_PLAYER, KEEP_DAYS, KEEP_PER_PLAYER, MEDIA_SHARE, BRIEFING_MAX, PASS_MAX_MS,
+    COLLECTION, META, KINDS, TONES, PLAYERS_PER_PASS, BUSY_PER_PASS, SEARCHES_PER_PASS, MAX_TOKENS, FRESH_DAYS, NEW_PER_PLAYER, KEEP_DAYS, KEEP_PER_PLAYER, MEDIA_SHARE, BRIEFING_MAX, PASS_MAX_MS,
   },
 };

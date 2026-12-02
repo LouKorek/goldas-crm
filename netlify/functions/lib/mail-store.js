@@ -444,8 +444,17 @@ const FIELD = { deal: 'dealIds', club: 'clubIds', contact: 'contactIds' };
 async function messagesFor(db, kind, id, { money = false } = {}) {
   if (!FIELD[kind] || !id) return [];
   const snap = await db.collection(MESSAGES).where(FIELD[kind], 'array-contains', String(id)).get();
-  return rows(snap).filter((m) => !m.hidden && (money || !(m.dealIds || []).length)).sort((a, b) => (b.at || 0) - (a.at || 0));
+  return rows(snap).filter((m) => !m.hidden && (money || !moneyMail(m))).sort((a, b) => (b.at || 0) - (a.at || 0));
 }
+
+/** The offer states of a message that is still an offer (lib/golda-offers.js): waiting, or opened as a deal. */
+const OFFER_LIVE = ['new', 'proposed', 'opened'];
+/**
+ * Mail only a role with 'money' sees: a message linked to a deal, or one the
+ * offer detection marked as an offer (wave 4) that was not dismissed, even
+ * before any deal exists. Its subject and snippet carry the offer's terms.
+ */
+const moneyMail = (m) => !!m && ((m.dealIds || []).length > 0 || !!(m.offer && OFFER_LIVE.includes(m.offer.state)));
 
 /** A stored message as the browser gets it (no internal fields). */
 const forScreen = (m) => ({
@@ -555,5 +564,5 @@ module.exports = {
   MESSAGES, STATE, FIRST_DAYS, MAX_FETCH,
   buildBook, matchParticipants, mentions, dealsFor, autoLinks, effective, parseAddressList, readMessage, recordFor, searches,
   syncMailbox, rematch, messagesFor, threadsOf, forScreen, setDeals, hide, resetLinks, disconnect, countLinked,
-  readBody,
+  readBody, moneyMail,
 };

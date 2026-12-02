@@ -57,7 +57,7 @@
 // section() no prompt line, and the other exports would answer as the
 // scaffold's stub did (signalFor null, the lists [], offerCard {}, http 404).
 // The tests switch the runtime part off and on with _internal.flags.on.
-const { can, offerSignal, cutQuoted, OFFER_LIMITS, playerName, stageOfPlayer, categoryFromPlayer, israelDate, clubKey,
+const { can, offerSignal, mentionsAmount, cutQuoted, OFFER_LIMITS, playerName, stageOfPlayer, categoryFromPlayer, israelDate, clubKey,
   CATEGORIES, DEAL_STAGES, isDealStage, isClosedStage, canTransition, applyTransition, dealSchema } = require('@goldas/domain');
 const store = require('./mail-store.js');
 const gmailAuth = require('./gmail-auth.js');
@@ -89,9 +89,13 @@ const LATER_REPLY = 'אין בעיה, אזכיר לך את ההצעה בעוד �
 const FIELDS = ['playerId', 'clubId', 'clubName', 'category', 'stage', 'transferFee', 'salary', 'notes', 'tasks', 'dealId'];
 const ID = /^[A-Za-z0-9_-]{1,160}$/;
 
-// Agency money in a task title: an amount with a currency or k / m, or a percentage (as lib/golda-calls.js).
-const MONEY = [/[€$₪£]/, /\d\s*%|%\s*\d/, /\d\s*(k|m)\b/i, /\b(euros?|dollars?|shekels?|eur|usd|ils|nis|gbp)\b/i, /(יורו|דולר|שקל|ש"ח|ש״ח|يورو|دولار|شيكل)/];
-const hasMoney = (s) => MONEY.some((re) => re.test(String(s || '')));
+// Agency money in a task title or a mail subject: an amount with a currency or k / m, or a percentage (as
+// lib/golda-calls.js); any amount the offer table reads ("1.2 million", "300 אלף", "2 mln", "fee 300,000":
+// @goldas/domain mentionsAmount); or a bare number with thousands separators ("300,000"), which in an offer
+// mail's subject is money.
+const MONEY = [/[€$₪£]/, /\d\s*%|%\s*\d/, /\d\s*(k|m)\b/i, /\b(euros?|dollars?|shekels?|eur|usd|ils|nis|gbp)\b/i, /(יורו|דולר|שקל|ש"ח|ש״ח|يورو|دولار|شيكل)/,
+  /\d{1,3}(?:[,.'’]\d{3})+(?!\d)/];
+const hasMoney = (s) => MONEY.some((re) => re.test(String(s || ''))) || mentionsAmount(String(s || ''));
 
 const json = (statusCode, body) => ({
   statusCode,
@@ -144,12 +148,14 @@ async function signalOf({ db, fields = {}, scan = '', rec = {}, players = [], no
   const at = Number((fields && fields.at) || r.at) || 0;
   const t = msOf(now);
   if (!at || t - at > OFFER_LIMITS.maxAgeDays * DAY || at - t > DAY) return null;
+  // The word table first: it is cheap, and most mail is no offer, so the name matching
+  // over every player (store.mentions) runs only for the few that read like one.
+  const sig = offerSignal(scan);
+  if (sig.score < OFFER_LIMITS.minScore) return null;
   const targets = targetsOf(players);
   if (!targets.size) return null;
   const who = store.mentions(scan, targets);
   if (!who.length) return null;
-  const sig = offerSignal(scan);
-  if (sig.score < OFFER_LIMITS.minScore) return null;
   const playerIds = who.slice(0, MAX.players);
   if (await inThread(db, r.threadId || (fields && fields.threadId), playerIds, r.gmailId || (fields && fields.gmailId))) return null;
   return {
@@ -295,9 +301,11 @@ async function offerCard(db, owner, now = new Date(), { hour, send = null, job =
   const sentToday = meta.day === today ? Number(meta.sentToday) || 0 : 0;
   if (sentToday >= OFFER_LIMITS.cardsPerDay) return { skipped: 'enough for today' };
   if (t - (Number(meta.lastSentAt) || 0) < SAME_HOUR_MS) return { skipped: 'one an hour' };
-  // New and recent, or proposed and its "later" week has passed; the oldest first.
+  // New and recent, or proposed and its "later" week has passed; the oldest first. Either way
+  // at most 14 days old: an older offer is in no list (isWaiting), so a card for it would lead
+  // "prepare" to nothing.
   const due = (await offersIn(db, WAITING_STATES))
-    .filter((m) => (m.offer.state === 'new' && fresh(m, t) && !snoozed(m, t)) || (m.offer.state === 'proposed' && Number(m.offer.snoozeUntil) > 0 && Number(m.offer.snoozeUntil) <= t))
+    .filter((m) => fresh(m, t) && ((m.offer.state === 'new' && !snoozed(m, t)) || (m.offer.state === 'proposed' && Number(m.offer.snoozeUntil) > 0 && Number(m.offer.snoozeUntil) <= t)))
     .sort((a, b) => (a.at || 0) - (b.at || 0));
   if (!due.length) return { skipped: 'nothing to offer' };
 
@@ -334,15 +342,32 @@ async function onOfferTap({ db, ref, button, ctx = {} }) {
     await putOffer(hit.ref, { ...o, askedAt: t });
     return { handled: false };
   }
-  if (button === NOT_OFFER) {
-    await putOffer(hit.ref, { ...o, state: 'dismissed', decidedAt: t, decidedBy: by, snoozeUntil: null });
-    return { handled: true, reply: NOT_OFFER_REPLY };
-  }
-  if (button === LATER) {
-    await putOffer(hit.ref, { ...o, state: 'proposed', snoozeUntil: t + SNOOZE_DAYS * DAY });
-    return { handled: true, reply: LATER_REPLY };
+  if (button === NOT_OFFER || button === LATER) {
+    const offer = button === NOT_OFFER
+      ? { ...o, state: 'dismissed', decidedAt: t, decidedBy: by, snoozeUntil: null }
+      : { ...o, state: 'proposed', snoozeUntil: t + SNOOZE_DAYS * DAY };
+    await putOffer(hit.ref, offer);
+    await tapAudit(db, ctx, { docId: hit.m.id, before: { offer: o }, after: { offer }, summary: button === NOT_OFFER ? 'Mail offer: not an offer (tap)' : 'Mail offer: later (tap)' });
+    return { handled: true, reply: button === NOT_OFFER ? NOT_OFFER_REPLY : LATER_REPLY };
   }
   return { handled: false };
+}
+
+/**
+ * The audit row of a tap that changed an offer, as Golda's own writes are
+ * stamped (lib/wa-agent.js audit): via 'golda', actor 'golda', for the person
+ * who tapped. Its before / after hold the offer field only (words and ids),
+ * so "undo" in the chat or the app's history takes the tap back.
+ */
+async function tapAudit(db, ctx, { docId, before, after, summary }) {
+  const identity = ctx.identity || {};
+  const by = String(identity.email || '').toLowerCase() || 'owner';
+  const admin = ctx.admin || require('./firestore.js').admin;
+  await db.collection('audit').add({
+    action: 'update', collection: MESSAGES, docId, before, after, fields: ['offer'], name: '', summary,
+    by, byName: `${identity.name || 'לו'} (גולדה)`, via: 'golda', channel: 'whatsapp', actor: 'golda', onBehalfOf: by,
+    sender: identity.name || '', phone: identity.phone || '', at: admin.firestore.FieldValue.serverTimestamp(), undone: false,
+  });
 }
 taps.onTap('offer', onOfferTap);
 
@@ -554,8 +579,11 @@ function tools(ctx) {
     if (!id) {
       const pub = await gmailAuth.publicStatus(db).catch(() => ({}));
       const t = nowMs();
-      const list = await waitingRows(db, t);
+      const waiting = await waitingRows(db, t);
       const asked = (await offersIn(db, WAITING_STATES)).filter((m) => t - (Number(m.offer.askedAt) || 0) < ASKED_MS).sort((a, b) => (b.offer.askedAt || 0) - (a.offer.askedAt || 0))[0];
+      // The offer he just tapped "prepare" on is in the list even when it is no longer
+      // waiting (it turned 14 days old, or its "later" week runs), so the tap always finds it.
+      const list = asked && !waiting.some((r) => r.id === asked.id) ? [await rowOf(asked, namer(db)), ...waiting] : waiting;
       return {
         connected: !!(pub && pub.connected), total: list.length,
         offers: list.map((r) => ({ id: r.id, club: r.club, from: r.from, players: r.players.map((p) => p.name), subject: r.subject, date: shown(r.at), state: r.state, gmail: link(r.threadId), ...(asked && asked.id === r.id ? { asked: true } : {}) })),

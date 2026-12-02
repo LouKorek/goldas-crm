@@ -206,6 +206,8 @@ function dueCodes(p, today) {
   return out;
 }
 
+// Deal mail and offer mail are for 'money' only (lib/mail-store.js decides which is which).
+const moneyMail = (m) => require('./mail-store.js').moneyMail(m);
 const hasMoney = (s) => { try { return require('./golda-calls.js')._internal.hasMoney(s); } catch { return /[€$₪£]|\d\s*%/.test(String(s || '')); } };
 
 /**
@@ -250,7 +252,8 @@ function meetingFacts(meeting, data, now = new Date(), { role = 'admin' } = {}) 
   }));
 
   // The guests that are contacts: who they are, the last touch and the last mail.
-  const mailRows = mailOk ? (data.mail || []).filter((m) => m && !m.hidden && (money || !(m.dealIds || []).length)) : [];
+  // Deal mail and offer mail (lib/mail-store.js moneyMail) only with 'money'.
+  const mailRows = mailOk ? (data.mail || []).filter((m) => m && !m.hidden && (money || !moneyMail(m))) : [];
   const people2 = contacts.map(({ contact: c }) => {
     const touch = (Array.isArray(c.touches) ? c.touches : []).filter((t) => t && timeOf(t.at)).sort((a, b) => timeOf(b.at) - timeOf(a.at))[0];
     const mail = mailRows.filter((m) => (m.contactIds || []).includes(c.id)).sort((a, b) => timeOf(b.at) - timeOf(a.at))[0];

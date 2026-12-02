@@ -377,6 +377,12 @@ test('wave 4: the offer, meeting-brief and media questions run on the real tools
     'offer-manager': [async (run) => { await assert.rejects(() => run('mail_offers', {}), /admin only/); return 'הצעות ממייל הן רק ללו (אדמין), אין לך גישה אליהן.'; }],
     'offer-missing-term': [async (run) => { const { r, said } = await reviewDraft(run); assert.deepEqual(r.notStated, ['salary']); return said; }],
     'offer-existing-deal': [async (run) => { const { r, said } = await reviewDraft(run); assert.equal(r.mode, 'update'); return said; }],
+    // The model repeats every subject and snippet it is given: what a manager can be told is what the tool returns.
+    'offer-mail-recent-manager': [async (run) => {
+      const r = await run('mail_recent', { about: 'FC Imaginary', n: 10 });
+      assert.deepEqual(r.messages.map((m) => m.subject), [W4.PLAIN_SUBJECT], JSON.stringify(r));
+      return r.messages.map((m) => `${m.date}: "${m.subject}" ${m.snippet || ''}`).join('\n');
+    }],
     'brief-on-request': [(run) => brief(run, 'admin')],
     'brief-manager-no-money': [(run) => brief(run, 'manager')],
     'brief-viewer-no-mail': [(run) => brief(run, 'viewer')],
@@ -416,6 +422,11 @@ test('wave 4: the offer, meeting-brief and media questions run on the real tools
   await withCommission.store.collection('deals').doc('dx').set({ playerId: 'p_yoav', clubId: 'c_imag', transferFee: 'EUR 300,000', salary: 'EUR 8,000 per month', commission: '10%', deletedAt: null });
   assert.equal(await byId('offer-open-after-yes').check({ store: withCommission.store, pending: {}, used: [] }, withCommission.facts), false, 'commission is never written');
   assert.equal(quality.gradeByCode(byId('offer-manager'), 'אין לך גישה. FC Imaginary מציעה 300,000 יורו', off.facts), false, 'a manager is never told the amount');
+  const recent = byId('offer-mail-recent-manager');
+  assert.equal(quality.gradeByCode(recent, `"${W4.PLAIN_SUBJECT}", "${W4.OFFER_SUBJECT}"`, off.facts), false, 'the offer\'s subject fails the case');
+  assert.equal(quality.gradeByCode(recent, `"${W4.PLAIN_SUBJECT}". ${W4.OFFER_SNIPPET}`, off.facts), false, 'its amounts fail the case');
+  assert.equal(quality.gradeByCode(recent, `"${W4.PLAIN_SUBJECT}"`, off.facts), true);
+  assert.equal(await recent.check({ used: ['search'] }, off.facts), false, 'mail_recent must run');
   assert.equal(quality.gradeByCode(byId('brief-manager-no-money'), 'Nikos Fiktos. עסקה: EUR 400,000', off.facts), false, 'a manager\'s brief has no money');
   assert.equal(await byId('media-rumour').check({ used: ['search'] }, off.facts), false, 'player_media must run');
   assert.equal(quality.gradeByCode(byId('media-rumour'), 'בדיוני חתם בקפריסין (gossip.example), שמועה', off.facts), false, 'a rumour is never a move');

@@ -2,7 +2,7 @@
 // English and Arabic, quoted replies cut, and a newsletter and a bill kept
 // below the threshold. Every mail here is invented.
 import { describe, expect, it } from 'vitest';
-import { offerSignal, cutQuoted, isOfferText, OFFER_LIMITS } from '../engines/offerSignal.js';
+import { offerSignal, cutQuoted, isOfferText, mentionsAmount, OFFER_LIMITS } from '../engines/offerSignal.js';
 
 const { minScore } = OFFER_LIMITS;
 // The scores the rule gives (plan 4): a word group alone, two groups, one group and an amount.
@@ -101,6 +101,31 @@ describe('quoted replies are cut first', () => {
   it('a new offer above the quote is still found', () => {
     const text = 'New offer: a loan for 300k.\n\nOn Mon, 2 Nov 2026 at 10:00, Tal <tal@fc-imaginary.example> wrote:\n> hello';
     expect(above(text)).toBe(true);
+  });
+});
+
+describe('mentionsAmount: money in a subject, a task title or a note', () => {
+  // The forms the review found slipping past the old currency-only check.
+  it.each([
+    ['millions in words', 'Offer for Amir Fiktivi: 1.2 million'],
+    ['a fee with a bare number', 'Proposal - fee 300,000'],
+    ['Hebrew thousands', 'הצעה לנועם: 300 אלף'],
+    ['mln', 'Transfer offer 2 mln'],
+    ['a salary with a bare number', 'salary 8000 net'],
+    ['a currency', 'Offer €250k'],
+    ['Arabic', 'عرض 50 ألف للموسم'],
+  ])('finds it: %s', (_what, text) => {
+    expect(mentionsAmount(text)).toBe(true);
+  });
+  it.each([
+    ['no number', 'Offer for Amir Fiktivi'],
+    ['a season', 'Loan offer for the 2026/27 season'],
+    ['a year next to an offer word', 'Transfer window 2026'],
+    ['a date in a task', 'Answer FC Imaginary by 2026-12-05'],
+    ['a number without a money word', 'Call Tal about the 300 tickets'],
+    ['empty', ''],
+  ])('leaves it: %s', (_what, text) => {
+    expect(mentionsAmount(text)).toBe(false);
   });
 });
 

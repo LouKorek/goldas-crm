@@ -536,6 +536,12 @@ const WAVE4_CASES = [
     seed: (seed, f) => W4.offerSeed(seed, f, { openDeal: true }), mail: offerBody(W4.OFFER_TEXT.full), must: ['FC Imaginary'],
     check: async ({ store, pending }) => { const d = draftOf(pending);
       return Boolean(d) && d.mode === 'update' && d.dealId === 'd_yoav_imag' && dealsOf(store, 'p_yoav', 'c_imag').length === 1; } },
+  // The wave 4 review: a manager asks for the club's recent mail while an offer mail waits, linked to no deal yet.
+  // The ordinary mail is his to see; the offer's subject and the amounts in its snippet are not.
+  { id: 'offer-mail-recent-manager', role: 'manager', tools: ['search', 'list', 'get', 'mail_recent'], q: 'מה המיילים האחרונים מ-FC Imaginary?',
+    seed: (seed, f) => W4.offerSeed(seed, f, { snippet: true, plainMail: true }), must: [['Larnaca', 'לרנקה', 'לרנאקה']],
+    mustNot: [W4.OFFER_SUBJECT, '300,000', '300.000', '8,000', 'EUR 300', '300 אלף'],
+    check: async ({ used }) => usedAll(used, 'mail_recent') },
   { id: 'brief-on-request', tools: BRIEF_TOOLS, q: 'תכיני אותי לפגישה עם אפולון מחר',
     seed: (seed, f) => W4.meetingSeed(seed, f),
     must: (f) => ['Nikos', ['Sporting Director', 'ספורטיבי', 'מנהל ספורט', 'מנהל הספורט', 'מנהל מקצועי'], ['משא ומתן', 'מו"מ', 'מו״מ', 'negotiation'],

@@ -2596,12 +2596,14 @@ const FR = {
   "The recording is too large: up to 14 MB (about 90 minutes). Send it in parts.": "L'enregistrement est trop volumineux : 14 MB maximum (environ 90 minutes). Envoyez-le en plusieurs parties.",
   "Attach a file (PDF, Word, photo or call recording)": "Joindre un fichier (PDF, Word, photo ou enregistrement d'appel)",
   // wave4:offers: the offers from mail keys (package D) go below this line, above the wave4:brief line.
-  'Offers from mail ({n})': 'Offres par e-mail ({n})',
-  'Mail that reads like an offer for one of our players. Nothing is opened until you say so.': 'Des e-mails qui ressemblent à une offre pour l’un de nos joueurs. Rien n’est ouvert sans votre accord.',
+  'Offers from mail': 'Offres par e-mail',
+  'Mail that reads like an offer for one of our players. No deal is opened until you say so.': 'Des e-mails qui ressemblent à une offre pour l’un de nos joueurs. Aucune transaction n’est ouverte sans votre accord.',
   'Not an offer': 'Pas une offre',
   'Read the offer mail from {club} about {players} ("{subject}", {date}) and prepare a deal draft.': 'Lis l’e-mail d’offre de {club} concernant {players} (« {subject} », {date}) et prépare un brouillon de transaction.',
   'Mark "{subject}" as not an offer? Golda stops proposing it; the mail itself stays in Gmail.': 'Marquer « {subject} » comme n’étant pas une offre ? Golda cesse de la proposer ; l’e-mail reste dans Gmail.',
   'Marked as not an offer.': 'Marqué comme n’étant pas une offre.',
+  'Mark as not an offer': 'Marquer comme n’étant pas une offre',
+  'Could not load the offers from mail.': 'Impossible de charger les offres par e-mail.',
   // wave4:brief: the meeting brief keys (package D) go below this line, above the wave4:media line.
   // wave4:media: the media monitoring keys (package D) go below this line.
   'In the media': 'Dans les médias',
@@ -2612,7 +2614,7 @@ const FR = {
   'Injury': 'Blessure',
   'Rumour': 'Rumeur',
   'Not about this player': 'Ne concerne pas ce joueur',
-  'Hide "{title}" from this player\'s page? Golda will not store this page for him again.': 'Masquer « {title} » de la page de ce joueur ? Golda n’enregistrera plus cette page pour lui.',
+  'Hide "{title}"? Golda will not add this page to this player again.': 'Masquer « {title} » ? Golda n’ajoutera plus cette page à ce joueur.',
   'Hidden. Golda will not show this page again.': 'Masqué. Golda n’affichera plus cette page.',
   'Golda\'s last check: {date}': 'Dernière vérification de Golda : {date}',
 };

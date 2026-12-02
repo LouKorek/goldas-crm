@@ -588,3 +588,92 @@ test('end to end through the worker: the text reaches the model in the tool resu
   assert.ok(!stored.includes(MARKER), 'the mail text is nowhere in the database');
   assert.ok(!stored.includes('Please answer by Friday'));
 });
+
+// ── the wave 4 review ──
+
+test('review 2: a card is never re-sent for an offer past 14 days, and the offer he tapped "prepare" on is always in the list', async () => {
+  // Proposed 15 days ago, "later" tapped, its week is over: the card chain used to send it again.
+  const stale = MAIL({ gmailId: 's1', threadId: 'ts', at: NOW - 15 * DAY, offer: { ...MAIL().offer, state: 'proposed', proposedAt: NOW - 8 * DAY, snoozeUntil: NOW - 1000 } });
+  const db = world({ mail_messages: { s1: stale } });
+  const s = sender();
+  assert.deepEqual(await offers.offerCard(db, owner, NOW, { hour: 12, send: s.send }), { skipped: 'nothing to offer' });
+  assert.equal(s.out.length, 0);
+  // A fresh one whose week is over still comes back.
+  const db2 = world({ mail_messages: { s2: MAIL({ gmailId: 's2', threadId: 'ts2', at: NOW - 9 * DAY, offer: { ...MAIL().offer, state: 'proposed', snoozeUntil: NOW - 1000 } }) } });
+  assert.deepEqual(await offers.offerCard(db2, owner, NOW, { hour: 12, send: sender().send }), { sent: 1, id: 's2' });
+  // The card reached him on day 13, he taps "prepare" on day 15: the list must still show it, marked asked.
+  const tapped = world({ mail_messages: { s1: MAIL({ ...stale, offer: { ...stale.offer, snoozeUntil: null, askedAt: Date.now() - 60000 } }), g2: MAIL({ gmailId: 'g2', threadId: 't2' }) } });
+  const list = await toolsAt(tapped, 1).run('mail_offers', {});
+  assert.deepEqual(list.offers.map((o) => [o.id, !!o.asked]), [['s1', true], ['g2', false]]);
+  assert.equal(list.total, 2);
+  // Not asked: an offer past 14 days stays out of the list, as before.
+  const quiet = world({ mail_messages: { s1: stale } });
+  assert.equal((await toolsAt(quiet, 1).run('mail_offers', {})).total, 0);
+});
+
+test('review 4: amounts in words count as money: task titles refused, the subject kept out of the note', async () => {
+  const { hasMoney } = offers._internal;
+  for (const s of ['Offer: 1.2 million', 'Proposal - fee 300,000', 'הצעה לאמיר: 300 אלף', 'Loan 2 mln', 'Amir Fiktivi – 300,000']) assert.equal(hasMoney(s), true, s);
+  for (const s of ['Offer for Amir Fiktivi', 'Answer FC Imaginary by Friday', 'Loan for the 2026/27 season']) assert.equal(hasMoney(s), false, s);
+  // A task title with an amount in words is a problem, nothing is armed.
+  const db = world({ mail_messages: { g1: MAIL({ subject: 'Offer for Amir Fiktivi: fee 300,000' }) } });
+  const t = toolsAt(db, 1);
+  const bad = await t.run('offer_review', { id: 'g1', draft: { ...DRAFT, tasks: [{ title: 'Answer about the 1.2 million' }] } });
+  assert.ok(bad.problems.some((p) => /no amounts in a task title/.test(p)), JSON.stringify(bad.problems));
+  // The interactions note (seen by every role on the cards) leaves out a subject that names an amount.
+  const ok = await t.run('offer_review', { id: 'g1', draft: DRAFT });
+  assert.equal(ok.ok, true);
+  assert.doesNotMatch(ok.writes.note.text, /300,000|fee/);
+  assert.match(ok.writes.note.text, /^הצעה במייל/);
+  const pending = t.state.pending;
+  await toolsAt(db, 2, { pending }).run('offer_open', {});
+  const note = db.raw.all('interactions')[0];
+  assert.doesNotMatch(note.text, /300,000/);
+  // A subject with no amount is kept in the note.
+  const db2 = world();
+  const t2 = toolsAt(db2, 1);
+  assert.match((await t2.run('offer_review', { id: 'g1', draft: DRAFT })).writes.note.text, /Offer for Amir Fiktivi/);
+});
+
+test('review 5: the "not an offer" and "later" taps are audited (via golda) and one undo takes each back', async () => {
+  const db = world({ mail_messages: { a: MAIL({ gmailId: 'a', threadId: 'ta' }), b: MAIL({ gmailId: 'b', threadId: 'tb', offer: { ...MAIL().offer, state: 'proposed' } }) } });
+  const tap = (id, button) => offers._internal.onOfferTap({ db, ref: { type: 'offer', id }, button, ctx: { now: NOW, identity: LOU, admin } });
+  await tap('a', 1);
+  await tap('b', 2);
+  const rows = db.raw.all('audit');
+  assert.equal(rows.length, 2);
+  const [na, later] = rows;
+  for (const r of rows) {
+    assert.equal(r.collection, 'mail_messages');
+    assert.equal(r.via, 'golda');
+    assert.equal(r.actor, 'golda');
+    assert.equal(r.by, 'lou@x.com');
+    assert.deepEqual(r.fields, ['offer']);
+    assert.ok(!JSON.stringify(r).includes('FC Imaginary would like'), 'no mail text');
+  }
+  assert.equal(na.docId, 'a');
+  assert.equal(na.before.offer.state, 'new');
+  assert.equal(na.after.offer.state, 'dismissed');
+  assert.equal(later.docId, 'b');
+  assert.equal(later.after.offer.snoozeUntil, NOW + 7 * DAY);
+  // "prepare" changes nothing he would undo: no row.
+  await offers._internal.onOfferTap({ db, ref: { type: 'offer', id: 'b' }, button: 0, ctx: { now: NOW, identity: LOU, admin } });
+  assert.equal(db.raw.all('audit').length, 2);
+  // Undo in the chat takes the newest tap back, then the other.
+  await toolsAt(db, 5).run('undo_last', {});
+  assert.equal(db.raw.read('mail_messages', 'b').offer.snoozeUntil, null);
+  await toolsAt(db, 6).run('undo_last', {});
+  assert.equal(db.raw.read('mail_messages', 'a').offer.state, 'new');
+});
+
+test('review 6: the word table runs before the name matching; mail that reads like no offer never matches names', async () => {
+  const was = store.mentions;
+  let calls = 0;
+  store.mentions = (...a) => { calls++; return was(...a); };
+  try {
+    assert.equal(await signal({ scan: 'Amir Fiktivi played well on Saturday.' }), null);
+    assert.equal(calls, 0, 'no name matching for a mail below the threshold');
+    assert.ok(await signal({}));
+    assert.equal(calls, 1, 'an offer-like mail is matched once');
+  } finally { store.mentions = was; }
+});
