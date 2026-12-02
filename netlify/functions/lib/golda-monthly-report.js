@@ -30,6 +30,7 @@ const { israelDate, playerName, lastFullMonth, isMonthKey, monthName, monthlyRep
 const { chatOf, nudge } = require('./golda-nudge.js');
 const { awaitsAnswer } = require('./golda-effort.js');
 const { askedMatchesOn } = require('./golda-match-report.js');
+const { LANGS } = require('./golda-langs.js');
 
 const APP = 'https://goldas-crm.netlify.app';
 const META = ['app_meta', 'goldaMonthlyReports'];
@@ -108,7 +109,7 @@ const NEVER = ['ratings', 'match notes', 'who watched a match', "the agency's in
 
 const MONTHLY_REPORT_TOOL_DEF = {
   name: 'monthly_report',
-  description: "The monthly report for a represented player and his family (one branded PDF page: his month's matches and numbers, the season so far, what we did, the next step). action=prepare (playerId; month YYYY-MM, default the last full month): the facts to write from and the saved text if any. action=save (playerId, month, did: 2-5 short lines, next: one or two sentences): stores the text as a draft on the player; audited, undo_last reverses it. action=send (playerId, month, lang he|en): only after the writer approved the saved text in a LATER message; marks it approved and the PDF goes to the writer with your answer. action=reminder with reminder on|off|status: your monthly reminder to Lou (admin only).",
+  description: "The monthly report for a represented player and his family (one branded PDF page: his month's matches and numbers, the season so far, what we did, the next step). action=prepare (playerId; month YYYY-MM, default the last full month): the facts to write from and the saved text if any. action=save (playerId, month, did: 2-5 short lines, next: one or two sentences): stores the text as a draft on the player; audited, undo_last reverses it. action=send (playerId, month, lang): only after the writer approved the saved text in a LATER message; marks it approved and the PDF goes to the writer with your answer. action=reminder with reminder on|off|status: your monthly reminder to Lou (admin only).",
   input_schema: {
     type: 'object',
     properties: {
@@ -117,7 +118,7 @@ const MONTHLY_REPORT_TOOL_DEF = {
       month: { type: 'string', description: 'YYYY-MM; default the last full calendar month.' },
       did: { type: 'array', items: { type: 'string' }, description: `"What we did this month": 2 to ${REPORT_DID_MAX_LINES} short lines, written for a parent.` },
       next: { type: 'string', description: '"The next step": one or two sentences, written for a parent.' },
-      lang: { type: 'string', enum: ['he', 'en'], description: 'The PDF: Hebrew (default) or English when asked.' },
+      lang: { type: 'string', enum: LANGS, description: 'The PDF: Hebrew (default), or the language the family reads when the writer asks for it (any other language → en). Save did and next in that same language first.' },
       reminder: { type: 'string', enum: ['on', 'off', 'status'] },
     },
     required: ['action'], additionalProperties: false,
@@ -203,7 +204,7 @@ function monthlyReportTools({ db, admin, identity = {}, role, channel = 'whatsap
       await saveEntry(p.id, m, final);
     }
     if ((state.outFiles || []).length >= MAX_FILES) throw new Error('at most three documents per answer');
-    const file = await require('./golda-pdf.js').playerReportPdf({ ...p, monthlyReports: { ...(p.monthlyReports || {}), [m]: final } }, m, { lang: lang === 'en' ? 'en' : 'he', db });
+    const file = await require('./golda-pdf.js').playerReportPdf({ ...p, monthlyReports: { ...(p.monthlyReports || {}), [m]: final } }, m, { lang: LANGS.includes(lang) ? lang : 'he', db });
     state.outFiles.push(file);
     return { made: true, approved: true, month: m, filename: file.filename, sizeKB: Math.round(file.buffer.length / 1024), link: `${APP}/players/${p.id}`,
       note: 'The PDF goes to the writer right after your text answer; just say it is attached and that they forward it. You never send it to the player or the family.' };

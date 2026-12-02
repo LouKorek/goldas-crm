@@ -314,7 +314,10 @@ test('a long cell goes on two lines broken after the score, not cut; a short one
 
 test('Golda answers in the language the writer wrote in, buttons stay as written', () => {
   const p = systemPrompt('גולדה', { name: 'לו', role: 'admin', email: 'lou@x.com' });
-  assert.match(p, /answer in the language the writer wrote their latest message in: Hebrew, English or Arabic/);
+  assert.match(p, /answer in the language the writer wrote their latest message in, whatever language it is/);
+  assert.match(p, /one of the 25 the tools take \(he, en, ar, ru, uk, fr, es, pt, de, it, nl, ro, tr, el, am, pl, cs, sr, hr, hu, fa, hi, zh, ja, ko/);
+  assert.match(p, /in any other language make it in English and say so in one short line/);
+  assert.match(p, /in Hebrew, Arabic and Persian it reads right to left, so our goals stand on the right/);
   assert.match(p, /Button labels .* stay exactly as written/);
   assert.doesNotMatch(p, /always in Hebrew/);
 });

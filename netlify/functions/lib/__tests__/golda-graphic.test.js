@@ -121,3 +121,12 @@ test('birthdays and ages, 29 February included', () => {
   assert.equal(g.ageOn('2002-11-25', '2026-11-25'), 24);
   assert.equal(g.ageOn('', '2026-11-25'), null);
 });
+
+test('neutrals together at the end of a Hebrew line are drawn right to left, and WhatsApp text keeps them as written', () => {
+  const runs = g.lineRuns('מסתיים ב-13/01 (עוד 42 ימים).', 'R');
+  assert.deepEqual(runs[runs.length - 1], { t: '.(', dir: 'N' }, 'the full stop to the left of the closing bracket');
+  assert.equal(g.isolateLine('מסתיים ב-13/01 (עוד 42 ימים).'), 'מסתיים ב-‏13/01‏ (עוד ‏42‏ ימים).');
+  assert.equal(g.isolateLine('• 13:30: Yair Shemesh'), '• 13:30: Yair Shemesh', 'an English line is left alone unless forced');
+  assert.equal(g.isolateLine('• 13:30: Yair Shemesh', { force: true }), '‏• ‏13:30‏: ‏Yair Shemesh‏');
+  assert.equal(g.isolateLine('הכל בבית: https://x.y/home'), 'הכל בבית: https://x.y/home', 'a link is never wrapped');
+});

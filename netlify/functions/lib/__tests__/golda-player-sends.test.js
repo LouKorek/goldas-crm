@@ -286,14 +286,16 @@ test('with the templates approved, the reminder itself reaches him in the templa
   const body = buildTraining(PLAYER, { training: training('t'), date: WED, time: '17:30', evening: false });
   const r = await outbox.deliver(db, { to: '972521234567', body, kind: 'player-training', carryOnly: true, expiresAt: now + 3600000 }, { now, api, log: () => {} });
   assert.equal(r.reengage.template, 'golda_brief', 'a reminder has three lines to show');
-  assert.deepEqual(calls[0].components[0].parameters.map((p) => p.text), ['Noam, תזכורת: אימון היום ⏰', 'צריך להיות שם ב-17:30', 'אימון קבוצה', '📍 מגרש הדר']);
+  // English names and times keep their place inside the Hebrew: invisible right-to-left marks around them (lib/golda-graphic.js isolateLine).
+  assert.equal(calls[0].components[0].parameters[0].text, '\u200FNoam\u200F, תזכורת: אימון היום ⏰');
+  assert.deepEqual(calls[0].components[0].parameters.map((p) => p.text.replace(/\u200F/g, '')), ['Noam, תזכורת: אימון היום ⏰', 'צריך להיות שם ב-17:30', 'אימון קבוצה', '📍 מגרש הדר']);
   // a shorter one (no place, no title) fits the digest
   const short = buildMatch(PLAYER, { match: match('m', { stadiumName: '' }), date: WED, time: '19:00', evening: false });
   const db2 = fakeDb({ wa_contacts: { 972521234567: { lastInbound: now - 30 * 3600000 } } });
   calls.length = 0;
   const r2 = await outbox.deliver(db2, { to: '972521234567', body: short, kind: 'player-match', carryOnly: true }, { now, api, log: () => {} });
   assert.equal(r2.reengage.template, 'golda_digest');
-  assert.deepEqual(calls[0].components[0].parameters.map((p) => p.text), ['בהצלחה היום, Noam! ⚽🍀', 'הפועל חדרה – מכבי נתניה · 19:00 · תן הכל ותיהנה. מחזיקים לך אצבעות!']);
+  assert.deepEqual(calls[0].components[0].parameters.map((p) => p.text.replace(/\u200F/g, '')), ['בהצלחה היום, Noam! ⚽🍀', 'הפועל חדרה – מכבי נתניה · 19:00. תן הכל ותיהנה. מחזיקים לך אצבעות!']);
 });
 
 // ── he stops it himself ─────────────────────────────────────────────────────

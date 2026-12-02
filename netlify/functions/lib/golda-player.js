@@ -14,6 +14,7 @@ const { playerName, expandTrainings, AGE_GROUPS, israelDate } = require('@goldas
 
 const { effortForTask } = require('./golda-effort.js');
 const visual = require('./golda-visual.js');
+const langs = require('./golda-langs.js');
 const cost = require('./golda-cost.js');
 
 const { model: MODEL, effort: EFFORT } = effortForTask('player');
@@ -69,10 +70,10 @@ async function loadPlayerView(db, playerId, now = new Date()) {
 }
 
 const TOOLS = [
-  { name: 'my_cv', description: 'Make your own one-page CV (the Gold A&S player sheet, PDF) and send it with the answer. English by default, Hebrew when asked.',
-    input_schema: { type: 'object', properties: { lang: { type: 'string', enum: ['en', 'he'] } } } },
+  { name: 'my_cv', description: 'Make your own one-page CV (the Gold A&S player sheet, PDF) and send it with the answer. English by default (the sheet clubs abroad get); in another of the languages of lang when you ask for it.',
+    input_schema: { type: 'object', properties: { lang: { type: 'string', enum: langs.LANGS } } } },
   { name: 'my_week', description: 'Draw your own games and trainings of a week as a picture (the Gold A&S week board, Sunday to Saturday, today marked) and send it with the answer. week this (default) or next. Use it when you ask about your week or the coming days and there are several items; one game or one time stays text. The picture goes right before your text, so keep the text to one or two lines with the main facts.',
-    input_schema: { type: 'object', properties: { week: { type: 'string', enum: ['this', 'next'] }, lang: { type: 'string', enum: ['he', 'en'] } } } },
+    input_schema: { type: 'object', properties: { week: { type: 'string', enum: ['this', 'next'] }, lang: { type: 'string', enum: langs.LANGS, description: 'the language you wrote in; any other → en' } } } },
   { name: 'tell_agent', description: 'Pass something the player reported to his agents at Gold A&S: an injury, a change in his club or schedule, an offer or a call he got, a document he needs, a question only the agent can answer. One clear Hebrew summary. urgent=true only for an injury, a deadline within days, or an offer that needs an answer now.',
     input_schema: { type: 'object', properties: { summary: { type: 'string' }, urgent: { type: 'boolean' } }, required: ['summary'] } },
 ];
@@ -128,7 +129,7 @@ async function runPlayerAgent({ db, admin, identity, text, media, history = [], 
     async my_week({ week = 'this', lang = 'he' } = {}) {
       if (files.some((f) => f.visual)) throw new Error('the picture is already attached');
       const { from, to } = visual.weekOf(view.today, week === 'next' ? 1 : 0);
-      const l = lang === 'en' ? 'en' : 'he';
+      const l = langs.LANGS.includes(lang) ? lang : 'en';
       // Only his own rows and only his own record: the board names nobody else.
       const items = visual.scheduleItems({ ...view.own, players: [view.player] }, { from, to, playerIds: [view.player.id], lang: l });
       if (!items.length) return { made: false, from, to, note: 'Nothing that week: say so in one line.' };

@@ -90,6 +90,18 @@ function questionText(first, items, users = [], { firstEver = false } = {}) {
 }
 
 /**
+ * The question in one line, for a template outside WhatsApp's 24-hour window
+ * (lib/wa-outbox.js): how many of ours played, and that the button brings the
+ * list. The list itself is never squeezed into a template's one line.
+ */
+function previewOf(items) {
+  const n = items.reduce((a, x) => a + x.players.length, 0);
+  return n === 1
+    ? 'שחקן אחד שלנו שיחק אתמול. לחצו על הכפתור ואשלח את השאלה, ועליה תענה בשורה אחת.'
+    : `${n} שחקנים שלנו שיחקו אתמול. לחצו על הכפתור ואשלח את הרשימה, ועליה תענה בשורה לכל שחקן.`;
+}
+
+/**
  * askMatches(db, owner, { matches, players, users }, now, { hour, send, job })
  * Asks about yesterday's matches when it is time. Returns { sent, matches } or { skipped: why }.
  */
@@ -111,7 +123,7 @@ async function askMatches(db, owner, { matches = [], players = [], users = [] } 
 
   const first = firstName(owner.name) || 'לו';
   const body = questionText(first, items, users, { firstEver: !state.lastAskedOn });
-  await nudge(db, owner, { body, kind: 'question', remember: true }, { now: now.getTime(), send, job });
+  await nudge(db, owner, { body, kind: 'question', remember: true, preview: previewOf(items) }, { now: now.getTime(), send, job });
   const asked = Object.fromEntries(Object.entries(state.asked || {}).filter(([, on]) => daysBetween(on, today) < KEEP_ASKED_DAYS));
   for (const { match } of items) asked[match.id] = today;
   // merge: "enabled" belongs to the match_questions tool and is never written from here
@@ -226,6 +238,6 @@ function matchReportTools({ db, admin, identity = {}, role, channel = 'whatsapp'
 }
 
 module.exports = {
-  matchesToAsk, watchersOf, questionText, askMatches, askedMatchesOn, matchReportTools, MATCH_REPORT_TOOL_DEFS,
+  matchesToAsk, watchersOf, questionText, previewOf, askMatches, askedMatchesOn, matchReportTools, MATCH_REPORT_TOOL_DEFS,
   MORNING_FROM, MORNING_TO,
 };

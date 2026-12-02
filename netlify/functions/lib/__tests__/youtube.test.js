@@ -337,7 +337,7 @@ test('the panel cover puts the picture on the other half, and Hebrew is not uppe
   assert.ok(lay.photo.width < thumb.W);
   assert.match(lay.over.join(''), />2025-2026</);
   const he = thumb.layoutCover({ spec, values: { ...VALUES, firstName: 'נועם', lastName: 'ברזילי' } }).over.join('');
-  assert.match(he, /font-family="Heebo"[^>]*direction="rtl"[^>]*>ברזילי</);
+  assert.match(he, /font-family="Heebo"[^>]*>ברזילי</);
 });
 
 test('a plain cover draws nothing over the picture; old specs still read', () => {
