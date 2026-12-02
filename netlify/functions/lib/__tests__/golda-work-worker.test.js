@@ -135,14 +135,19 @@ function projectsDb(rows) {
   } }) }) }) };
 }
 
-test('the queue cron wakes the briefing worker with { task: "projects" } when a web pass is queued, and reads nothing while switched off', async () => {
+test('the queue cron wakes the briefing worker with { task: "projects" } when a web pass is queued, and reads nothing when switched off', async () => {
   const realFetch = global.fetch;
   global.fetch = async (url, init) => { kicks.push({ url, init }); return { ok: true, status: 202 }; };
   try {
     kicks.length = 0;
     const off = { collection: () => { throw new Error('read while switched off'); } };
-    assert.equal(await cron._internal.kickProjects(off, 'https://crm.test'), 0, 'WORK_READY is false: nothing is read');
+    assert.equal(await cron._internal.kickProjects(off, 'https://crm.test', { ready: false }), 0, 'switched off: nothing is read');
     assert.equal(kicks.length, 0);
+    // On by default since the merge (WORK_READY): a queued pass is read and woken without the option.
+    const live = projectsDb([{ web: { state: 'queued' } }]);
+    assert.equal(await cron._internal.kickProjects(live, 'https://crm.test'), 1, 'WORK_READY is true');
+    assert.equal(kicks.length, 1);
+    kicks.length = 0;
 
     const idle = projectsDb([{ web: { state: 'done' } }]);
     assert.equal(await cron._internal.kickProjects(idle, 'https://crm.test', { ready: true }), 0);

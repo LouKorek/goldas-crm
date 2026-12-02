@@ -4,7 +4,7 @@ import { listenCollection, addDoc_, updateDoc_, deleteDoc_, restoreDoc_, PATHS }
 import { listenClubs, saveClubLogo } from 'data/clubs';
 import { listenPlayers } from 'data/players';
 import { listenDeals, withPlayerMarket } from 'data/deals';
-import { listenInteractions } from 'data/interactions';
+import { listenInteractions, kindLabel } from 'data/interactions';
 import { clubKey, playerName, DEAL_STAGE_LABELS, isYouthName, clubDomainProblem, normalizeMailDomain } from '@goldas/domain';
 import RecordMail from 'components/mail/RecordMail';
 import { PageHeader, Empty, Spinner, SearchInput, Modal, Field, RowActions, useConfirm, toast } from 'components/ui/UI';
@@ -193,10 +193,6 @@ function ClubModal({ modal, setModal, form, setForm, save, saving }) {
     </Modal>
   );
 }
-
-// The timeline's kind of entry (INTERACTION_KINDS in @goldas/domain), as its label key.
-const KIND_LABEL = { note: 'Note', call: 'Call', meeting: 'Meeting', message: 'Message', stage_change: 'Stage change', promotion: 'Promotion', system: 'System' };
-const kindLabel = (k) => t(KIND_LABEL[k] || k);
 
 function Section({ title, count, children }) {
   return (

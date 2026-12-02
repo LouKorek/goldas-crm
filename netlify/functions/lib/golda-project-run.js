@@ -13,7 +13,7 @@
 //     follow-up tasks (at most 3 a project a day, actor 'golda-auto', one id per
 //     project, club and day, so a second run the same day opens nothing more),
 //     and reported { hash, at, snap } when the project had something to say.
-//     Returns [{ id, title, moved[], waiting[], quiet }] for the projects with
+//     Returns [{ id, title, moved[], waiting[], quiet, facts }] for the projects with
 //     something to say, nothing for the others. A web pass that died while
 //     'running' is put back in the queue here too (or failed after 2 tries),
 //     since the queue cron only looks for 'queued'.
@@ -39,7 +39,7 @@
 //
 // Nothing private goes to a log or a job note: states and numbers.
 const crypto = require('crypto');
-const { projectProgress, reportLines, projectHash, projectSnapshot, toMs, israelDate, clubKey } = require('@goldas/domain');
+const { projectProgress, reportLines, reportFacts, projectHash, projectSnapshot, toMs, israelDate, clubKey, PROJECT_LIMITS } = require('@goldas/domain');
 const cost = require('./golda-cost.js');
 const { effortForTask } = require('./golda-effort.js');
 // The source helpers of the research dossier: one way to read and check a page address.
@@ -48,11 +48,11 @@ const { seenIn, cleanUrl, normUrl, cleanWebText, parseStep } = require('./golda-
 const { model: MODEL, effort: EFFORT } = effortForTask('project');
 const COLLECTION = 'golda_projects';
 const MIN = 60000;
-// Per project, over its life: a local copy of PROJECT_LIMITS.modelCalls / .usd and
-// .clubs (engines/projects.ts, package A), so the packages build apart.
-const BUDGET_CALLS = 3;
-const BUDGET_USD = 1.5;
-const CLUBS_MAX = 12;
+// Per project, over its life: PROJECT_LIMITS.modelCalls / .usd and .clubs
+// (engines/projects.ts), the same numbers project_plan and project_update keep.
+const BUDGET_CALLS = PROJECT_LIMITS.modelCalls;
+const BUDGET_USD = PROJECT_LIMITS.usd;
+const CLUBS_MAX = PROJECT_LIMITS.clubs;
 const MAX_ATTEMPTS = 2;
 const STUCK_MS = 20 * MIN;               // a pass still 'running' after this died with its function
 const PASS_MS = 8 * MIN;                 // one pass, all its calls
@@ -158,6 +158,7 @@ async function followOne(db, p, { contacts, nowMs }) {
     const idOf = new Map(r.followUps.map((f, i) => [keyOf(f.club), taskRefs[i].id]));
     const next = { ...r.next, clubs: (r.next.clubs || []).map((c) => (idOf.has(keyOf(c.name)) ? { ...c, taskId: idOf.get(keyOf(c.name)) } : c)) };
     const lines = reportLines(next, r.changes, nowMs);
+    const facts = reportFacts(next, r.changes, nowMs);
     const tell = lines.moved.length > 0 || lines.waiting.length > 0 || lines.quiet;
     const changed = projectHash(next) !== projectHash(fresh) || r.followUps.length > 0 || r.expired || next.lastChangeAt !== fresh.lastChangeAt;
     const patch = {};
@@ -178,11 +179,13 @@ async function followOne(db, p, { contacts, nowMs }) {
       tx.set(db.collection('audit').doc(), auditRow({ action: 'update', collection: COLLECTION, docId: p.id, fields: changedFields,
         after: { status: next.status, changes: r.changes.length, followUps: r.followUps.length } }));
     }
-    return tell ? { id: p.id, title: String(fresh.title || ''), moved: lines.moved, waiting: lines.waiting, quiet: lines.quiet } : null;
+    return tell ? { id: p.id, title: String(fresh.title || ''), moved: lines.moved, waiting: lines.waiting, quiet: lines.quiet,
+      facts: { moved: facts.moved, waiting: facts.waiting } } : null;
   });
 }
 
-/** forBriefing({ db, user, now }) → [{ id, title, moved[], waiting[], quiet }]; never throws for one project. */
+/** forBriefing({ db, user, now }) → [{ id, title, moved[], waiting[], quiet, facts }]; never throws for one project.
+ *  moved/waiting: English lines for the briefing model; facts: the same as data, for the template's own words. */
 async function forBriefing({ db, user, now = new Date() } = {}) {
   const email = String((user && user.email) || '').trim();
   if (!db || !email) return [];

@@ -28,13 +28,13 @@
 //
 // lib/wa-agent.js wires this file once; a package changes only its own
 // module, never this file or wa-agent.js. WORK_READY switches the tools on
-// (the wave 3 merge does): with it false they are checked on load but
+// (on since the wave 3 merge): with it false they are checked on load but
 // hidden, so no definition reaches the model, no implementation can be run
 // and no prompt line is added. The player's own Golda (lib/golda-player.js)
 // gets none of these tools.
 const { ACTIONS: PERMISSION_ACTIONS } = require('@goldas/domain');
 
-const WORK_READY = false;
+const WORK_READY = true;
 
 const MODULES = [
   require('./golda-projects.js'),   // A: projects, plan and tools (B: their follow-up, lib/golda-project-run.js)

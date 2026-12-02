@@ -1,6 +1,6 @@
-// Wave 3's scaffold (plan 3.1): the registry of the long work (lib/golda-work.js)
-// is checked on load and hidden while WORK_READY is false; the stubs of the
-// four packages are inert; a call recording reaches the model as its
+// Wave 3's scaffold (plan 3.1), switched on by the merge: the registry of the
+// long work (lib/golda-work.js) is checked on load and offers its six tools by
+// role; the four packages are live; a call recording reaches the model as its
 // transcript for one turn only (cut like a text file) and never as a file
 // attach_file could keep; the two new cost kinds; the briefing's projects
 // section is there only when there are projects. All people are invented.
@@ -26,39 +26,54 @@ const TRANSCRIPT = 'Noam Barzilai (fictional) spoke with the sports director of 
 
 // ── the registry and the stubs ──
 
-test('the registry is checked on load and hidden: no tool, no permission, no implementation, no prompt line', () => {
-  assert.equal(work.WORK_READY, false);
-  assert.deepEqual(work.WORK_TOOL_DEFS, []);
-  assert.deepEqual(work.WORK_READ_TOOLS, []);
-  assert.deepEqual(work.WORK_TOOL_ACTION, {});
-  assert.deepEqual(work.workTools({ db: fakeDb(), role: 'admin', state: { pending: {} } }), {});
-  for (const role of ['viewer', 'manager', 'admin']) for (const channel of ['whatsapp', 'app']) assert.equal(work.workSection(role, channel), '');
+test('the registry is checked on load and switched on: the six tools, their permissions, implementations and prompt lines', () => {
+  assert.equal(work.WORK_READY, true);
   assert.deepEqual(work.MODULES, [projects, calls]);
   for (const m of work.MODULES) {
     assert.ok(Array.isArray(m.TOOL_DEFS) && Array.isArray(m.READ) && m.ACTIONS && typeof m.tools === 'function' && typeof m.section === 'function');
   }
-  // What Golda is offered is what it was before wave 3.
-  for (const role of ['viewer', 'manager', 'admin']) {
-    assert.ok(!toolsFor(role).some((t) => /^(project|call)_/.test(t.name)), role);
+  const SIX = ['project_plan', 'project_open', 'project_status', 'project_update', 'call_review', 'call_save'];
+  assert.deepEqual(work.WORK_TOOL_DEFS.map((t) => t.name).sort(), [...SIX].sort());
+  assert.deepEqual(work.WORK_READ_TOOLS, ['project_status'], 'reading a project is open to every role');
+  assert.deepEqual(work.WORK_TOOL_ACTION, { project_plan: 'edit', project_open: 'edit', project_update: 'edit', call_review: 'edit', call_save: 'edit' });
+  assert.deepEqual(Object.keys(work.workTools({ db: fakeDb(), role: 'admin', state: { pending: {} }, identity: LOU, turnId: 1 })).sort(), [...SIX].sort());
+  // What each role is offered: a viewer reads projects only; a manager and an admin get all six.
+  const wave3 = (role) => toolsFor(role).map((t) => t.name).filter((n) => SIX.includes(n)).sort();
+  assert.deepEqual(wave3('viewer'), ['project_status']);
+  assert.deepEqual(wave3('manager'), [...SIX].sort());
+  assert.deepEqual(wave3('admin'), [...SIX].sort());
+  for (const n of SIX) assert.ok(TOOLS.some((t) => t.name === n), n);
+  // The prompt: the writers' rules for an editor, reading only for a viewer.
+  for (const channel of ['whatsapp', 'app']) {
+    assert.match(work.workSection('manager', channel), /project_plan[\s\S]*call_review/);
+    assert.doesNotMatch(work.workSection('viewer', channel), /project_plan|call_review|call_save/);
+    assert.match(work.workSection('viewer', channel), /project_status/);
   }
-  assert.ok(!TOOLS.some((t) => /^(project|call)_/.test(t.name)));
-  assert.doesNotMatch(systemPrompt('גולדה', LOU, null, [], 'whatsapp'), /project_|call_review|call_save/);
+  assert.match(systemPrompt('גולדה', LOU, null, [], 'whatsapp'), /project_plan/);
+  assert.match(systemPrompt('גולדה', LOU, null, [], 'whatsapp'), /call_review/);
 });
 
-test('the stubs are inert: no audio type, no recording, nothing due, nothing for the briefing', async () => {
-  assert.equal(recording.CALLS_READY, false);
-  assert.deepEqual(recording.AUDIO_TYPES, []);
+test('the packages are live: audio types taken, a recording recognised, nothing due on an empty db', async () => {
+  assert.equal(recording.CALLS_READY, true);
+  assert.deepEqual(recording.AUDIO_TYPES, recording._internal.APP_AUDIO_TYPES);
+  assert.ok(recording.AUDIO_TYPES.length > 0);
   assert.deepEqual(recording.LIMITS, { bytes: 14 * 1024 * 1024, minutes: 90, perWriterPerDay: 6, timeoutMs: 8 * 60 * 1000 });
-  assert.equal(recording.isRecording({ type: 'audio' }, { buffer: Buffer.from('x') }), false);
-  assert.equal(await recording.intake({ db: fakeDb(), msg: { type: 'audio' }, media: { buffer: Buffer.from('x'), mimeType: 'audio/ogg' }, channel: 'whatsapp', identity: LOU }), null);
-  assert.equal((await recording.transcribeLong(Buffer.from('x'), 'audio/ogg', { langs: ['he', 'en', 'ar'] })).ok, false);
+  assert.equal(recording.isRecording({ type: 'audio' }, { buffer: Buffer.from('x'), mimeType: 'audio/mpeg' }), true, 'an audio file that is not a voice note is a recording');
+  assert.equal(recording.isRecording({ type: 'audio', voice: true }, { buffer: Buffer.from('x'), mimeType: 'audio/ogg' }), false, 'a short voice note stays a voice note');
+  // A voice note goes on as today: intake lets it through without calling the engine.
+  let called = 0;
+  const engine = async () => { called += 1; return { ok: false, reason: 'error' }; };
+  assert.equal(await recording.intake({ db: fakeDb(), msg: { type: 'audio', voice: true }, media: { buffer: Buffer.from('x'), mimeType: 'audio/ogg' }, channel: 'whatsapp', identity: LOU, transcribe: engine }), null);
+  assert.equal(called, 0);
+  // With no service account the engine says so before any call.
+  assert.equal((await recording.transcribeLong(Buffer.from('x'), 'audio/ogg', { langs: ['he', 'en', 'ar'], svc: {} })).reason, 'no_credentials');
   assert.deepEqual(await projectRun.runDue({ db: fakeDb() }), []);
   assert.deepEqual(await projectRun.forBriefing({ db: fakeDb(), user: { email: 'lou@x.com' }, now: new Date() }), []);
   assert.deepEqual(await projects.listFor(fakeDb(), { role: 'admin', email: 'lou@x.com' }), []);
-  // The app takes the same file kinds as before.
+  // The app takes the call recording types besides its six file kinds.
   const { APP_FILE_TYPES } = require('../golda-worker.js');
-  assert.deepEqual(Object.values(APP_FILE_TYPES).filter((k) => k === 'audio'), []);
-  assert.equal(Object.keys(APP_FILE_TYPES).length, 6);
+  assert.deepEqual(Object.keys(APP_FILE_TYPES).filter((k) => APP_FILE_TYPES[k] === 'audio').sort(), [...recording.AUDIO_TYPES].sort());
+  assert.equal(Object.keys(APP_FILE_TYPES).length, 6 + recording.AUDIO_TYPES.length);
 });
 
 // ── the two cost kinds ──

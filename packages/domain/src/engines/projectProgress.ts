@@ -16,8 +16,10 @@
 //     the club's task done                                 → the step is done
 //                                                            (taskId cleared, a new follow-up may come)
 //     a project task with a stageKey done                  → that stage done
-//     club search: the stages clubs / contacts / outreach are done once every
-//       live club passed them; the first stage not done becomes 'doing'
+//     club search: a stage is done once every club still on the list
+//       (dropped aside) passed it, by the one rule of engines/projects
+//       (stagePassedByClubs): an answer (replied, interested, declined) passes
+//       every stage, the follow-up included; the first stage not done becomes 'doing'
 //     contacted, and nothing new for FOLLOW_LIMITS.followAfterDays days and no
 //       open task for the club                             → a follow-up (at most
 //       followTasksPerDay a project a day, longest waits first)
@@ -25,7 +27,8 @@
 //   hash: one value for what the briefing reports on (status, web pass, clubs
 //   and their state, stages), so "nothing changed" is a string comparison.
 //
-// reportLines(project, changes, now) → { moved, waiting, quiet }
+// reportFacts(project, changes, now) → { moved, waiting, quiet } (facts) and
+// reportLines(...) (the same as short English lines)
 //   Facts, not prose: short lines the briefing model puts in the writer's
 //   language. moved = what changed since the last report (project.reported.snap)
 //   and in this run; waiting = what needs the writer (drafts to send, answers to
@@ -34,15 +37,14 @@
 import { touchesOf, CLUB_SEARCH_STAGES, PROJECT_CLUB_STATUSES, PROJECT_STAGE_STATUSES } from '../schemas.js';
 import { israelDate } from './dates.js';
 import { clubKey } from '../clubs.js';
+import { PROJECT_LIMITS, EXTEND_DAYS, stagePassedByClubs } from './projects.js';
 
-// The numbers of PROJECT_LIMITS (engines/projects.ts, package A) this engine
-// needs, kept here so the two packages build apart; the merge step may point
-// these at PROJECT_LIMITS.
-const FOLLOW_TASKS_PER_DAY = 3;
-const FOLLOW_AFTER_DAYS = 4;
-const QUIET_NOTE_DAYS = 7;
-const LIFETIME_DAYS = 45;
-const EXTEND_DAYS = 30;
+// The numbers of PROJECT_LIMITS (engines/projects.ts) this engine needs: one
+// source for the writer's tools and the daily follow-up.
+const FOLLOW_TASKS_PER_DAY = PROJECT_LIMITS.followTasksPerDay;
+const FOLLOW_AFTER_DAYS = PROJECT_LIMITS.followAfterDays;
+const QUIET_NOTE_DAYS = PROJECT_LIMITS.quietNoteDays;
+const LIFETIME_DAYS = PROJECT_LIMITS.lifetimeDays;
 export const FOLLOW_LIMITS = {
   followTasksPerDay: FOLLOW_TASKS_PER_DAY,
   followAfterDays: FOLLOW_AFTER_DAYS,
@@ -110,8 +112,6 @@ const LADDER: readonly ClubStatus[] = ['candidate', 'contact_found', 'drafted', 
 const CLOSED = new Set<string>(['declined', 'dropped']);
 const RANK = Object.fromEntries(PROJECT_CLUB_STATUSES.map((s) => [s, LADDER.indexOf(s)])) as Record<ClubStatus, number>;
 const NO_INTEREST_STAGES = new Set(['Not Contacted', 'Not Relevant']);
-// A club-search stage is done once every live club reached this status.
-const STAGE_PASS: Record<string, number> = { contacts: RANK.contact_found, outreach: RANK.contacted };
 
 /** Milliseconds of a time as the records keep it (ISO text, Date, Firestore Timestamp, number); NaN when unreadable. */
 export function toMs(v: unknown): number {
@@ -262,11 +262,9 @@ function moveStage(s: StageRec, to: StageStatus, nowIso: string, doneAt?: string
 
 /** The stages, moved by their own tasks and (club search) by how far the clubs got. */
 function advanceStages(p: ProjectRec, clubs: ClubRec[], ctx: Ctx): Step<StageRec[]> {
-  const liveClubs = clubs.filter((c) => !CLOSED.has(clubStatusOf(c.status)));
-  const webBusy = ['queued', 'running'].includes(String(p.web && p.web.state));
   const clubSearch = p.kind === 'club_search';
-  const passed = (key: string): boolean => (CLUB_SEARCH_STAGES as readonly string[]).includes(key) && liveClubs.length > 0
-    && ((key === 'clubs' && !webBusy) || (STAGE_PASS[key] !== undefined && liveClubs.every((c) => RANK[clubStatusOf(c.status)] >= STAGE_PASS[key])));
+  const statuses = clubs.map((c) => ({ status: clubStatusOf(c.status) }));
+  const passed = (key: string): boolean => (CLUB_SEARCH_STAGES as readonly string[]).includes(key) && stagePassedByClubs(key, statuses);
   const first = stagesOf(p).map((s): Step<StageRec> => {
     const task = ctx.tasks.find((t) => t.stageKey && t.stageKey === s.key && t.done);
     const byTask = task ? moveStage(s, 'done', ctx.nowIso, isoOr(task.doneAt, ctx.nowIso)) : null;
@@ -349,8 +347,33 @@ export function projectProgress(project: ProjectRec, world: ProgressWorld = {}, 
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+// ---------------------------------------------------------------------------
+// The report: facts first (reportFacts), words second (factText). The briefing
+// model gets the English lines (reportLines) and puts them in the writer's
+// language; the template fallback has no model, so it renders the facts itself
+// with factText(fact, lang): Hebrew, English and Arabic, English otherwise.
+
+/** One fact of a project report, before it is put in words. */
+export type ProjectFact =
+  | { k: 'club_moved'; club: string; from: string; to: string }
+  | { k: 'added_crm'; n: number }
+  | { k: 'added_web'; n: number }
+  | { k: 'web_failed' }
+  | { k: 'web_empty' }
+  | { k: 'stage_done'; key: string; title: string }
+  | { k: 'project_status'; from: string; to: string }
+  | { k: 'touch'; club: string; channel: string; date: string }
+  | { k: 'task_done'; club: string }
+  | { k: 'expired'; days: number; extend: number }
+  | { k: 'followup'; club: string; days: number }
+  | { k: 'replied'; club: string }
+  | { k: 'drafted'; club: string }
+  | { k: 'contact_found'; club: string }
+  | { k: 'no_contact'; n: number };
+export interface ReportFacts { moved: ProjectFact[]; waiting: ProjectFact[]; quiet: boolean }
+
 /** What moved since the last report (project.reported.snap) and in this run. */
-function movedLines(p: ProjectRec, cur: ProjectSnapshot, prev: ProjectSnapshot | null, list: Change[]): string[] {
+function movedFacts(p: ProjectRec, cur: ProjectSnapshot, prev: ProjectSnapshot | null, list: Change[]): ProjectFact[] {
   const before = new Map((prev && Array.isArray(prev.clubs) ? prev.clubs : []).map((c) => [keyOf(c.n), c.s]));
   const isNew = (c: { n: string }) => before.get(keyOf(c.n)) === undefined;
   const shifted = cur.clubs.filter((c) => !isNew(c) && before.get(keyOf(c.n)) !== c.s);
@@ -362,53 +385,53 @@ function movedLines(p: ProjectRec, cur: ProjectSnapshot, prev: ProjectSnapshot |
   const expired = list.some((x) => x.type === 'expired');
   const webChanged = Boolean(prev) && prev?.w !== cur.w;
   return [
-    ...shifted.map((c) => `${c.n}: ${before.get(keyOf(c.n))} → ${c.s}`),
-    ...(addedCrm ? [`clubs added: ${addedCrm} from the CRM`] : []),
-    ...(addedWeb ? [`clubs added: ${addedWeb} from the web search, each with a source in the project`] : []),
-    ...(webChanged && cur.w === 'failed' ? ['web search for clubs: failed'] : []),
-    ...(webChanged && cur.w === 'done' && !addedWeb ? ['web search for clubs: done, no new club with a source'] : []),
+    ...shifted.map((c): ProjectFact => ({ k: 'club_moved', club: c.n, from: String(before.get(keyOf(c.n))), to: c.s })),
+    ...(addedCrm ? [{ k: 'added_crm', n: addedCrm } as ProjectFact] : []),
+    ...(addedWeb ? [{ k: 'added_web', n: addedWeb } as ProjectFact] : []),
+    ...(webChanged && cur.w === 'failed' ? [{ k: 'web_failed' } as ProjectFact] : []),
+    ...(webChanged && cur.w === 'done' && !addedWeb ? [{ k: 'web_empty' } as ProjectFact] : []),
     ...cur.stages
       .filter((s) => s.s === 'done' && stagesBefore.get(s.k) !== 'done' && (Boolean(prev) || list.some((x) => x.type === 'stage' && x.key === s.k)))
-      .map((s) => `stage ${titles.get(s.k) || s.k}: done`),
-    ...(prev && prev.st && prev.st !== cur.st && !expired ? [`project: ${prev.st} → ${cur.st}`] : []),
-    ...list.flatMap((x) => (x.type === 'touch' && !shiftedKeys.has(keyOf(x.club)) ? [`${x.club}: new contact ${x.channel ? `(${x.channel}) ` : ''}on ${x.at.slice(0, DATE_LEN)}`] : [])),
-    ...list.flatMap((x) => (x.type === 'task_done' && x.club ? [`${x.club}: task done`] : [])),
+      .map((s): ProjectFact => ({ k: 'stage_done', key: s.k, title: titles.get(s.k) || s.k })),
+    ...(prev && prev.st && prev.st !== cur.st && !expired ? [{ k: 'project_status', from: prev.st, to: cur.st } as ProjectFact] : []),
+    ...list.flatMap((x): ProjectFact[] => (x.type === 'touch' && !shiftedKeys.has(keyOf(x.club)) ? [{ k: 'touch', club: x.club, channel: x.channel, date: x.at.slice(0, DATE_LEN) }] : [])),
+    ...list.flatMap((x): ProjectFact[] => (x.type === 'task_done' && x.club ? [{ k: 'task_done', club: x.club }] : [])),
   ];
 }
 
 /** What needs the writer: a paused project, follow-ups opened, answers to log, drafts to send, contacts to find. */
-function waitingLines(p: ProjectRec, cur: ProjectSnapshot, list: Change[]): string[] {
+function waitingFacts(p: ProjectRec, cur: ProjectSnapshot, list: Change[]): ProjectFact[] {
   const clubs = clubsOf(p);
-  const named = (status: string, what: string) => clubs.filter((c) => c.status === status).map((c) => `${c.name}: ${what}`);
+  const named = (status: 'replied' | 'drafted' | 'contact_found'): ProjectFact[] => clubs.filter((c) => c.status === status).map((c) => ({ k: status, club: String(c.name || '') }));
   const open = cur.st === 'active' || list.some((x) => x.type === 'expired');
   const noContact = clubs.filter((c) => c.status === 'candidate').length;
   return [
-    ...list.flatMap((x) => (x.type === 'expired' ? [`project paused after ${x.days} days; "continue" extends it ${EXTEND_DAYS} days`] : [])),
-    ...list.flatMap((x) => (x.type === 'followup' ? [`${x.club}: no answer for ${x.days} days, follow-up task opened for today`] : [])),
+    ...list.flatMap((x): ProjectFact[] => (x.type === 'expired' ? [{ k: 'expired', days: x.days, extend: EXTEND_DAYS }] : [])),
+    ...list.flatMap((x): ProjectFact[] => (x.type === 'followup' ? [{ k: 'followup', club: x.club, days: x.days }] : [])),
     ...(open ? [
-      ...named('replied', 'replied, the answer is not logged yet'),
-      ...named('drafted', 'outreach draft waits to be sent'),
-      ...named('contact_found', 'contact found, no outreach draft yet'),
-      ...(noContact ? [`${plural(noContact, 'club', 'clubs')} without a known contact`] : []),
+      ...named('replied'),
+      ...named('drafted'),
+      ...named('contact_found'),
+      ...(noContact ? [{ k: 'no_contact', n: noContact } as ProjectFact] : []),
     ] : []),
   ];
 }
 
 /**
- * reportLines(project, changes, now) → { moved, waiting, quiet }
+ * reportFacts(project, changes, now) → { moved, waiting, quiet }
  * `project` is the project after projectProgress (next), still carrying the
  * last report's reported.snap; `changes` are that run's changes.
  */
-export function reportLines(project: ProjectRec, changes: Change[] = [], now: Date | number | string = new Date()): ReportLines {
+export function reportFacts(project: ProjectRec, changes: Change[] = [], now: Date | number | string = new Date()): ReportFacts {
   const nowMs = nowMsOf(now);
   const p = project || {};
   const list = Array.isArray(changes) ? changes : [];
   const cur = projectSnapshot(p);
   const snap = p.reported && p.reported.snap;
   const prev: ProjectSnapshot | null = snap && typeof snap === 'object' ? snap : null;
-  const moved = movedLines(p, cur, prev, list);
-  const waiting = waitingLines(p, cur, list);
-  const out = (quiet: boolean, m: string[], w: string[]): ReportLines => ({ moved: m.slice(0, LINES_MAX).map(line), waiting: w.slice(0, LINES_MAX).map(line), quiet });
+  const moved = movedFacts(p, cur, prev, list);
+  const waiting = waitingFacts(p, cur, list);
+  const out = (quiet: boolean, m: ProjectFact[], w: ProjectFact[]): ReportFacts => ({ moved: m.slice(0, LINES_MAX), waiting: w.slice(0, LINES_MAX), quiet });
   if (moved.length || list.some((x) => x.type === 'followup' || x.type === 'expired')) return out(false, moved, waiting);
   // Nothing moved: one note a week at most, and only after a week without a change.
   const lastChange = maxMs(p.lastChangeAt, p.reported && p.reported.at, p.createdAt);
@@ -416,4 +439,118 @@ export function reportLines(project: ProjectRec, changes: Change[] = [], now: Da
   const week = QUIET_NOTE_DAYS * DAY_MS;
   const quietDue = p.status === 'active' && Number.isFinite(lastChange) && nowMs - lastChange >= week && !(nowMs - lastNote < week);
   return quietDue ? out(true, [], waiting) : out(false, [], []);
+}
+
+/**
+ * reportLines(project, changes, now) → { moved, waiting, quiet }
+ * The facts of reportFacts as short English lines: what the briefing model
+ * gets, to put in the writer's language.
+ */
+export function reportLines(project: ProjectRec, changes: Change[] = [], now: Date | number | string = new Date()): ReportLines {
+  const f = reportFacts(project, changes, now);
+  return { moved: f.moved.map((x) => factText(x, 'en')), waiting: f.waiting.map((x) => factText(x, 'en')), quiet: f.quiet };
+}
+
+// The words of the facts. English is the fallback for every language without its own.
+type Lang = 'en' | 'he' | 'ar';
+const FACT_LANGS: readonly Lang[] = ['en', 'he', 'ar'];
+/** The writer's language as factText reads it: he, en or ar; anything else is English. */
+export function factLang(lang: unknown): Lang {
+  const code = String(lang || '').trim().toLowerCase().slice(0, 2);
+  const two = code === 'iw' ? 'he' : code;
+  return (FACT_LANGS as readonly string[]).includes(two) ? two as Lang : 'en';
+}
+const CLUB_STATUS_WORDS: Record<Exclude<Lang, 'en'>, Record<ClubStatus, string>> = {
+  he: { candidate: 'מועמד', contact_found: 'נמצא איש קשר', drafted: 'טיוטה מוכנה', contacted: 'נוצר קשר', replied: 'ענו', interested: 'מעוניינים', declined: 'סירבו', dropped: 'ירד מהרשימה' },
+  ar: { candidate: 'مرشح', contact_found: 'تم العثور على جهة اتصال', drafted: 'المسودة جاهزة', contacted: 'تم التواصل', replied: 'ردّوا', interested: 'مهتمون', declined: 'رفضوا', dropped: 'استُبعد' },
+};
+const PROJECT_STATUS_WORDS: Record<Exclude<Lang, 'en'>, Record<string, string>> = {
+  he: { active: 'פעיל', paused: 'מושהה', done: 'הושלם', cancelled: 'בוטל' },
+  ar: { active: 'نشط', paused: 'متوقف مؤقتًا', done: 'منتهٍ', cancelled: 'ملغى' },
+};
+const STAGE_WORDS: Record<Exclude<Lang, 'en'>, Record<typeof CLUB_SEARCH_STAGES[number], string>> = {
+  he: { clubs: 'מועדונים מתאימים', contacts: 'אנשי קשר', outreach: 'טיוטות פנייה', followup: 'מעקב ותזכורות' },
+  ar: { clubs: 'أندية مناسبة', contacts: 'جهات الاتصال', outreach: 'مسودات التواصل', followup: 'المتابعة والتذكيرات' },
+};
+const CHANNEL_WORDS: Record<Exclude<Lang, 'en'>, Record<string, string>> = {
+  he: { whatsapp: 'וואטסאפ', call: 'שיחה', meeting: 'פגישה', email: 'מייל', other: 'אחר' },
+  ar: { whatsapp: 'واتساب', call: 'مكالمة', meeting: 'اجتماع', email: 'بريد إلكتروني', other: 'أخرى' },
+};
+const QUIET_WORDS: Record<Lang, string> = { en: 'a week without movement', he: 'שבוע בלי תזוזה', ar: 'أسبوع بلا تقدم' };
+/** The weekly "nothing moved" note, in the writer's language. */
+export function quietText(lang?: unknown): string { return QUIET_WORDS[factLang(lang)]; }
+
+const word = (table: Record<string, string>, v: string): string => table[v] || v;
+/** D.M.YYYY from YYYY-MM-DD, as the Hebrew and Arabic briefings write dates. */
+const dmy = (d: string): string => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? `${Number(m[3])}.${Number(m[2])}.${m[1]}` : d; };
+
+function englishText(f: ProjectFact): string {
+  switch (f.k) {
+    case 'club_moved': return `${f.club}: ${f.from} → ${f.to}`;
+    case 'added_crm': return `clubs added: ${f.n} from the CRM`;
+    case 'added_web': return `clubs added: ${f.n} from the web search, each with a source in the project`;
+    case 'web_failed': return 'web search for clubs: failed';
+    case 'web_empty': return 'web search for clubs: done, no new club with a source';
+    case 'stage_done': return `stage ${f.title}: done`;
+    case 'project_status': return `project: ${f.from} → ${f.to}`;
+    case 'touch': return `${f.club}: new contact ${f.channel ? `(${f.channel}) ` : ''}on ${f.date}`;
+    case 'task_done': return `${f.club}: task done`;
+    case 'expired': return `project paused after ${f.days} days; "continue" extends it ${f.extend} days`;
+    case 'followup': return `${f.club}: no answer for ${f.days} days, follow-up task opened for today`;
+    case 'replied': return `${f.club}: replied, the answer is not logged yet`;
+    case 'drafted': return `${f.club}: outreach draft waits to be sent`;
+    case 'contact_found': return `${f.club}: contact found, no outreach draft yet`;
+    case 'no_contact': return `${plural(f.n, 'club', 'clubs')} without a known contact`;
+  }
+}
+
+function hebrewText(f: ProjectFact): string {
+  const st = (v: string) => word(CLUB_STATUS_WORDS.he, v);
+  const stage = (key: string, title: string) => (STAGE_WORDS.he as Record<string, string>)[key] || title;
+  switch (f.k) {
+    case 'club_moved': return `${f.club}: עבר מ"${st(f.from)}" ל"${st(f.to)}"`;
+    case 'added_crm': return f.n === 1 ? 'נוסף מועדון אחד מה-CRM' : `נוספו ${f.n} מועדונים מה-CRM`;
+    case 'added_web': return f.n === 1 ? 'נוסף מועדון אחד מחיפוש ברשת, עם מקור בפרויקט' : `נוספו ${f.n} מועדונים מחיפוש ברשת, לכל אחד מקור בפרויקט`;
+    case 'web_failed': return 'החיפוש ברשת אחר מועדונים נכשל';
+    case 'web_empty': return 'החיפוש ברשת הסתיים, בלי מועדון חדש עם מקור';
+    case 'stage_done': return `השלב "${stage(f.key, f.title)}" הושלם`;
+    case 'project_status': return `הפרויקט עבר מ"${word(PROJECT_STATUS_WORDS.he, f.from)}" ל"${word(PROJECT_STATUS_WORDS.he, f.to)}"`;
+    case 'touch': return `${f.club}: קשר חדש${f.channel ? ` (${word(CHANNEL_WORDS.he, f.channel)})` : ''} ב-${dmy(f.date)}`;
+    case 'task_done': return `${f.club}: המשימה בוצעה`;
+    case 'expired': return `הפרויקט הושהה אחרי ${f.days} ימים; "המשך" מאריך אותו ב-${f.extend} ימים`;
+    case 'followup': return `${f.club}: אין תשובה ${f.days} ימים, נפתחה משימת מעקב להיום`;
+    case 'replied': return `${f.club}: ענו, התשובה עוד לא נרשמה`;
+    case 'drafted': return `${f.club}: טיוטת פנייה מחכה לשליחה`;
+    case 'contact_found': return `${f.club}: נמצא איש קשר, אין עדיין טיוטת פנייה`;
+    case 'no_contact': return f.n === 1 ? 'מועדון אחד בלי איש קשר ידוע' : `${f.n} מועדונים בלי איש קשר ידוע`;
+  }
+}
+
+function arabicText(f: ProjectFact): string {
+  const st = (v: string) => word(CLUB_STATUS_WORDS.ar, v);
+  const stage = (key: string, title: string) => (STAGE_WORDS.ar as Record<string, string>)[key] || title;
+  switch (f.k) {
+    case 'club_moved': return `${f.club}: انتقل من "${st(f.from)}" إلى "${st(f.to)}"`;
+    case 'added_crm': return f.n === 1 ? 'أُضيف نادٍ واحد من CRM' : `أُضيفت ${f.n} أندية من CRM`;
+    case 'added_web': return f.n === 1 ? 'أُضيف نادٍ واحد من البحث على الويب، مع مصدر في المشروع' : `أُضيفت ${f.n} أندية من البحث على الويب، لكل منها مصدر في المشروع`;
+    case 'web_failed': return 'فشل البحث عن أندية على الويب';
+    case 'web_empty': return 'انتهى البحث على الويب، دون نادٍ جديد له مصدر';
+    case 'stage_done': return `اكتملت مرحلة "${stage(f.key, f.title)}"`;
+    case 'project_status': return `المشروع انتقل من "${word(PROJECT_STATUS_WORDS.ar, f.from)}" إلى "${word(PROJECT_STATUS_WORDS.ar, f.to)}"`;
+    case 'touch': return `${f.club}: تواصل جديد${f.channel ? ` (${word(CHANNEL_WORDS.ar, f.channel)})` : ''} في ${dmy(f.date)}`;
+    case 'task_done': return `${f.club}: أُنجزت المهمة`;
+    case 'expired': return `توقف المشروع مؤقتًا بعد ${f.days} يومًا؛ "متابعة" تمدده ${f.extend} يومًا`;
+    case 'followup': return `${f.club}: لا رد منذ ${f.days} يومًا، فُتحت مهمة متابعة لليوم`;
+    case 'replied': return `${f.club}: ردّوا، ولم يُسجَّل الرد بعد`;
+    case 'drafted': return `${f.club}: مسودة التواصل بانتظار الإرسال`;
+    case 'contact_found': return `${f.club}: تم العثور على جهة اتصال، ولا توجد مسودة تواصل بعد`;
+    case 'no_contact': return f.n === 1 ? 'نادٍ واحد بلا جهة اتصال معروفة' : `${f.n} أندية بلا جهة اتصال معروفة`;
+  }
+}
+
+/** One fact in words, in the writer's language (he, en, ar; English for any other). */
+export function factText(fact: ProjectFact, lang?: unknown): string {
+  const l = factLang(lang);
+  const text = l === 'he' ? hebrewText(fact) : l === 'ar' ? arabicText(fact) : englishText(fact);
+  return line(String(text || ''));
 }

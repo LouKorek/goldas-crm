@@ -44,15 +44,15 @@
 // deleted here as soon as it was read. Nothing in this module logs a
 // transcript; errors are logged by their reason code only.
 //
-// CALLS_READY switches all of it on (the wave 3 merge does). While it is false
+// CALLS_READY switches all of it on (on since the wave 3 merge). Set to false,
 // no audio type is taken, nothing is a recording and intake() lets every
 // message through as it was (a voice note stays a voice note).
 const cost = require('./golda-cost.js');
 const speech = require('./golda-speech.js');
 const { sessionKey } = require('./golda-identity.js');
-const { israelDate } = require('@goldas/domain');
+const { israelDate, GOLDA_AUDIO_TYPES } = require('@goldas/domain');
 
-const CALLS_READY = false;
+const CALLS_READY = true;
 
 const LIMITS = { bytes: 14 * 1024 * 1024, minutes: 90, perWriterPerDay: 6, timeoutMs: 8 * 60 * 1000 };
 
@@ -84,9 +84,13 @@ const GEMINI_TYPES = {
   'audio/flac': 'audio/flac', 'audio/x-flac': 'audio/flac',
   'audio/webm': 'audio/webm', 'audio/aiff': 'audio/aiff', 'audio/x-aiff': 'audio/aiff',
 };
-// What the app's attach input and its server check take (lib/golda-worker.js APP_FILE_TYPES).
-const APP_AUDIO_TYPES = ['audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/aac', 'audio/ogg', 'audio/opus',
-  'audio/wav', 'audio/x-wav', 'audio/webm', 'audio/flac'];
+// What the app's attach input and its server check take (lib/golda-worker.js APP_FILE_TYPES):
+// the one list of the domain package, which apps/web/src/data/golda.js offers too.
+const APP_AUDIO_TYPES = [...GOLDA_AUDIO_TYPES];
+{
+  const unread = APP_AUDIO_TYPES.filter((t) => !GEMINI_TYPES[t]);
+  if (unread.length) throw new Error(`golda-recording: the app offers a type the engine does not read: ${unread.join(', ')}`);
+}
 const AUDIO_TYPES = CALLS_READY ? APP_AUDIO_TYPES : [];
 
 const LANG_NAMES = { he: 'Hebrew', en: 'English', ar: 'Arabic' };

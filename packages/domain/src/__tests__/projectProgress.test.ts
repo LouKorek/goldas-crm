@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   projectProgress, reportLines, projectHash, projectSnapshot, toMs, FOLLOW_LIMITS,
+  reportFacts, factText, factLang, quietText, type ProjectFact,
   type ProjectRec, type ContactRec, type TaskRec, type DealRec,
 } from '../engines/projectProgress';
+import { PROJECT_LIMITS, EXTEND_DAYS, stagePassedByClubs, applyUpdate } from '../engines/projects';
+import { type Project } from '../schemas';
 
 // Invented people and clubs only. 10:00 in Israel on 2 Dec 2026.
 const NOW = new Date('2026-12-02T08:00:00Z');
@@ -128,6 +131,30 @@ describe('projectProgress: the stages', () => {
     expect(r.next.stages![0].status).toBe('doing');
   });
 
+  it('the follow-up stage is done once every club still on the list answered (declined counts), as the writer\'s own update does', () => {
+    const p = project({ stages: [
+      { key: 'clubs', title: 'Suitable clubs', status: 'done', doneAt: daysAgo(D.ten) },
+      { key: 'contacts', title: 'Contacts', status: 'done', doneAt: daysAgo(D.ten) },
+      { key: 'outreach', title: 'Outreach drafts', status: 'done', doneAt: daysAgo(D.five) },
+      { key: 'followup', title: 'Follow-up', status: 'doing', doneAt: null },
+    ], clubs: [
+      { name: 'Apollon Testa', clubId: 'c-apo', source: 'crm', status: 'declined', contactId: 'k1' },
+      { name: 'Omonia Exempla', clubId: 'c-omo', source: 'crm', status: 'replied', contactId: 'k2' },
+      { name: 'Anorthosis Fictiva', clubId: '', source: 'web', status: 'dropped' },
+    ] });
+    const r = projectProgress(p, {}, NOW);
+    expect(r.next.stages!.map((s) => s.status)).toEqual(['done', 'done', 'done', 'done']);
+    expect(r.changes).toContainEqual({ type: 'stage', key: 'followup', title: 'Follow-up', from: 'doing', to: 'done' });
+    // The writer's path (applyUpdate) agrees on the same clubs.
+    expect(stagePassedByClubs('followup', p.clubs)).toBe(true);
+    // One club still waiting for an answer keeps the follow-up open.
+    const waiting = project({ ...p, clubs: [...p.clubs!.slice(0, 2), { name: 'Pafos Imaginary', source: 'crm', status: 'contacted', contactId: 'k3', lastTouchAt: daysAgo(1) }] });
+    expect(projectProgress(waiting, {}, NOW).next.stages![3].status).toBe('doing');
+    // Every club declined: every stage is passed, as in applyUpdate.
+    const allNo = project({ clubs: [{ name: 'Apollon Testa', clubId: 'c-apo', source: 'crm', status: 'declined' }] });
+    expect(projectProgress(allNo, {}, NOW).next.stages!.map((s) => s.status)).toEqual(['done', 'done', 'done', 'done']);
+  });
+
   it('a project task with a stageKey done → that stage done (custom project)', () => {
     const p = project({ kind: 'custom', clubs: [], stages: [
       { key: 's1', title: 'Collect videos', status: 'doing', doneAt: null },
@@ -203,6 +230,28 @@ describe('projectProgress: lifetime and hash', () => {
     expect(after.expired).toBe(false);
   });
 
+  it('"continue" after the lifetime ran out gives 30 more days, so the next morning does not pause it again', () => {
+    const p = project({ createdAt: daysAgo(LIFE), expiresAt: daysAgo(0) });
+    const paused = projectProgress(p, {}, NOW).next;
+    expect(paused).toMatchObject({ status: 'paused', pausedReason: 'expired' });
+    // The writer says "continue" (project_update or the app's button) with no extendDays.
+    const resumed = applyUpdate(paused as unknown as Project, { type: 'status', status: 'active', by: 'writer@example.test' }, NOW) as Project & { pausedReason?: unknown };
+    expect(resumed.status).toBe('active');
+    expect(resumed.expiresAt).toBe(new Date(NOW.getTime() + EXTEND_DAYS * DAY).toISOString());
+    expect(resumed.pausedReason).toBeNull();
+    const nextMorning = projectProgress(resumed as unknown as ProjectRec, {}, new Date(NOW.getTime() + DAY));
+    expect(nextMorning.expired).toBe(false);
+    expect(nextMorning.next.status).toBe('active');
+    // A pause the writer asked for (not the lifetime) keeps its date when it goes on.
+    const own = applyUpdate(applyUpdate(project() as unknown as Project, { type: 'status', status: 'paused' }, NOW), { type: 'status', status: 'active' }, NOW);
+    expect(own.expiresAt).toBe(project().expiresAt);
+  });
+
+  it('the follow-up numbers are the projects\' own (PROJECT_LIMITS), one source', () => {
+    expect(FOLLOW_LIMITS).toEqual({ followTasksPerDay: PROJECT_LIMITS.followTasksPerDay, followAfterDays: PROJECT_LIMITS.followAfterDays,
+      quietNoteDays: PROJECT_LIMITS.quietNoteDays, lifetimeDays: PROJECT_LIMITS.lifetimeDays, extendDays: EXTEND_DAYS });
+  });
+
   it('the hash is stable when nothing changed, and changes when something did', () => {
     const p = project();
     const a = projectProgress(p, {}, NOW);
@@ -232,7 +281,9 @@ describe('reportLines', () => {
   it('first report: the clubs it starts with, and what waits for the writer', () => {
     const r = projectProgress(project(), {}, NOW);
     const lines = reportLines(r.next, r.changes, NOW);
-    expect(lines.moved).toEqual(expect.arrayContaining(['clubs added: 2 from the CRM', 'clubs added: 1 from the web search, each with a source in the project', 'stage Suitable clubs: done']));
+    expect(lines.moved).toEqual(['clubs added: 2 from the CRM', 'clubs added: 1 from the web search, each with a source in the project']);
+    // No club has a contact yet, so no stage is done (the one rule of engines/projects: stagePassedByClubs).
+    expect(r.next.stages!.map((s) => s.status)).toEqual(['doing', 'todo', 'todo', 'todo']);
     expect(lines.waiting).toContain('3 clubs without a known contact');
     expect(lines.quiet).toBe(false);
   });
@@ -292,5 +343,56 @@ describe('reportLines', () => {
     expect(lines.moved).toHaveLength(LINES_MAX);
     expect(lines.waiting).toHaveLength(LINES_MAX);
     expect(Math.max(...lines.moved.map((l) => l.length))).toBe(LINE_MAX);
+  });
+});
+
+describe('factText: the report facts in the writer\'s language', () => {
+  const facts: ProjectFact[] = [
+    { k: 'club_moved', club: 'Apollon Testa', from: 'candidate', to: 'contacted' },
+    { k: 'added_crm', n: 2 }, { k: 'added_web', n: 1 }, { k: 'web_failed' }, { k: 'web_empty' },
+    { k: 'stage_done', key: 'clubs', title: 'Suitable clubs' }, { k: 'stage_done', key: 's1', title: 'Medical check' },
+    { k: 'project_status', from: 'active', to: 'done' },
+    { k: 'touch', club: 'Omonia Exempla', channel: 'whatsapp', date: '2026-12-01' },
+    { k: 'task_done', club: 'Omonia Exempla' }, { k: 'expired', days: 45, extend: 30 },
+    { k: 'followup', club: 'Apollon Testa', days: 7 }, { k: 'replied', club: 'A' }, { k: 'drafted', club: 'B' },
+    { k: 'contact_found', club: 'C' }, { k: 'no_contact', n: 1 }, { k: 'no_contact', n: 3 },
+  ];
+  it('English is the same line reportLines gives the model', () => {
+    expect(factText(facts[0], 'en')).toBe('Apollon Testa: candidate → contacted');
+    expect(factText(facts[10], 'en')).toBe('project paused after 45 days; "continue" extends it 30 days');
+    expect(factText(facts[15], 'en')).toBe('1 club without a known contact');
+  });
+  it('Hebrew and Arabic: every fact has its own words, no English left but names', () => {
+    for (const lang of ['he', 'ar']) {
+      for (const f of facts) {
+        const text = factText(f, lang);
+        expect(text.length).toBeGreaterThan(0);
+        const words = text.replace(/Apollon Testa|Omonia Exempla|Medical check|CRM|\b[ABC]\b/g, '');
+        expect(words, `${lang} ${f.k}: ${text}`).not.toMatch(/[A-Za-z]{3,}/);
+      }
+    }
+    expect(factText(facts[0], 'he')).toBe('Apollon Testa: עבר מ"מועמד" ל"נוצר קשר"');
+    expect(factText(facts[5], 'he')).toBe('השלב "מועדונים מתאימים" הושלם');
+    expect(factText(facts[6], 'he')).toBe('השלב "Medical check" הושלם');      // the writer's own title stays
+    expect(factText(facts[8], 'he')).toBe('Omonia Exempla: קשר חדש (וואטסאפ) ב-1.12.2026');
+    expect(factText(facts[5], 'ar')).toBe('اكتملت مرحلة "أندية مناسبة"');
+  });
+  it('any other language is English; iw is Hebrew', () => {
+    expect(factLang('el')).toBe('en');
+    expect(factLang(undefined)).toBe('en');
+    expect(factLang('iw')).toBe('he');
+    expect(factLang('he-IL')).toBe('he');
+    expect(factText(facts[1], 'fr')).toBe('clubs added: 2 from the CRM');
+    expect(quietText('he')).toBe('שבוע בלי תזוזה');
+    expect(quietText('de')).toBe('a week without movement');
+  });
+  it('reportLines is reportFacts in English', () => {
+    const p = project({ clubs: [{ name: 'Apollon Testa', source: 'crm', status: 'contacted' }, { name: 'Omonia Exempla', source: 'crm', status: 'drafted' }], reported: { snap: { st: 'active', w: 'none', clubs: [{ n: 'Apollon Testa', s: 'candidate', src: 'crm' }], stages: [] } } });
+    const f = reportFacts(p, [], NOW);
+    const l = reportLines(p, [], NOW);
+    expect(l.moved).toEqual(f.moved.map((x) => factText(x, 'en')));
+    expect(l.waiting).toEqual(f.waiting.map((x) => factText(x, 'en')));
+    expect(l.moved).toContain('Apollon Testa: candidate → contacted');
+    expect(l.waiting).toContain('Omonia Exempla: outreach draft waits to be sent');
   });
 });

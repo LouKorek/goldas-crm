@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { listenCollection, PATHS, renameFile, updateDoc_ } from 'lib/db';
 import { listenPlayers } from 'data/players';
 import { listenDeals } from 'data/deals';
-import { listenInteractions, addInteraction } from 'data/interactions';
+import { listenInteractions, addInteraction, kindLabel } from 'data/interactions';
 import { calcAge, fmtDate } from 'lib/constants';
 import { daysAway } from 'lib/alerts';
 import { useRole } from 'lib/roleContext';
@@ -31,10 +31,6 @@ const DaysLeft = ({ date, label }) => {
 };
 
 const Card = PlayerCard;
-
-// The timeline's kind of entry (INTERACTION_KINDS in @goldas/domain), as its label key.
-const KIND_LABEL = { note: 'Note', call: 'Call', meeting: 'Meeting', message: 'Message', stage_change: 'Stage change', promotion: 'Promotion', system: 'System' };
-const kindLabel = (k) => t(KIND_LABEL[k] || k);
 
 // Youth age group, read-only like every other fact: the cohort default (IFA
 // rule, season from July 1 — so it rolls over by itself each season) or this

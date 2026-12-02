@@ -1,7 +1,7 @@
 // Golda's morning briefing and her urgent alerts, as WhatsApp text. Built
 // from the same alerts engine the Home screen, Notifications and the daily
 // email use, so everyone reads the same facts; no model call is needed.
-const { israelDate, addDays } = require('@goldas/domain');
+const { israelDate, addDays, factText, quietText } = require('@goldas/domain');
 
 const fmtDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? `${m[3]}/${m[2]}` : String(s || ''); };
 const APP = 'https://goldas-crm.netlify.app';
@@ -24,15 +24,28 @@ const ORDER = ['job_failed', 'payment_late', 'sync_mismatch', 'deal_stale', 'con
 
 const line = (a) => `• ${a.subject.name}: ${a.proof.he}${a.dueDate && a.type !== 'birthday' ? ` (${fmtDate(a.dueDate)})` : ''}`;
 
+/** A project's lines in the writer's language: its facts when it carries them, else its lines as they are. */
+function projectLines(p, lang) {
+  const f = p && p.facts;
+  if (f && (Array.isArray(f.moved) || Array.isArray(f.waiting))) {
+    return [...(f.moved || []), ...(f.waiting || [])].map((x) => { try { return factText(x, lang); } catch { return ''; } }).filter(Boolean);
+  }
+  return [...(p.moved || []), ...(p.waiting || [])];
+}
+
 /**
- * buildBriefing({ name, alerts, games, goldaActions, projects, now })
+ * buildBriefing({ name, alerts, games, goldaActions, projects, now, lang })
  *   alerts        the engine's alert list (matches included; they go under "today")
  *   games         [{ date, time, title, sub }] today's matches and trainings, sorted
  *   goldaActions  how many changes Golda made in the last 24 hours
- *   projects      [{ id, title, moved[], waiting[], quiet }] the person's projects with
- *                 something to say (lib/golda-project-run.js forBriefing); no section when empty
+ *   projects      [{ id, title, moved[], waiting[], quiet, facts }] the person's projects with
+ *                 something to say (lib/golda-project-run.js forBriefing); no section when empty.
+ *                 moved/waiting are English lines for the model; this template has no model, so it
+ *                 puts facts { moved[], waiting[] } in the writer's language (factText), and falls
+ *                 back to the lines only for a project that carries no facts.
+ *   lang          the writer's language for those facts (he, en, ar; English for any other); 'he' by default
  */
-function buildBriefing({ name = 'לו', alerts = [], games = [], goldaActions = 0, projects = [], now = new Date() }) {
+function buildBriefing({ name = 'לו', alerts = [], games = [], goldaActions = 0, projects = [], now = new Date(), lang = 'he' }) {
   const today = israelDate(now);
   const out = [`*בוקר טוב, ${name}* ☀️ ${fmtDate(today)}`];
   const todays = games.filter((g) => g.date === today);
@@ -58,8 +71,8 @@ function buildBriefing({ name = 'לו', alerts = [], games = [], goldaActions = 
     out.push('', '*פרויקטים:*');
     for (const p of told.slice(0, 6)) {
       out.push(`_${p.title}_`);
-      for (const l of [...(p.moved || []), ...(p.waiting || [])].slice(0, 6)) out.push(`• ${l}`);
-      if (p.quiet && !(p.moved || []).length && !(p.waiting || []).length) out.push('• שבוע בלי תזוזה');
+      for (const l of projectLines(p, lang).slice(0, 6)) out.push(`• ${l}`);
+      if (p.quiet && !(p.moved || []).length && !(p.waiting || []).length) out.push(`• ${quietText(lang)}`);
     }
   }
   out.push('', goldaActions ? `ב-24 השעות האחרונות ביצעתי ${goldaActions === 1 ? 'שינוי אחד' : `${goldaActions} שינויים`} במערכת.` : 'ב-24 השעות האחרונות לא ביצעתי שינויים במערכת.');

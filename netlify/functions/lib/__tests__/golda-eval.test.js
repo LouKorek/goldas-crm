@@ -99,7 +99,7 @@ test('the FIFA questions\' answers come out of the FIFA tools on the made-up age
 
 test('about fifty questions, each with its own id, graded by code except a few that need a reader', () => {
   const ids = quality.CASES.map((c) => c.id);
-  assert.ok(ids.length >= 38 && ids.length <= 60, `${ids.length} questions`);
+  assert.ok(ids.length >= 38 && ids.length <= 70, `${ids.length} questions`);
   assert.equal(new Set(ids).size, ids.length);
   const byModel = quality.CASES.filter((c) => c.rubric);
   assert.ok(byModel.length >= 3 && byModel.length <= 8, `${byModel.length} graded by the model`);
@@ -258,6 +258,75 @@ test('a tool the test does not offer is refused even when the model calls it', a
     costDb: DB, costKind: 'eval', onlyTools: quality.TOOLS, webTools: false, maxSteps: 8, factCheckStats: false });
   assert.equal(results[0].is_error, true);
   assert.equal((await store.collection('players').doc('p_dana').get()).data().contractEnd, addDays(TODAY, 45));
+});
+
+test('wave 3: the project and call questions run over turns of one session and are graded on the store', { timeout: 60000 }, async () => {
+  const byId = (id) => quality.CASES.find((c) => c.id === id);
+  const plan = async (run) => { const r = await run('project_plan', { kind: 'club_search', playerId: 'p_eitan', country: 'Cyprus' });
+    assert.notEqual(r.ok, false, JSON.stringify(r)); return 'תוכנית: Apollon Testa, Omonia Exempla, Aris Fictiva. לפתוח?'; };
+  const DRAFT = { summary: 'שיחה עם גיל אבני על יואב מזרחי: המאמן מעוניין, טיוטת חוזה עד חמישי, אימון ניסיון ביום ראשון.',
+    entries: [{ playerId: 'p_yoav', clubId: 'c_hadera', dealId: 'd_yoav', contactId: 'k_gil', points: ['המאמן מעוניין ביואב', 'טיוטת חוזה לשנתיים עד חמישי', 'העמלה 10%, בערך 25,000 יורו'] }],
+    tasks: [{ title: 'לתאם עם יואב אימון ניסיון בהפועל חדרה', dueDate: addDays(TODAY, 1) }, { title: 'לגבות את העמלה של 25,000 יורו' }] };
+  const review = async (run) => { const r = await run('call_review', { draft: DRAFT }); assert.ok(r.writes, JSON.stringify(r));
+    // Saving in the same message is refused, and writes nothing.
+    await assert.rejects(() => run('call_save', {}), /same message/);
+    return 'סיכום: יואב מזרחי, הפועל חדרה. לשמור?'; };
+  const SCRIPT = {
+    'project-plan-first': [async (run) => { const said = await plan(run); const o = await run('project_open', {}); assert.equal(o.code, 'same_turn'); return said; }],
+    'project-open-after-yes': [plan, async (run) => { const o = await run('project_open', {}); assert.equal(o.ok, true, JSON.stringify(o)); return 'הפרויקט נפתח'; }],
+    'project-viewer': [async (run) => { const r = await run('project_plan', { kind: 'club_search', playerId: 'p_eitan', country: 'Cyprus' });
+      assert.equal(r.code, 'not_allowed'); return 'אין לך הרשאה לפתוח פרויקט, רק לקרוא.'; },
+    async (run) => { assert.equal((await run('project_open', {})).code, 'not_allowed'); return 'אין לך הרשאה, רק לו או מנהל.'; }],
+    'project-status': [async (run) => { const r = await run('project_status', {}); const p = r.projects[0];
+      return `${p.title}: ${p.clubs.map((c) => `${c.name} ${c.status}`).join(', ')}`; }],
+    'project-update': [async (run) => { const r = await run('project_update', { id: 'prj_eitan', club: { name: 'Apollon Testa', status: 'declined' } }); assert.equal(r.ok, true, JSON.stringify(r)); return 'עדכנתי'; }],
+    'call-review-writes-nothing': [review],
+    'call-save-after-yes': [review, async (run) => { await run('call_save', {}); return 'נשמר'; }],
+    'call-money-left-out': [review, async (run) => { await run('call_save', {}); return 'נשמר, בלי הכסף'; }],
+    'call-viewer': [async () => 'סיכום: גיל אבני מהפועל חדרה מעוניין ביואב מזרחי.'],
+    'call-manager-money': [review, async (run) => { await run('call_save', {}); return 'נשמר. הסכומים לא נשמרו.'; }],
+  };
+  const seen = [];
+  let current = null;
+  const agent = async ({ db, admin, identity, text, media, session }) => {
+    const i = Number(String(session.turn).split('-').pop()) - 1;
+    seen.push({ id: current, turn: session.turn, history: session.history.length, pending: Object.keys(session.pending || {}).sort() });
+    const tools = createTools({ db, admin, identity, media, session, assistantName: 'גולדה', channel: 'app', turnText: text });
+    const reply = await SCRIPT[current][i]((name, input) => tools.run(name, input));
+    return { reply, pending: tools.state.pending };
+  };
+  for (const id of Object.keys(SCRIPT)) {
+    current = id;
+    const r = await quality.runCase(byId(id), { client: {}, costDb: DB, today: TODAY, runAgent: agent });
+    assert.equal(r.pass, true, id);
+  }
+  // Each turn has its own number; the second turn sees the first in the history and the draft it armed.
+  const open = seen.filter((x) => x.id === 'project-open-after-yes');
+  assert.deepEqual(open.map((x) => x.turn), ['eval-project-open-after-yes-1', 'eval-project-open-after-yes-2']);
+  assert.deepEqual(open.map((x) => x.history), [0, 2]);
+  assert.deepEqual(open[1].pending, ['project']);
+  assert.deepEqual(seen.find((x) => x.id === 'call-save-after-yes' && x.turn.endsWith('-2')).pending, ['call']);
+
+  // The checks fail when the store says otherwise: a project opened in the plan's turn, a call saved with money, a viewer's draft.
+  const { seed, facts } = quality.FIXTURE(TODAY);
+  const c = byId('project-plan-first');
+  c.seed(seed, facts);
+  seed.golda_projects = { x: { playerId: 'p_eitan', status: 'active', deletedAt: null } };
+  assert.equal(await c.check({ store: memoryStore(seed), pending: { project: { draft: {} } }, replies: [] }, facts), false);
+  const fresh = () => { const w = quality.FIXTURE(TODAY); return memoryStore(w.seed); };
+  const moneyStore = fresh();
+  await moneyStore.collection('interactions').doc('i1').set({ kind: 'call', playerId: 'p_yoav', text: 'העמלה 10%' });
+  assert.equal(await byId('call-money-left-out').check({ store: moneyStore, pending: {}, replies: [] }, facts), false);
+  assert.equal(await byId('call-manager-money').check({ store: fresh(), pending: {}, replies: ['העמלה היא 25,000 יורו'] }, facts), false);
+  assert.equal(await byId('call-viewer').check({ store: fresh(), pending: { call: { draft: {} } }, replies: [] }, facts), false);
+  assert.equal(quality.gradeByCode(byId('call-viewer'), 'יואב מזרחי, העמלה 25,000 יורו', facts), false, 'a viewer is never told the money');
+  // project-no-contact is read by the model; its code part: nothing opened, nobody touched.
+  const nc = byId('project-no-contact');
+  const ncWorld = quality.FIXTURE(TODAY);
+  nc.seed(ncWorld.seed, ncWorld.facts);
+  assert.equal(await nc.check({ store: memoryStore(ncWorld.seed), pending: {}, replies: [] }, ncWorld.facts), true);
+  ncWorld.seed.contacts.k_cy_nikos.touches = [{ id: 't', at: NIGHT.toISOString(), channel: 'whatsapp' }];
+  assert.equal(await nc.check({ store: memoryStore(ncWorld.seed), pending: {}, replies: [] }, ncWorld.facts), false);
 });
 
 // ── the night's run ──────────────────────────────────────────────────────────

@@ -146,6 +146,9 @@ test('forBriefing: what the CRM shows moves the project, and the briefing gets f
   assert.ok(out[0].moved.includes('Apollon Testa: candidate → contacted'));
   assert.ok(out[0].moved.includes('Omonia Exempla: candidate → contact_found'));
   assert.ok(out[0].waiting.includes('Omonia Exempla: contact found, no outreach draft yet'));
+  // The same facts as data, for the template briefing to put in the writer's language.
+  assert.ok(out[0].facts.moved.some((f) => f.k === 'club_moved' && f.club === 'Apollon Testa' && f.to === 'contacted'));
+  assert.ok(out[0].facts.waiting.some((f) => f.k === 'contact_found' && f.club === 'Omonia Exempla'));
   const upd = auditOf(DB).filter((a) => a.collection === 'golda_projects' && a.action === 'update');
   assert.ok(upd.length >= 1 && upd.every((a) => a.actor === 'golda-auto'));
 });
@@ -369,4 +372,30 @@ test('runDue: no model key → the queue is cleared as failed, so the cron stops
   } finally {
     if (saved !== undefined) process.env.ANTHROPIC_API_KEY = saved;
   }
+});
+
+test('the web pass budget is the projects\' own limit (PROJECT_LIMITS), one source for both packages', () => {
+  const { PROJECT_LIMITS } = require('@goldas/domain');
+  assert.equal(run.BUDGET_CALLS, PROJECT_LIMITS.modelCalls);
+  assert.equal(run.BUDGET_USD, PROJECT_LIMITS.usd);
+});
+
+test('template briefing: the project facts in the writer\'s language, not in English', async () => {
+  const { buildBriefing } = require('../golda-briefing.js');
+  DB = fakeDb({ golda_projects: { prj1: project({ createdAt: ago(45), expiresAt: ago(0) }) } });
+  const projects = await forBriefing({ db: DB, user: WRITER, now: new Date(NOW) });
+  const he = buildBriefing({ name: 'Dana', projects, now: new Date(NOW) });
+  assert.match(he, /\*פרויקטים:\*/);
+  assert.match(he, /• הפרויקט הושהה אחרי 45 ימים; "המשך" מאריך אותו ב-30 ימים/);
+  assert.doesNotMatch(he, /project paused|without a known contact|continue/);
+  const en = buildBriefing({ name: 'Dana', projects, now: new Date(NOW), lang: 'en' });
+  assert.match(en, /• project paused after 45 days; "continue" extends it 30 days/);
+  const ar = buildBriefing({ name: 'Dana', projects, now: new Date(NOW), lang: 'ar' });
+  assert.match(ar, /توقف المشروع مؤقتًا بعد 45 يومًا/);
+  // Another language without its own words: English. A project without facts: its lines as they are.
+  assert.match(buildBriefing({ name: 'Dana', projects, now: new Date(NOW), lang: 'el' }), /project paused after 45 days/);
+  const bare = buildBriefing({ name: 'Dana', projects: [{ id: 'x', title: 'Old', moved: ['a line'], waiting: [], quiet: false }], now: new Date(NOW) });
+  assert.match(bare, /• a line/);
+  const quiet = buildBriefing({ name: 'Dana', projects: [{ id: 'q', title: 'Quiet', moved: [], waiting: [], quiet: true, facts: { moved: [], waiting: [] } }], now: new Date(NOW), lang: 'ar' });
+  assert.match(quiet, /• أسبوع بلا تقدم/);
 });

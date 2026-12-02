@@ -11,7 +11,7 @@ stubFirestore();
 const projects = require('../golda-projects.js');
 const { hasMoney, PROJECT_LIMITS } = require('@goldas/domain');
 
-// The registry, switched on with this package only (the real lib/golda-work.js stays off).
+// A registry with this package only, so these tests do not depend on the calls module (the real lib/golda-work.js is on since the wave 3 merge).
 const registry = {
   WORK_READY: true, WORK_TOOL_DEFS: projects.TOOL_DEFS, WORK_READ_TOOLS: projects.READ, WORK_TOOL_ACTION: projects.ACTIONS,
   workTools: (ctx) => projects.tools(ctx), workSection: (role, channel) => projects.section(role, channel), MODULES: [projects],
@@ -387,6 +387,28 @@ test('setStatus: audited, refuses a viewer, a bad status, a closed project and a
   assert.equal((await projects.setStatus(db, { id: 'g1', status: 'active', who: DANI, audit })).code, 'limit_writer');
   await projects.setStatus(db, { id: 'o1', status: 'cancelled', who: DANI, audit });
   assert.equal((await projects.setStatus(db, { id: 'o1', status: 'active', who: DANI, audit })).code, 'closed');
+});
+
+test('"continue" on a project the follow-up paused at the end of its life: 30 more days, from the app and from Golda', async () => {
+  // Paused by lib/golda-project-run.js (engines/projectProgress): status paused, pausedReason expired.
+  const ran = { kind: 'custom', title: 'A', owner: 'dani@x.com', status: 'paused', pausedReason: 'expired', pausedAt: '2026-12-01T05:00:00.000Z',
+    playerId: 'p1', log: [], stages: [], clubs: [], expiresAt: '2026-12-01T05:00:00.000Z' };
+  const now = new Date('2026-12-02T08:00:00.000Z');
+  const in30 = '2027-01-01T08:00:00.000Z';
+  const db = world({ golda_projects: { g1: { ...ran }, g2: { ...ran } } });
+  const audited = [];
+  const out = await projects.setStatus(db, { id: 'g1', status: 'active', who: DANI, audit: async (e) => { audited.push(e); }, now });
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(db.read('golda_projects', 'g1').expiresAt, in30, 'the app\'s Continue gives 30 more days');
+  assert.equal(db.read('golda_projects', 'g1').pausedReason, null);
+  assert.equal(out.project.expiresAt, in30);
+  assert.equal(audited[0].before.expiresAt, ran.expiresAt, 'the old date is kept for undo');
+  // Golda's project_update with status active and no extend: the same 30 days.
+  const t = tools(db, DANI, 5);
+  const r = await t.run('project_update', { id: 'g2', status: 'active' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(Date.parse(db.read('golda_projects', 'g2').expiresAt) > Date.now() + 29 * 86400000, 'past the next morning\'s check');
+  assert.equal(db.read('golda_projects', 'g2').pausedReason, null);
 });
 
 // ── the golda-projects function ──

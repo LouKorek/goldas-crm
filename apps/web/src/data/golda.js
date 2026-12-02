@@ -5,6 +5,7 @@ import { collection, doc, onSnapshot, query, where, updateDoc, deleteField, serv
 import { db } from 'lib/firebase';
 import { SOFT_DELETE, canEditNow, currentUserMeta, PATHS, updateUserPrefs, uploadFile } from 'lib/db';
 import { callFunctionJson } from 'lib/api';
+import { GOLDA_AUDIO_TYPES, GOLDA_AUDIO_EXT } from '@goldas/domain';
 
 // Golda's old collection names map onto where the records live now.
 export const PHYSICAL = { pipeline_men: 'players', pipeline_women: 'players', pipeline_youth: 'players', pipeline_jewish: 'players' };
@@ -57,10 +58,10 @@ export const sendToGolda = async (text, fileId = null) => {
 export const GOLDA_FILE_MAX = 15 * 1024 * 1024;
 export const GOLDA_AUDIO_MAX = 14 * 1024 * 1024;
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-export const GOLDA_AUDIO_TYPES = ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/ogg', 'audio/opus', 'audio/wav', 'audio/x-wav', 'audio/webm', 'audio/amr', 'audio/3gpp'];
+// The audio types are the domain's one list (GOLDA_AUDIO_TYPES), the same the server takes.
 export const GOLDA_FILE_TYPES = ['application/pdf', DOCX, 'image/jpeg', 'image/png', 'image/webp', 'image/gif', ...GOLDA_AUDIO_TYPES];
 // A phone or a browser may send a recording with no type, or a name only: the type its ending means.
-const BY_EXT = { pdf: 'application/pdf', docx: DOCX, mp3: 'audio/mpeg', m4a: 'audio/x-m4a', mp4: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/opus', wav: 'audio/wav', webm: 'audio/webm', amr: 'audio/amr', '3gp': 'audio/3gpp' };
+const BY_EXT = { pdf: 'application/pdf', docx: DOCX, ...GOLDA_AUDIO_EXT };
 export const GOLDA_FILE_ACCEPT = [...GOLDA_FILE_TYPES, ...Object.keys(BY_EXT).map((e) => `.${e}`)].join(',');
 const typeOf = (file) => {
   const type = String(file?.type || '').toLowerCase();

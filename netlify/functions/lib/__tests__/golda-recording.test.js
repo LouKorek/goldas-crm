@@ -51,9 +51,10 @@ test('isRecording: a file, a forward or a long one is a recording; a short voice
     ['a call recording already turned into words', { type: 'audio' }, { transcript: 'x' }, false],
   ];
   for (const [what, msg, media, want] of rows) assert.equal(rec.isRecording(msg, media, READY), want, what);
-  assert.equal(rec.isRecording({ channel: 'app' }, { buffer: bytes(500), mimeType: 'audio/mpeg' }), false, 'switched off until the merge');
-  assert.equal(rec.CALLS_READY, false);
-  assert.deepEqual(rec.AUDIO_TYPES, [], 'the app takes no audio type while switched off');
+  assert.equal(rec.isRecording({ channel: 'app' }, { buffer: bytes(500), mimeType: 'audio/mpeg' }), true, 'switched on since the merge');
+  assert.equal(rec.isRecording({ channel: 'app' }, { buffer: bytes(500), mimeType: 'audio/mpeg' }, { ready: false }), false, 'the switch still turns it off');
+  assert.equal(rec.CALLS_READY, true);
+  assert.deepEqual(rec.AUDIO_TYPES, rec._internal.APP_AUDIO_TYPES, 'the app takes every audio type the server takes');
   for (const t of rec._internal.APP_AUDIO_TYPES) assert.ok(GEMINI_TYPES[t], `${t} is one Gemini takes`);
 });
 
@@ -167,7 +168,7 @@ test('transcribeLong: no time left for the fallback → not tried', async () => 
 
 test('transcribeLong: refusals before any call, and no speech', async () => {
   const never = fakeHttp(() => { throw new Error('no call expected'); });
-  assert.deepEqual(await rec.transcribeLong(bytes(500), 'audio/ogg'), { ok: false, reason: 'not_ready' }, 'switched off');
+  assert.deepEqual(await rec.transcribeLong(bytes(500), 'audio/ogg', { ready: false }), { ok: false, reason: 'not_ready' }, 'switched off');
   assert.deepEqual(await rec.transcribeLong(bytes(rec.LIMITS.bytes + 1), 'audio/ogg', { ...READY, client: never }), { ok: false, reason: 'too_big' });
   assert.deepEqual(await rec.transcribeLong(bytes(500), 'audio/amr', { ...READY, client: never }), { ok: false, reason: 'type' });
   assert.deepEqual(await rec.transcribeLong(bytes(500), 'audio/ogg', { ...READY, svc: {} }), { ok: false, reason: 'no_credentials' });
@@ -194,7 +195,7 @@ const everything = (db) => JSON.stringify([...db.data].map(([path, docs]) => [pa
 test('intake: switched off, or not a recording → null, and nothing happens', async () => {
   const db = world();
   const engine = okEngine();
-  assert.equal(await rec.intake({ db, msg: { type: 'audio', voice: false }, media: { buffer: bytes(500), mimeType: 'audio/mpeg' }, channel: 'whatsapp', identity: LOU, transcribe: engine }), null);
+  assert.equal(await rec.intake({ db, msg: { type: 'audio', voice: false }, media: { buffer: bytes(500), mimeType: 'audio/mpeg' }, channel: 'whatsapp', identity: LOU, transcribe: engine, ready: false }), null, 'the switch still turns it off');
   assert.equal(await rec.intake({ db, msg: { type: 'audio', voice: true }, media: { buffer: ogg(40), mimeType: 'audio/ogg' }, channel: 'whatsapp', identity: LOU, transcribe: engine, ...READY }), null, 'a voice note goes on as today');
   assert.equal(engine.seen.length, 0);
 });
@@ -279,4 +280,20 @@ test('intake: an app upload is deleted (file and chunks) once read, whatever hap
   const failed = world(seed());
   await assert.rejects(rec.intake({ db: failed, msg, media: media(), channel: 'app', identity: LOU, transcribe: async () => { throw new Error('boom'); }, ...READY }), /boom/);
   assert.equal(failed.read('files', 'up1'), undefined, 'deleted even when the engine throws');
+});
+
+test('one list of audio types: the app offers exactly what the server takes, and the engine reads every one', () => {
+  const { GOLDA_AUDIO_TYPES, GOLDA_AUDIO_EXT } = require('@goldas/domain');
+  const { APP_FILE_TYPES } = require('../golda-worker.js');
+  assert.deepEqual(rec._internal.APP_AUDIO_TYPES, [...GOLDA_AUDIO_TYPES], 'the server takes the domain list');
+  assert.deepEqual(rec.AUDIO_TYPES, [...GOLDA_AUDIO_TYPES]);
+  assert.deepEqual(Object.keys(APP_FILE_TYPES).filter((t) => APP_FILE_TYPES[t] === 'audio').sort(), [...GOLDA_AUDIO_TYPES].sort(), 'the worker\'s check too');
+  for (const t of GOLDA_AUDIO_TYPES) assert.ok(GEMINI_TYPES[t], `${t} is one the engine reads`);
+  for (const [ext, t] of Object.entries(GOLDA_AUDIO_EXT)) assert.ok(GOLDA_AUDIO_TYPES.includes(t), `.${ext} names a type on the list`);
+  assert.ok(!GOLDA_AUDIO_TYPES.includes('audio/amr') && !GOLDA_AUDIO_TYPES.includes('audio/3gpp'), 'AMR is refused by the engine, so the app does not offer it');
+  // The app's attach input reads the same list from the domain and keeps no audio type of its own.
+  const web = require('fs').readFileSync(require('path').join(__dirname, '../../../../apps/web/src/data/golda.js'), 'utf8');
+  assert.match(web, /import \{[^}]*\bGOLDA_AUDIO_TYPES\b[^}]*\} from '@goldas\/domain'/);
+  assert.match(web, /import \{[^}]*\bGOLDA_AUDIO_EXT\b[^}]*\} from '@goldas\/domain'/);
+  assert.doesNotMatch(web, /'audio\/[a-z0-9.+-]+'/, 'no audio type written in the app\'s own list');
 });

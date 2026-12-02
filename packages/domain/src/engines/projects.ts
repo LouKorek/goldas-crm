@@ -109,6 +109,11 @@ const clean = (v: unknown, max = TEXT_MAX) => String(v ?? '').replace(SPACES, ' 
 const sameClub = (a: { name?: string; clubId?: string }, b: { name?: string; clubId?: string }) =>
   (!!a.clubId && !!b.clubId && a.clubId === b.clubId) || (!!clubKey(a.name) && clubKey(a.name) === clubKey(b.name));
 const iso = (now: Date | string | number) => new Date(now).toISOString();
+/** Is this time (ISO text as projects keep it, or a Date) at or before now? Unreadable or empty: no. */
+const isPast = (when: unknown, now: Date | string | number): boolean => {
+  const ms = when instanceof Date ? when.getTime() : typeof when === 'string' && when ? Date.parse(when) : NaN;
+  return Number.isFinite(ms) && ms <= new Date(now).getTime();
+};
 const addDays = (now: Date | string | number, days: number) => new Date(new Date(now).getTime() + days * DAY_MS).toISOString();
 
 export interface PlanClubInput {
@@ -237,6 +242,21 @@ export function canMoveProject(from: ProjectStatus, to: ProjectStatus, reopen = 
   return from === to || reopen || !CLOSED_PROJECT.includes(from);
 }
 
+/**
+ * Has a club-search stage been passed by the clubs, on their own? The one rule
+ * for both engines: the writer's update here (applyUpdate) and the daily
+ * follow-up (engines/projectProgress). A stage is passed once every club still
+ * on the list (dropped ones aside) has reached a status that passed it; an
+ * answer (replied, interested, declined) passes every stage, the follow-up
+ * included. No club on the list passes nothing; a custom stage moves by its task.
+ */
+export function stagePassedByClubs(key: string, clubs: readonly { status?: string }[] | null | undefined): boolean {
+  const passing = PASSED[key as StageKey];
+  if (!passing) return false;
+  const live = (clubs || []).filter((c) => c && c.status !== 'dropped');
+  return live.length > 0 && live.every((c) => passing.includes(c.status as ClubStatus));
+}
+
 /** The first stage not done is 'doing', the rest wait; done stages stay done. */
 function markDoing(stages: ProjectStage[]): ProjectStage[] {
   const first = stages.findIndex((s) => s.status !== 'done');
@@ -253,16 +273,19 @@ function markDoing(stages: ProjectStage[]): ProjectStage[] {
  * first stage not done is 'doing'. Custom stages move by their tasks (package B).
  */
 export function advanceStages(project: Pick<Project, 'kind' | 'stages' | 'clubs'>, now: Date | string | number = new Date()): ProjectStage[] {
-  const live = (project.clubs || []).filter((c) => c.status !== 'dropped');
-  const passed = (key: string) => project.kind === 'club_search' && live.length > 0
-    && live.every((c) => (PASSED[key as StageKey] || []).includes(c.status));
+  const passed = (key: string) => project.kind === 'club_search' && stagePassedByClubs(key, project.clubs);
   const stages = (project.stages || []).map((s) => (s.status !== 'done' && passed(s.key) ? { ...s, status: 'done' as StageStatus, doneAt: iso(now) } : { ...s }));
   return markDoing(stages);
 }
 
 /** A club change from the writer; reopen lets a club go back, the other fields describe a new club. */
 export type ClubChange = ClubStatusChange & { reopen?: boolean; clubId?: string; country?: string; source?: 'crm' | 'web'; sourceUrl?: string; why?: string };
-/** A status change; extendDays gives a paused project more days when it goes on. */
+/**
+ * A status change; extendDays gives a paused project more days when it goes on.
+ * A project the daily follow-up paused at the end of its life (pausedReason
+ * 'expired', or expiresAt already past) gets EXTEND_DAYS when it goes on even
+ * without extendDays, so "continue" never wakes a project that pauses again the next morning.
+ */
 export type ProjectStatusChange = StatusChange & { reopen?: boolean; extendDays?: number };
 export type ProjectUpdate = ClubChange | StageChange | NoteChange | ProjectStatusChange;
 
@@ -320,9 +343,15 @@ function stageChange(project: Project, c: StageChange, now: Date | string | numb
 function statusChange(project: Project, c: ProjectStatusChange, now: Date | string | number, at: string): Partial<Project> {
   if (!PROJECT_STATUSES.includes(c.status)) throw new ProjectError('bad_status');
   if (!canMoveProject(project.status, c.status, c.reopen)) throw new ProjectError('closed');
-  // Going on after a pause: the plan's "continue" adds up to 30 days from today.
-  const extend = c.status === 'active' && c.extendDays ? { expiresAt: addDays(now, Math.min(c.extendDays, EXTEND_DAYS)) } : {};
-  return { status: c.status, ...extend, log: logLine(project, at, c.by, `status: ${project.status} → ${c.status}`) };
+  // Going on after a pause: the plan's "continue" adds up to 30 days from today;
+  // after the lifetime ran out it always does, and the pause's reason is cleared.
+  const goesOn = c.status === 'active' && project.status !== 'active';
+  const extra = project as Project & { pausedReason?: unknown };
+  const ran = extra.pausedReason === 'expired' || isPast(project.expiresAt, now);
+  const days = c.status === 'active' && c.extendDays ? Math.min(c.extendDays, EXTEND_DAYS) : goesOn && ran ? EXTEND_DAYS : 0;
+  const extend = days ? { expiresAt: addDays(now, days) } : {};
+  const cleared = goesOn ? { pausedReason: null, pausedAt: null } : {};
+  return { status: c.status, ...extend, ...cleared, log: logLine(project, at, c.by, `status: ${project.status} → ${c.status}`) } as Partial<Project>;
 }
 
 /**

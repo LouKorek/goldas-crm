@@ -216,6 +216,21 @@ describe('applyUpdate', () => {
     expect(codeOf(() => applyUpdate(opened(), { type: 'other' } as never, LATER))).toBe('bad_change');
   });
 
+  it('"continue" on a project paused at the end of its life adds 30 days even without extendDays, and clears the reason', () => {
+    const ran = { ...applyUpdate(opened(), { type: 'status', status: 'paused' }, LATER), pausedReason: 'expired', pausedAt: LATER.toISOString() } as Project;
+    const back = applyUpdate(ran, { type: 'status', status: 'active' }, LATER) as Project & { pausedReason?: unknown; pausedAt?: unknown };
+    expect(back.expiresAt).toBe('2027-01-04T08:00:00.000Z');
+    expect(back.pausedReason).toBeNull();
+    expect(back.pausedAt).toBeNull();
+    // expiresAt already past counts too (a project paused by hand after its date).
+    const late = new Date('2027-02-01T08:00:00.000Z');
+    const old = applyUpdate(applyUpdate(opened(), { type: 'status', status: 'paused' }, late), { type: 'status', status: 'active' }, late);
+    expect(old.expiresAt).toBe('2027-03-03T08:00:00.000Z');
+    // A pause by hand inside the lifetime keeps its date.
+    const kept = applyUpdate(applyUpdate(opened(), { type: 'status', status: 'paused' }, LATER), { type: 'status', status: 'active' }, LATER);
+    expect(kept.expiresAt).toBe(opened().expiresAt);
+  });
+
   it('a custom project has no clubs to move', () => {
     const p = openProject(buildPlan({ kind: 'custom', customStages: ['a', 'b'], owner: OWNER, title: 'Plan' }, NOW), { createdBy: OWNER, now: NOW });
     expect(codeOf(() => applyUpdate(p, { type: 'club', club: 'Imaginary FC', status: 'candidate' }, LATER))).toBe('not_club_search');

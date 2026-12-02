@@ -295,7 +295,7 @@ function tools(ctx) {
       if (e instanceof ProjectError || e.code) return fail(e.code || 'refused', { detail: e.message });
       throw e;
     }
-    const keys = ['clubs', 'stages', 'log', 'status', 'expiresAt', 'lastChangeAt'];
+    const keys = ['clubs', 'stages', 'log', 'status', 'expiresAt', 'pausedReason', 'pausedAt', 'lastChangeAt'];
     const was = Object.fromEntries(keys.map((k) => [k, before[k] === undefined ? null : before[k]]));
     const after = Object.fromEntries(keys.map((k) => [k, next[k] === undefined ? null : next[k]]));
     await ref.update({ ...after, updatedAt: now.toISOString() });
@@ -354,9 +354,10 @@ async function setStatus(db, { id, status, who = {}, audit, now = new Date() } =
     if (e.code) return fail(e.code);
     throw e;
   }
-  const keys = ['status', 'log', 'lastChangeAt'];
+  // expiresAt and the pause's reason too: "continue" after the 45 days adds 30 (engines/projects statusChange).
+  const keys = ['status', 'log', 'expiresAt', 'pausedReason', 'pausedAt', 'lastChangeAt'];
   const was = Object.fromEntries(keys.map((k) => [k, before[k] === undefined ? null : before[k]]));
-  const after = Object.fromEntries(keys.map((k) => [k, next[k]]));
+  const after = Object.fromEntries(keys.map((k) => [k, next[k] === undefined ? null : next[k]]));
   await ref.update({ ...after, updatedAt: new Date(now).toISOString() });
   if (audit) await audit({ action: 'update', collection: COL, docId: s.id, before: was, after });
   return { ok: true, project: viewOf(s.id, next, { money: canDo(who.role, 'money') }) };

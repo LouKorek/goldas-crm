@@ -394,3 +394,19 @@ export interface RuleOutcome {
   notes: string[];
   assumptions: string[];
 }
+
+// ── Golda's call recordings (wave 3) ──────────────────────────────────────────
+// The audio types a call recording may come in through the app: what Golda's
+// attach input offers (apps/web/src/data/golda.js) and what the server takes
+// (lib/golda-recording.js, lib/golda-worker.js APP_FILE_TYPES). One list for
+// both sides, so they cannot drift; every type is one the transcription engine
+// reads. AMR / 3GPP are not here: the engine does not read them.
+export const GOLDA_AUDIO_TYPES = [
+  'audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/aac', 'audio/ogg', 'audio/opus',
+  'audio/wav', 'audio/x-wav', 'audio/webm', 'audio/flac',
+] as const;
+/** A file's ending → its audio type, for a phone or a browser that gives a recording no type. */
+export const GOLDA_AUDIO_EXT: Readonly<Record<string, typeof GOLDA_AUDIO_TYPES[number]>> = {
+  mp3: 'audio/mpeg', m4a: 'audio/x-m4a', mp4: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg',
+  opus: 'audio/opus', wav: 'audio/wav', webm: 'audio/webm', flac: 'audio/flac',
+};
