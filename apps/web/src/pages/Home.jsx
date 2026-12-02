@@ -7,7 +7,7 @@ import { listenTrainings, trainingsInRange } from 'data/trainings';
 import { listenGoldaAudit } from 'data/golda';
 import { fmtDate } from 'lib/constants';
 import { useRole, useCan } from 'lib/roleContext';
-import { t, fmtLongDate, tl, getLang } from 'lib/i18n';
+import { t, fmtLongDate, fmtDateTime, tl, getLang } from 'lib/i18n';
 import { playerName, israelDate, addDays, AGE_GROUPS } from '@goldas/domain';
 import { PageHeader, Skeleton } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
