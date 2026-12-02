@@ -2469,6 +2469,20 @@ const KO = {
   "The former association has 72 hours to deliver it": "이전 협회는 72시간 이내에 발급해야 합니다",
   "The window category is the player's (men or women).": "이적 시장 구분은 선수의 구분(남자 또는 여자)을 따릅니다.",
   "Estimate only. Not a legal determination.": "추정치일 뿐입니다. 법적 판단이 아닙니다.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Excel 스프레드시트",
+  "Word document": "Word 문서",
+  "PDF document": "PDF 문서",
+  "{ext} file": "{ext} 파일",
+  "Loading file…": "파일을 불러오는 중…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "이 파일은 Excel 또는 Google 스프레드시트에서 열립니다. 다운로드하거나 다른 앱으로 공유하세요.",
+  "This file cannot be shown here. Download it, or share it to another app.": "이 파일은 여기에서 표시할 수 없습니다. 다운로드하거나 다른 앱으로 공유하세요.",
+  "Golda reads PDF, Word and photo files.": "골다는 PDF, Word, 사진 파일을 읽습니다.",
+  "The file is too large: up to 15 MB.": "파일이 너무 큽니다: 최대 15 MB.",
+  "Could not attach the file.": "파일을 첨부하지 못했습니다.",
+  "Attach a file": "파일 첨부",
+  "Attach a file (PDF, Word or photo)": "파일 첨부 (PDF, Word 또는 사진)",
+  "Add a few words, or just send": "몇 마디 덧붙이거나 그대로 보내세요",
 };
 
 export default KO;

@@ -8,3 +8,4 @@ export * from './schemas.js';
 export * from './trainingCosts.js';
 export * from './engines/index.js';
 export * from './highlights.js';
+export * from './workbook.js';

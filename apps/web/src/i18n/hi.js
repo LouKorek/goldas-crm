@@ -2539,6 +2539,20 @@ const HI = {
   "The former association has 72 hours to deliver it": "पूर्व संघ के पास इसे जारी करने के लिए 72 घंटे हैं",
   "The window category is the player's (men or women).": "विंडो की श्रेणी खिलाड़ी की होती है (पुरुष या महिला)।",
   "Estimate only. Not a legal determination.": "केवल अनुमान। यह कोई कानूनी निर्णय नहीं है।",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Excel स्प्रेडशीट",
+  "Word document": "Word दस्तावेज़",
+  "PDF document": "PDF दस्तावेज़",
+  "{ext} file": "{ext} फ़ाइल",
+  "Loading file…": "फ़ाइल लोड हो रही है…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "यह फ़ाइल Excel या Google Sheets में खुलती है। इसे डाउनलोड करें, या किसी दूसरे ऐप में शेयर करें।",
+  "This file cannot be shown here. Download it, or share it to another app.": "यह फ़ाइल यहाँ नहीं दिखाई जा सकती। इसे डाउनलोड करें, या किसी दूसरे ऐप में शेयर करें।",
+  "Golda reads PDF, Word and photo files.": "गोल्डा PDF, Word और फ़ोटो फ़ाइलें पढ़ती है।",
+  "The file is too large: up to 15 MB.": "फ़ाइल बहुत बड़ी है: अधिकतम 15 MB।",
+  "Could not attach the file.": "फ़ाइल नहीं जोड़ी जा सकी।",
+  "Attach a file": "फ़ाइल जोड़ें",
+  "Attach a file (PDF, Word or photo)": "फ़ाइल जोड़ें (PDF, Word या फ़ोटो)",
+  "Add a few words, or just send": "कुछ शब्द जोड़ें, या सीधे भेज दें",
 };
 
 export default HI;

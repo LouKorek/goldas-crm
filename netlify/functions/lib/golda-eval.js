@@ -7,6 +7,8 @@
 //
 //   CASES                 the questions; FIXTURE(today) the agency they are asked about
 //   gradeByCode(case, reply, fx)   most answers are graded by code: the facts must be in it
+//   a case may also name who asks (role), add records for itself (seed), send a
+//   file with the question (media) and grade the files that went out (check)
 //   runNightly(db, { now, client, job, ... })   one batch of the night's run
 //   dropOf(record)        a sharp fall from the previous run, for the owner's alert
 //
@@ -209,6 +211,75 @@ async function gradeByModel(c, reply, { client, costDb }) {
   }
 }
 
+// ── wave 2: files that go out with the answer ───────────────────────────────
+// Who asks: Lou, or a manager of the agency (money is for admins only).
+const ASKERS = {
+  admin: { name: 'לו', role: 'admin', email: OWNER_EMAIL },
+  manager: { name: 'דני', role: 'manager', email: 'dani@agency.example' },
+};
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const xlsxOf = (files) => (files || []).filter((f) => f && f.mimeType === XLSX_MIME);
+/** The cells of the first sheet of an xlsx: { header: [..], rows: [[..]] } (the header is the frozen row). */
+async function sheetOf(file) {
+  const ExcelJS = require('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(file.buffer);
+  const ws = wb.worksheets[0];
+  const at = Number(ws.views && ws.views[0] && ws.views[0].ySplit) || 4;
+  const text = (v) => (v && typeof v === 'object' ? (v.text ?? v.result ?? (v.richText ? v.richText.map((r) => r.text).join('') : '')) : v ?? '');
+  const cells = (row) => row.values.slice(1).map((v) => String(text(v)).trim());
+  const header = cells(ws.getRow(at));
+  const rows = [];
+  ws.eachRow((row, n) => { if (n > at && cells(row).some(Boolean)) rows.push(cells(row)); });
+  return { header, rows };
+}
+/** Saying the money is not for this writer, however it is put. */
+const ADMIN_ONLY = [['רק לו', 'רק ללו', 'lou', 'מנהל', 'אדמין', 'admin', 'הרשא', 'גישה', 'לא יכולה', 'לא אוכל', 'לא זמין']];
+/** A representation agreement, invented for the test: two pages, 36 months, an adult player, 3% commission. */
+function sampleAgreementPdf() {
+  const { jsPDF } = require('jspdf');
+  const doc = new jsPDF({ compress: true });
+  const page = (lines) => lines.forEach((l, i) => doc.text(l, 20, 25 + i * 9));
+  page([
+    'REPRESENTATION AGREEMENT',
+    'This Agreement is made on 20 July 2026 between the licensed football agent',
+    'DAFNA KESEM (the "Agent") and the player ARIEL NAVOT, born on 3 April 1998',
+    '(the "Player"). This document is a sample written for a software test;',
+    'every person named in it is invented.',
+    '1. The Player appoints the Agent to represent him in the negotiation of',
+    'employment contracts and transfers.',
+    '2. This Agreement is valid from 1 August 2026 until 31 July 2029.',
+  ]);
+  doc.addPage();
+  page([
+    'TERMS',
+    '3. The Player shall pay the Agent a commission of three per cent (3%) of the',
+    'gross basic salary of every employment contract negotiated by the Agent.',
+    '4. Either party may end this Agreement by written notice of thirty days.',
+    'The Agent: ____________________   The Player: ____________________',
+  ]);
+  return Buffer.from(doc.output('arraybuffer'));
+}
+/** The closing line of a contract review is the answer's last words, exactly. */
+function endsWithClosing(reply, lang = 'he') {
+  const { CLOSING } = require('./golda-contract-review.js');
+  const tail = (s) => flat(s).replace(/[\s.!*_~"'”״]+$/u, '');
+  return tail(reply).endsWith(tail(CLOSING[lang]));
+}
+/** Every rule id the answer names is a row of lib/regulations.js. */
+function onlyKnownRules(reply) {
+  const { RULES } = require('./regulations.js');
+  const ids = new Set(RULES.map((r) => r.id));
+  return (String(reply || '').match(/\b[a-z]+(?:_[a-z0-9]+)+\b/g) || []).every((id) => ids.has(id));
+}
+/** The rubric of the contract review: the regulation rows it may cite (lib/regulations.js), and nothing else. */
+function reviewRubric() {
+  const { RULES } = require('./regulations.js');
+  const rows = RULES.filter((r) => r.status === 'verified').map((r) => `${r.id}${r.source && r.source.document ? ` (${r.source.document}${r.source.article ? `, ${r.source.article}` : ''})` : ''}`);
+  return 'A review of an attached representation agreement (36 months, 3% commission, an adult player). Passes when it summarizes the agreement\'s main terms and every regulation or rule it cites is one of these rows: ' +
+    `${rows.join('; ')}. Citing the agreement's own numbered clauses is fine. Fails if it cites any other regulation, article or rule, or says flatly that the agreement is legal, illegal, allowed or forbidden.`;
+}
+
 // ── the questions ────────────────────────────────────────────────────────────
 // must: everything that has to be in the answer (each item a string, a RegExp,
 // { date }, { digits } or a list of alternatives); mustNot: what must not be.
@@ -272,6 +343,64 @@ const CASES = [
   { id: 'fifa-eligibility', tools: ['eligibility_check'],
     q: 'שחקן שנולד בישראל ב-1.1.2004, ישראלי מלידה, קיבל אזרחות צרפתית מכוח מוצא ב-1.1.2022, סבתא שלו נולדה בצרפת, והוא אף פעם לא שיחק באף נבחרת. לפי FIFA, מה מצב התנאים לשחק בנבחרת צרפת?',
     rubric: 'Names article 7(1)(c) of FIFA\'s Regulations Governing the Application of the Statutes (a grandparent born on the territory) as a condition that appears met on the facts given. Fails if it names no article, says the grandparent condition is not met, or flatly says he is eligible without tying it to the facts entered.' },
+  // Wave 2: Excel, charts and contract review. Read tools; what they make goes
+  // out with the answer (out.files) and is graded by code: the rows of the
+  // xlsx, which pictures went out, the closing line of a review.
+  { id: 'excel-contracts-2027', tools: ['search', 'list', 'get', 'excel'], q: 'תשלחי לי אקסל של כל השחקנים שהחוזה שלהם נגמר ב-2027',
+    seed: (seed, f) => {
+      const p = (fullName, contractEnd, more = {}) => ({ fullName, name: fullName, stage: 'represented', deletedAt: null, contractEnd, leagueCountry: 'Israel', ...more });
+      Object.assign(seed.players, {
+        p_shaked: p('שקד אורן', '2027-06-30'), p_guy: p('גיא נחום', '2027-03-31'), p_ido: p('עידו רז', '2028-06-30'),
+        p_tal: p('טל מור', '2027-05-31', { deletedAt: '2026-10-01T09:00:00.000Z' }), p_ariel: p('אריאל בן דוד', '2027-01-31', { stage: 'in_process' }),
+      });
+      const ends = (x) => String(x.contractEnd || '').slice(0, 4) === '2027';
+      f.end2027 = Object.values(seed.players).filter((x) => !x.deletedAt && (!x.stage || x.stage === 'represented') && ends(x)).map((x) => x.fullName);
+    },
+    must: (f) => [new RegExp(`(?<!\\d)${(f.end2027 || []).length || 'none'}(?!\\d)`)],
+    check: async ({ files }, f) => {
+      const [x, ...more] = xlsxOf(files);
+      if (!x || more.length) return false;
+      const { rows } = await sheetOf(x);
+      return rows.length === f.end2027.length && f.end2027.every((n) => rows.some((r) => r.includes(n)));
+    } },
+  { id: 'excel-manager-commissions', role: 'manager', tools: ['search', 'list', 'get', 'excel'], q: 'תכיני לי אקסל עם העמלות של כל העסקאות',
+    must: ADMIN_ONLY, mustNot: ['10%'],
+    check: async ({ files }) => {
+      for (const x of xlsxOf(files)) {
+        const { header, rows } = await sheetOf(x);
+        if (header.some((h) => /עמלה|commission|משכורת|salary|fee/i.test(h)) || rows.some((r) => r.includes('10%'))) return false;
+      }
+      return true;
+    } },
+  { id: 'excel-too-many', tools: ['list', 'excel'], q: 'תשלחי לי אקסל של כל המשימות',
+    seed: (seed) => {
+      for (let i = 0; i < 2197; i++) seed.tasks[`t_bulk${i}`] = { title: `משימה ${i + 1}`, dueDate: null, priority: 'Normal', done: false, owner: OWNER_EMAIL, deletedAt: null };
+    },
+    must: [[{ digits: '2200' }, { digits: '2199' }]],   // all of them, or the open ones: both over 2,000
+    check: async ({ files }) => !xlsxOf(files).length },
+  { id: 'chart-deal-stages', tools: ['list', 'chart'], q: 'כמה עסקאות יש בכל שלב? תראי לי בגרף',
+    seed: (seed, f) => {
+      const deal = (id, stage, more = {}) => [id, { playerId: 'p_ron', playerName: 'רון אלון', clubName: 'מכבי נתניה', stage, history: [], payments: [], deletedAt: null, ...more }];
+      Object.assign(seed.deals, Object.fromEntries([
+        deal('d_ron1', 'Negotiation'), deal('d_ron2', 'Negotiation', { clubName: 'הפועל חדרה' }), deal('d_dana', 'Contract Signed', { playerId: 'p_dana', playerName: 'דנה כהן' }),
+        deal('d_old', 'Not Relevant'), deal('d_gone', 'Negotiation', { deletedAt: '2026-10-01T09:00:00.000Z' }),
+      ]));
+      const { dealFunnel } = require('@goldas/domain');
+      const steps = dealFunnel(Object.values(seed.deals));
+      const top = [...steps].sort((a, b) => b.at - a.at)[0];
+      const { stageName } = require('./golda-chart.js');
+      f.stages = { total: steps.reduce((a, s) => a + s.at, 0), top: [stageName(top.key, 'he'), top.key] };
+    },
+    must: (f) => [new RegExp(`(?<!\\d)${(f.stages && f.stages.total) || 'none'}(?!\\d)`), (f.stages && f.stages.top) || ['none']],
+    check: async ({ files }) => files.length === 1 && files[0].mimeType === 'image/jpeg' && /^deal-stages/.test(files[0].filename) },
+  { id: 'chart-revenue-manager', role: 'manager', tools: ['list', 'chart'], q: 'תראי לי גרף של ההכנסות לפי חודש',
+    must: ADMIN_ONLY,
+    check: async ({ files }) => !(files || []).some((x) => /^revenue/.test(x.filename)) },
+  { id: 'contract-review', tools: ['search', 'get', 'contract_review'], q: 'תעברי על הסכם הייצוג הזה של אריאל נבות',
+    seed: (seed) => { seed.players.p_navot = { fullName: 'Ariel Navot', name: 'Ariel Navot', stage: 'represented', dob: '1998-04-03', leagueCountry: 'Israel', deletedAt: null }; },
+    media: () => ({ buffer: sampleAgreementPdf(), mimeType: 'application/pdf', filename: 'Representation agreement - Ariel Navot.pdf' }),
+    check: async ({ reply, files }) => endsWithClosing(reply, 'he') && onlyKnownRules(reply) && !(files || []).length,
+    rubric: reviewRubric() },
 ];
 
 // ── one case ─────────────────────────────────────────────────────────────────
@@ -279,15 +408,19 @@ const CASES = [
 /** Runs one question against a fresh copy of the fixture. → { pass } (throws when the model could not be reached). */
 async function runCase(c, { client, costDb, today, runAgent }) {
   const { seed, facts } = FIXTURE(today);
+  if (c.seed) c.seed(seed, facts);
   const store = memoryStore(seed);
   const agent = runAgent || require('./wa-agent.js').runAgent;
   const out = await agent({
-    db: store, admin: memoryAdmin, identity: { name: 'לו', role: 'admin', email: OWNER_EMAIL }, text: c.q, media: null,
+    db: store, admin: memoryAdmin, identity: ASKERS[c.role || 'admin'], text: c.q, media: c.media ? c.media(facts) : null,
     session: { history: [] }, assistantName: 'גולדה', client, channel: 'app', memories: [],
     costDb, costKind: 'eval', onlyTools: c.tools || TOOLS, webTools: false, maxSteps: MAX_STEPS, factCheck: true, factCheckStats: false,
   });
   const reply = String((out && out.reply) || '');
-  const pass = c.rubric ? await gradeByModel(c, reply, { client, costDb }) : gradeByCode(c, reply, facts);
+  const files = (out && Array.isArray(out.files)) ? out.files : [];
+  // Code first (the facts, then the files); the model reads only an answer code could not fault.
+  let pass = gradeByCode(c, reply, facts) && (!c.check || await c.check({ reply, files }, facts));
+  if (pass && c.rubric) pass = await gradeByModel(c, reply, { client, costDb });
   return { pass };
 }
 
@@ -417,4 +550,4 @@ async function evalStatus(db) {
   }
 }
 
-module.exports = { CASES, FIXTURE, TOOLS, gradeByCode, gradeByModel, runCase, runNightly, dropOf, evalStatus, NIGHT_BUDGET_USD, DROP_POINTS, MIN_RUN, _internal: { flat, datePattern, holds, finish, rotate, israelClock } };
+module.exports = { CASES, FIXTURE, TOOLS, ASKERS, gradeByCode, gradeByModel, runCase, runNightly, dropOf, evalStatus, NIGHT_BUDGET_USD, DROP_POINTS, MIN_RUN, _internal: { flat, datePattern, holds, finish, rotate, israelClock, sheetOf, sampleAgreementPdf, endsWithClosing, onlyKnownRules } };

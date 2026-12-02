@@ -538,9 +538,25 @@ const CAPTION = {
   },
 };
 
-// ── the CV and the monthly report ───────────────────────────────────────────
+// ── the CV, the monthly report and every other file Golda makes ─────────────
 // footer: the agency line under every page; page: "page {p} of {n}"; made: "made {d}".
+// page and made are in all 25 languages (the owner's rule: page number and date
+// in every footer), and so are the words the files of wave 2 share (an Excel
+// sheet, a chart): total, rows ("{n} rows", by plural), source, paid, expected,
+// late, minutes, month, stage; these are the app's own words for the same
+// things (apps/web/src/i18n). he and en carry only those: their CV and report
+// are the app's own (lib/golda-pdf.js), so cvPdf and reportPdf never take them.
 const DOC = {
+  he: {
+    page: 'עמוד {p} מתוך {n}', made: 'הופק ב-{d}',
+    total: 'סה"כ', rows: { one: 'שורה אחת', other: '{n} שורות' }, source: 'מקור', paid: 'שולם', expected: 'צפוי', late: 'באיחור',
+    minutes: 'דקות', month: 'חודש', stage: 'שלב',
+  },
+  en: {
+    page: 'Page {p} of {n}', made: 'Made {d}',
+    total: 'Total', rows: { one: '{n} row', other: '{n} rows' }, source: 'Source', paid: 'Paid', expected: 'Expected', late: 'Late',
+    minutes: 'Minutes', month: 'Month', stage: 'Stage',
+  },
   ar: {
     agency: 'وكالة كرة قدم', player: 'لاعب', age: 'العمر', height: 'الطول', foot: 'القدم', position: 'المركز', nationality: 'الجنسية', dob: 'تاريخ الميلاد',
     club: 'النادي الحالي', freeAgent: 'لاعب حر', natTeam: 'المنتخب', mainPos: 'المركز الأساسي', otherPos: 'مراكز أخرى', prefFoot: 'القدم المفضلة',
@@ -554,6 +570,8 @@ const DOC = {
     title: 'التقرير الشهري', numbers: 'الشهر بالأرقام', mApps: 'مباريات', mMinutes: 'دقائق', mGoals: 'أهداف', mAssists: 'تمريرات حاسمة', soFar: 'حتى نهاية الشهر',
     matches: 'مباريات الشهر', date: 'التاريخ', match: 'المباراة', competition: 'المسابقة', colMin: 'د', colG: 'أهداف', colA: 'تمريرات',
     more: 'و{n} مباريات أخرى هذا الشهر', noMatches: 'لم تُسجَّل له مباريات لدينا هذا الشهر.', did: 'ما قمنا به هذا الشهر', next: 'الخطوة التالية', closing: 'دائمًا إلى جانبكم، فريق Gold A&S',
+    total: 'المجموع', rows: { zero: '{n} صفوف', one: 'صف واحد', two: 'صفّان', few: '{n} صفوف', many: '{n} صفًا', other: '{n} صف' }, source: 'المصدر', paid: 'مدفوعة', expected: 'المتوقع', late: 'متأخرة',
+    minutes: 'الدقائق', month: 'شهر', stage: 'المرحلة',
   },
   fa: {
     agency: 'آژانس فوتبال', player: 'بازیکن', age: 'سن', height: 'قد', foot: 'پا', position: 'پست', nationality: 'ملیت', dob: 'تاریخ تولد',
@@ -566,6 +584,8 @@ const DOC = {
     title: 'گزارش ماهانه', numbers: 'ماه در یک نگاه', mApps: 'بازی', mMinutes: 'دقیقه', mGoals: 'گل', mAssists: 'پاس گل', soFar: 'تا پایان ماه',
     matches: 'بازی‌های این ماه', date: 'تاریخ', match: 'بازی', competition: 'رقابت', colMin: 'دقیقه', colG: 'گل', colA: 'پاس',
     more: 'و {n} بازی دیگر در این ماه', noMatches: 'این ماه بازی‌ای از او نزد ما ثبت نشده است.', did: 'کارهای ما در این ماه', next: 'قدم بعدی', closing: 'همیشه در کنار شما، تیم Gold A&S',
+    total: 'جمع', rows: '{n} ردیف', source: 'منبع', paid: 'پرداخت‌شده', expected: 'مورد انتظار', late: 'معوق',
+    minutes: 'دقیقه', month: 'ماه', stage: 'مرحله',
   },
   ru: {
     agency: 'Футбольное агентство', player: 'Игрок', age: 'Возраст', height: 'Рост', foot: 'Нога', position: 'Позиция', nationality: 'Гражданство', dob: 'Дата рождения',
@@ -579,6 +599,8 @@ const DOC = {
     title: 'Ежемесячный отчёт', numbers: 'Месяц в цифрах', mApps: 'Матчи', mMinutes: 'Минуты', mGoals: 'Голы', mAssists: 'Передачи', soFar: 'на конец месяца',
     matches: 'Матчи месяца', date: 'Дата', match: 'Матч', competition: 'Турнир', colMin: 'Мин', colG: 'Голы', colA: 'Пер.',
     more: 'и ещё матчей в этом месяце: {n}', noMatches: 'В этом месяце у нас не записано его матчей.', did: 'Что мы сделали в этом месяце', next: 'Следующий шаг', closing: 'Всегда рядом, команда Gold A&S',
+    total: 'Итого', rows: { one: '{n} строка', few: '{n} строки', many: '{n} строк', other: '{n} строки' }, source: 'Источник', paid: 'Оплачено', expected: 'Ожидается', late: 'Просрочено',
+    minutes: 'Минуты', month: 'Месяц', stage: 'Этап',
   },
   uk: {
     agency: 'Футбольна агенція', player: 'Гравець', age: 'Вік', height: 'Зріст', foot: 'Нога', position: 'Позиція', nationality: 'Громадянство', dob: 'Дата народження',
@@ -592,6 +614,8 @@ const DOC = {
     title: 'Щомісячний звіт', numbers: 'Місяць у цифрах', mApps: 'Матчі', mMinutes: 'Хвилини', mGoals: 'Голи', mAssists: 'Передачі', soFar: 'на кінець місяця',
     matches: 'Матчі місяця', date: 'Дата', match: 'Матч', competition: 'Турнір', colMin: 'Хв', colG: 'Голи', colA: 'Пер.',
     more: 'і ще матчів цього місяця: {n}', noMatches: 'Цього місяця в нас не записано його матчів.', did: 'Що ми зробили цього місяця', next: 'Наступний крок', closing: 'Завжди поруч, команда Gold A&S',
+    total: 'Разом', rows: { one: '{n} рядок', few: '{n} рядки', many: '{n} рядків', other: '{n} рядка' }, source: 'Джерело', paid: 'Сплачено', expected: 'Очікується', late: 'Прострочено',
+    minutes: 'Хвилини', month: 'Місяць', stage: 'Етап',
   },
   fr: {
     agency: 'Agence de football', player: 'Joueur', age: 'Âge', height: 'Taille', foot: 'Pied', position: 'Poste', nationality: 'Nationalité', dob: 'Date de naissance',
@@ -604,6 +628,8 @@ const DOC = {
     title: 'Rapport mensuel', numbers: 'Le mois en chiffres', mApps: 'Matchs', mMinutes: 'Minutes', mGoals: 'Buts', mAssists: 'Passes déc.', soFar: 'à la fin du mois',
     matches: 'Les matchs du mois', date: 'Date', match: 'Match', competition: 'Compétition', colMin: 'Min', colG: 'Buts', colA: 'Passes',
     more: 'et {n} autres matchs ce mois-ci', noMatches: 'Aucun de ses matchs n’a été enregistré ce mois-ci.', did: 'Ce que nous avons fait ce mois-ci', next: 'La prochaine étape', closing: 'Toujours à vos côtés, l’équipe Gold A&S',
+    total: 'Total', rows: { one: '{n} ligne', other: '{n} lignes' }, source: 'Source', paid: 'Payé', expected: 'Attendu', late: 'En retard',
+    minutes: 'Minutes', month: 'Mois', stage: 'Étape',
   },
   es: {
     agency: 'Agencia de fútbol', player: 'Jugador', age: 'Edad', height: 'Altura', foot: 'Pie', position: 'Posición', nationality: 'Nacionalidad', dob: 'Fecha de nacimiento',
@@ -616,6 +642,8 @@ const DOC = {
     title: 'Informe mensual', numbers: 'El mes en cifras', mApps: 'Partidos', mMinutes: 'Minutos', mGoals: 'Goles', mAssists: 'Asistencias', soFar: 'hasta fin de mes',
     matches: 'Los partidos del mes', date: 'Fecha', match: 'Partido', competition: 'Competición', colMin: 'Min', colG: 'Goles', colA: 'Asist.',
     more: 'y {n} partidos más este mes', noMatches: 'Este mes no tenemos registrados partidos suyos.', did: 'Lo que hicimos este mes', next: 'El próximo paso', closing: 'Siempre a vuestro lado, el equipo de Gold A&S',
+    total: 'Total', rows: { one: '{n} fila', other: '{n} filas' }, source: 'Fuente', paid: 'Pagado', expected: 'Previsto', late: 'Atrasado',
+    minutes: 'Minutos', month: 'Mes', stage: 'Etapa',
   },
   pt: {
     agency: 'Agência de futebol', player: 'Jogador', age: 'Idade', height: 'Altura', foot: 'Pé', position: 'Posição', nationality: 'Nacionalidade', dob: 'Data de nascimento',
@@ -628,6 +656,8 @@ const DOC = {
     title: 'Relatório mensal', numbers: 'O mês em números', mApps: 'Jogos', mMinutes: 'Minutos', mGoals: 'Gols', mAssists: 'Assistências', soFar: 'até o fim do mês',
     matches: 'Os jogos do mês', date: 'Data', match: 'Jogo', competition: 'Competição', colMin: 'Min', colG: 'Gols', colA: 'Assist.',
     more: 'e mais {n} jogos neste mês', noMatches: 'Não temos jogos dele registrados neste mês.', did: 'O que fizemos neste mês', next: 'O próximo passo', closing: 'Sempre ao seu lado, a equipe Gold A&S',
+    total: 'Total', rows: { one: '{n} linha', other: '{n} linhas' }, source: 'Origem', paid: 'Pago', expected: 'Previsto', late: 'Atrasado',
+    minutes: 'Minutos', month: 'Mês', stage: 'Etapa',
   },
   de: {
     agency: 'Fußballagentur', player: 'Spieler', age: 'Alter', height: 'Größe', foot: 'Fuß', position: 'Position', nationality: 'Nationalität', dob: 'Geburtsdatum',
@@ -640,6 +670,8 @@ const DOC = {
     title: 'Monatsbericht', numbers: 'Der Monat in Zahlen', mApps: 'Spiele', mMinutes: 'Minuten', mGoals: 'Tore', mAssists: 'Vorlagen', soFar: 'bis Monatsende',
     matches: 'Die Spiele des Monats', date: 'Datum', match: 'Spiel', competition: 'Wettbewerb', colMin: 'Min.', colG: 'Tore', colA: 'Vorl.',
     more: 'und {n} weitere Spiele in diesem Monat', noMatches: 'In diesem Monat sind bei uns keine Spiele von ihm erfasst.', did: 'Was wir diesen Monat getan haben', next: 'Der nächste Schritt', closing: 'Immer an Ihrer Seite, Ihr Gold A&S Team',
+    total: 'Gesamt', rows: { one: '{n} Zeile', other: '{n} Zeilen' }, source: 'Quelle', paid: 'Bezahlt', expected: 'Erwartet', late: 'Überfällig',
+    minutes: 'Minuten', month: 'Monat', stage: 'Phase',
   },
   it: {
     agency: 'Agenzia calcistica', player: 'Giocatore', age: 'Età', height: 'Altezza', foot: 'Piede', position: 'Ruolo', nationality: 'Nazionalità', dob: 'Data di nascita',
@@ -652,6 +684,8 @@ const DOC = {
     title: 'Report mensile', numbers: 'Il mese in numeri', mApps: 'Partite', mMinutes: 'Minuti', mGoals: 'Gol', mAssists: 'Assist', soFar: 'a fine mese',
     matches: 'Le partite del mese', date: 'Data', match: 'Partita', competition: 'Competizione', colMin: 'Min', colG: 'Gol', colA: 'Assist',
     more: 'e altre {n} partite questo mese', noMatches: 'Questo mese non abbiamo registrato sue partite.', did: 'Cosa abbiamo fatto questo mese', next: 'Il prossimo passo', closing: 'Sempre al vostro fianco, il team Gold A&S',
+    total: 'Totale', rows: { one: '{n} riga', other: '{n} righe' }, source: 'Fonte', paid: 'Pagato', expected: 'Previsto', late: 'In ritardo',
+    minutes: 'Minuti', month: 'Mese', stage: 'Fase',
   },
   nl: {
     agency: 'Voetbalbureau', player: 'Speler', age: 'Leeftijd', height: 'Lengte', foot: 'Voet', position: 'Positie', nationality: 'Nationaliteit', dob: 'Geboortedatum',
@@ -664,6 +698,8 @@ const DOC = {
     title: 'Maandrapport', numbers: 'De maand in cijfers', mApps: 'Wedstrijden', mMinutes: 'Minuten', mGoals: 'Doelpunten', mAssists: 'Assists', soFar: 'tot het einde van de maand',
     matches: 'De wedstrijden van de maand', date: 'Datum', match: 'Wedstrijd', competition: 'Competitie', colMin: 'Min', colG: 'Goals', colA: 'Assists',
     more: 'en nog {n} wedstrijden deze maand', noMatches: 'Deze maand zijn er bij ons geen wedstrijden van hem vastgelegd.', did: 'Wat we deze maand deden', next: 'De volgende stap', closing: 'Altijd aan jullie zijde, het Gold A&S-team',
+    total: 'Totaal', rows: { one: '{n} rij', other: '{n} rijen' }, source: 'Bron', paid: 'Betaald', expected: 'Verwacht', late: 'Te laat',
+    minutes: 'Minuten', month: 'Maand', stage: 'Fase',
   },
   ro: {
     agency: 'Agenție de fotbal', player: 'Jucător', age: 'Vârstă', height: 'Înălțime', foot: 'Picior', position: 'Post', nationality: 'Naționalitate', dob: 'Data nașterii',
@@ -677,6 +713,8 @@ const DOC = {
     title: 'Raport lunar', numbers: 'Luna în cifre', mApps: 'Meciuri', mMinutes: 'Minute', mGoals: 'Goluri', mAssists: 'Pase decisive', soFar: 'la sfârșitul lunii',
     matches: 'Meciurile lunii', date: 'Data', match: 'Meci', competition: 'Competiție', colMin: 'Min', colG: 'Gol.', colA: 'Pase',
     more: 'și încă {n} meciuri luna aceasta', noMatches: 'Luna aceasta nu avem înregistrate meciuri ale lui.', did: 'Ce am făcut luna aceasta', next: 'Următorul pas', closing: 'Mereu alături de voi, echipa Gold A&S',
+    total: 'Total', rows: { one: '{n} rând', few: '{n} rânduri', other: '{n} de rânduri' }, source: 'Sursă', paid: 'Plătit', expected: 'Așteptat', late: 'Întârziat',
+    minutes: 'Minute', month: 'Lună', stage: 'Etapă',
   },
   tr: {
     agency: 'Futbol Ajansı', player: 'Oyuncu', age: 'Yaş', height: 'Boy', foot: 'Ayak', position: 'Mevki', nationality: 'Uyruk', dob: 'Doğum tarihi',
@@ -689,6 +727,8 @@ const DOC = {
     title: 'Aylık rapor', numbers: 'Rakamlarla ay', mApps: 'Maç', mMinutes: 'Dakika', mGoals: 'Gol', mAssists: 'Asist', soFar: 'ay sonu itibarıyla',
     matches: 'Ayın maçları', date: 'Tarih', match: 'Maç', competition: 'Turnuva', colMin: 'Dk', colG: 'Gol', colA: 'Asist',
     more: 've bu ay {n} maç daha', noMatches: 'Bu ay kayıtlarımızda onun bir maçı yok.', did: 'Bu ay yaptıklarımız', next: 'Sonraki adım', closing: 'Her zaman yanınızda, Gold A&S ekibi',
+    total: 'Toplam', rows: '{n} satır', source: 'Kaynak', paid: 'Ödendi', expected: 'Beklenen', late: 'Gecikmiş',
+    minutes: 'Dakika', month: 'Ay', stage: 'Aşama',
   },
   el: {
     agency: 'Ποδοσφαιρικό πρακτορείο', player: 'Παίκτης', age: 'Ηλικία', height: 'Ύψος', foot: 'Πόδι', position: 'Θέση', nationality: 'Εθνικότητα', dob: 'Ημερομηνία γέννησης',
@@ -701,6 +741,8 @@ const DOC = {
     title: 'Μηνιαία αναφορά', numbers: 'Ο μήνας σε αριθμούς', mApps: 'Αγώνες', mMinutes: 'Λεπτά', mGoals: 'Γκολ', mAssists: 'Ασίστ', soFar: 'μέχρι το τέλος του μήνα',
     matches: 'Οι αγώνες του μήνα', date: 'Ημ/νία', match: 'Αγώνας', competition: 'Διοργάνωση', colMin: 'Λεπ.', colG: 'Γκολ', colA: 'Ασίστ',
     more: 'και {n} ακόμη αγώνες αυτόν τον μήνα', noMatches: 'Αυτόν τον μήνα δεν έχουν καταγραφεί αγώνες του.', did: 'Τι κάναμε αυτόν τον μήνα', next: 'Το επόμενο βήμα', closing: 'Πάντα στο πλευρό σας, η ομάδα της Gold A&S',
+    total: 'Σύνολο', rows: { one: '{n} γραμμή', other: '{n} γραμμές' }, source: 'Πηγή', paid: 'Πληρώθηκε', expected: 'Αναμενόμενο', late: 'Καθυστερεί',
+    minutes: 'Λεπτά', month: 'Μήνας', stage: 'Στάδιο',
   },
   am: {
     agency: 'የእግር ኳስ ኤጀንሲ', player: 'ተጫዋች', age: 'ዕድሜ', height: 'ቁመት', foot: 'እግር', position: 'ቦታ', nationality: 'ዜግነት', dob: 'የትውልድ ቀን',
@@ -713,6 +755,8 @@ const DOC = {
     title: 'ወርሃዊ ሪፖርት', numbers: 'ወሩ በቁጥሮች', mApps: 'ጨዋታዎች', mMinutes: 'ደቂቃዎች', mGoals: 'ጎሎች', mAssists: 'አሲስቶች', soFar: 'እስከ ወሩ መጨረሻ',
     matches: 'የወሩ ጨዋታዎች', date: 'ቀን', match: 'ጨዋታ', competition: 'ውድድር', colMin: 'ደቂቃ', colG: 'ጎል', colA: 'አሲስት',
     more: 'እና በዚህ ወር ሌሎች {n} ጨዋታዎች', noMatches: 'በዚህ ወር የእሱ ጨዋታ አልተመዘገበም።', did: 'በዚህ ወር የሠራነው', next: 'ቀጣዩ እርምጃ', closing: 'ሁልጊዜ ከጎናችሁ፣ የGold A&S ቡድን',
+    total: 'ጠቅላላ', rows: '{n} ረድፍ', source: 'ምንጭ', paid: 'ተከፍሏል', expected: 'የሚጠበቅ', late: 'ዘግይቷል',
+    minutes: 'ደቂቃዎች', month: 'ወር', stage: 'ደረጃ',
   },
   pl: {
     agency: 'Agencja piłkarska', player: 'Zawodnik', age: 'Wiek', height: 'Wzrost', foot: 'Noga', position: 'Pozycja', nationality: 'Obywatelstwo', dob: 'Data urodzenia',
@@ -726,6 +770,8 @@ const DOC = {
     title: 'Raport miesięczny', numbers: 'Miesiąc w liczbach', mApps: 'Mecze', mMinutes: 'Minuty', mGoals: 'Gole', mAssists: 'Asysty', soFar: 'do końca miesiąca',
     matches: 'Mecze miesiąca', date: 'Data', match: 'Mecz', competition: 'Rozgrywki', colMin: 'Min', colG: 'Gole', colA: 'Asysty',
     more: 'i jeszcze meczów w tym miesiącu: {n}', noMatches: 'W tym miesiącu nie mamy zapisanych jego meczów.', did: 'Co zrobiliśmy w tym miesiącu', next: 'Następny krok', closing: 'Zawsze przy Was, zespół Gold A&S',
+    total: 'Razem', rows: { one: '{n} wiersz', few: '{n} wiersze', many: '{n} wierszy', other: '{n} wiersza' }, source: 'Źródło', paid: 'Zapłacono', expected: 'Oczekiwane', late: 'Po terminie',
+    minutes: 'Minuty', month: 'Miesiąc', stage: 'Etap',
   },
   cs: {
     agency: 'Fotbalová agentura', player: 'Hráč', age: 'Věk', height: 'Výška', foot: 'Noha', position: 'Pozice', nationality: 'Státní občanství', dob: 'Datum narození',
@@ -739,6 +785,8 @@ const DOC = {
     title: 'Měsíční zpráva', numbers: 'Měsíc v číslech', mApps: 'Zápasy', mMinutes: 'Minuty', mGoals: 'Góly', mAssists: 'Asistence', soFar: 'ke konci měsíce',
     matches: 'Zápasy měsíce', date: 'Datum', match: 'Zápas', competition: 'Soutěž', colMin: 'Min', colG: 'Góly', colA: 'Asist.',
     more: 'a další zápasy tento měsíc: {n}', noMatches: 'Tento měsíc u nás nemá zapsané žádné zápasy.', did: 'Co jsme tento měsíc udělali', next: 'Další krok', closing: 'Vždy na vaší straně, tým Gold A&S',
+    total: 'Celkem', rows: { one: '{n} řádek', few: '{n} řádky', many: '{n} řádku', other: '{n} řádků' }, source: 'Zdroj', paid: 'Zaplaceno', expected: 'Očekáváno', late: 'Po splatnosti',
+    minutes: 'Minuty', month: 'Měsíc', stage: 'Fáze',
   },
   sr: {
     agency: 'Fudbalska agencija', player: 'Igrač', age: 'Godine', height: 'Visina', foot: 'Noga', position: 'Pozicija', nationality: 'Državljanstvo', dob: 'Datum rođenja',
@@ -752,6 +800,8 @@ const DOC = {
     title: 'Mesečni izveštaj', numbers: 'Mesec u brojkama', mApps: 'Utakmice', mMinutes: 'Minuti', mGoals: 'Golovi', mAssists: 'Asistencije', soFar: 'do kraja meseca',
     matches: 'Utakmice meseca', date: 'Datum', match: 'Utakmica', competition: 'Takmičenje', colMin: 'Min', colG: 'Gol.', colA: 'Asist.',
     more: 'i još utakmica ovog meseca: {n}', noMatches: 'Ovog meseca kod nas nema zabeleženih njegovih utakmica.', did: 'Šta smo uradili ovog meseca', next: 'Sledeći korak', closing: 'Uvek uz vas, tim Gold A&S',
+    total: 'Ukupno', rows: { one: '{n} red', few: '{n} reda', other: '{n} redova' }, source: 'Izvor', paid: 'Plaćeno', expected: 'Očekivano', late: 'Kasni',
+    minutes: 'Minuti', month: 'Mesec', stage: 'Faza',
   },
   hr: {
     agency: 'Nogometna agencija', player: 'Igrač', age: 'Dob', height: 'Visina', foot: 'Noga', position: 'Pozicija', nationality: 'Državljanstvo', dob: 'Datum rođenja',
@@ -765,6 +815,8 @@ const DOC = {
     title: 'Mjesečno izvješće', numbers: 'Mjesec u brojkama', mApps: 'Utakmice', mMinutes: 'Minute', mGoals: 'Golovi', mAssists: 'Asistencije', soFar: 'do kraja mjeseca',
     matches: 'Utakmice mjeseca', date: 'Datum', match: 'Utakmica', competition: 'Natjecanje', colMin: 'Min', colG: 'Gol.', colA: 'Asist.',
     more: 'i još utakmica ovog mjeseca: {n}', noMatches: 'Ovog mjeseca kod nas nema zabilježenih njegovih utakmica.', did: 'Što smo napravili ovog mjeseca', next: 'Sljedeći korak', closing: 'Uvijek uz vas, tim Gold A&S',
+    total: 'Ukupno', rows: { one: '{n} redak', few: '{n} retka', other: '{n} redaka' }, source: 'Izvor', paid: 'Plaćeno', expected: 'Očekivano', late: 'Kasni',
+    minutes: 'Minute', month: 'Mjesec', stage: 'Faza',
   },
   hu: {
     agency: 'Futballügynökség', player: 'Játékos', age: 'Életkor', height: 'Magasság', foot: 'Láb', position: 'Poszt', nationality: 'Állampolgárság', dob: 'Születési dátum',
@@ -777,6 +829,8 @@ const DOC = {
     title: 'Havi jelentés', numbers: 'A hónap számokban', mApps: 'Meccsek', mMinutes: 'Percek', mGoals: 'Gólok', mAssists: 'Gólpasszok', soFar: 'a hónap végéig',
     matches: 'A hónap meccsei', date: 'Dátum', match: 'Meccs', competition: 'Sorozat', colMin: 'Perc', colG: 'Gól', colA: 'Gp.',
     more: 'és még {n} meccs ebben a hónapban', noMatches: 'Ebben a hónapban nincs nálunk rögzített meccse.', did: 'Amit ebben a hónapban tettünk', next: 'A következő lépés', closing: 'Mindig Önök mellett, a Gold A&S csapata',
+    total: 'Összesen', rows: '{n} sor', source: 'Forrás', paid: 'Kifizetve', expected: 'Várt', late: 'Késésben',
+    minutes: 'Percek', month: 'Hónap', stage: 'Szakasz',
   },
   hi: {
     agency: 'फुटबॉल एजेंसी', player: 'खिलाड़ी', age: 'उम्र', height: 'कद', foot: 'पैर', position: 'पोज़िशन', nationality: 'राष्ट्रीयता', dob: 'जन्म तिथि',
@@ -789,6 +843,8 @@ const DOC = {
     title: 'मासिक रिपोर्ट', numbers: 'महीना आँकड़ों में', mApps: 'मैच', mMinutes: 'मिनट', mGoals: 'गोल', mAssists: 'असिस्ट', soFar: 'महीने के अंत तक',
     matches: 'इस महीने के मैच', date: 'तारीख', match: 'मैच', competition: 'प्रतियोगिता', colMin: 'मिनट', colG: 'गोल', colA: 'असिस्ट',
     more: 'और इस महीने {n} मैच और', noMatches: 'इस महीने हमारे पास उनका कोई मैच दर्ज नहीं है।', did: 'इस महीने हमने क्या किया', next: 'अगला कदम', closing: 'हमेशा आपके साथ, Gold A&S टीम',
+    total: 'कुल', rows: { one: '{n} पंक्ति', other: '{n} पंक्तियाँ' }, source: 'स्रोत', paid: 'भुगतान हुआ', expected: 'अपेक्षित', late: 'देर से',
+    minutes: 'मिनट', month: 'महीना', stage: 'चरण',
   },
   zh: {
     agency: '足球经纪公司', player: '球员', age: '年龄', height: '身高', foot: '惯用脚', position: '位置', nationality: '国籍', dob: '出生日期',
@@ -801,6 +857,8 @@ const DOC = {
     title: '月度报告', numbers: '本月数据', mApps: '出场', mMinutes: '分钟', mGoals: '进球', mAssists: '助攻', soFar: '截至月底',
     matches: '本月比赛', date: '日期', match: '比赛', competition: '赛事', colMin: '分钟', colG: '进球', colA: '助攻',
     more: '本月另有{n}场比赛', noMatches: '本月我们没有记录到他的比赛。', did: '本月我们做了什么', next: '下一步', closing: '始终在您身边，Gold A&S 团队',
+    total: '合计', rows: '{n}行', source: '来源', paid: '已付', expected: '预计', late: '逾期',
+    minutes: '出场时间', month: '月', stage: '阶段',
   },
   ja: {
     agency: 'サッカーエージェンシー', player: '選手', age: '年齢', height: '身長', foot: '利き足', position: 'ポジション', nationality: '国籍', dob: '生年月日',
@@ -813,6 +871,8 @@ const DOC = {
     title: '月次レポート', numbers: '今月の数字', mApps: '試合', mMinutes: '出場時間', mGoals: '得点', mAssists: 'アシスト', soFar: '月末時点',
     matches: '今月の試合', date: '日付', match: '試合', competition: '大会', colMin: '分', colG: '得点', colA: 'アシスト',
     more: 'ほか今月{n}試合', noMatches: '今月、記録された試合はありません。', did: '今月の取り組み', next: '次のステップ', closing: 'いつもおそばに、Gold A&S チーム',
+    total: '合計', rows: '{n}行', source: '出典', paid: '入金済み', expected: '予定', late: '遅延',
+    minutes: '出場時間', month: '月', stage: 'ステージ',
   },
   ko: {
     agency: '축구 에이전시', player: '선수', age: '나이', height: '신장', foot: '주발', position: '포지션', nationality: '국적', dob: '생년월일',
@@ -825,6 +885,8 @@ const DOC = {
     title: '월간 리포트', numbers: '숫자로 보는 한 달', mApps: '경기', mMinutes: '출전 시간', mGoals: '골', mAssists: '도움', soFar: '월말 기준',
     matches: '이달의 경기', date: '날짜', match: '경기', competition: '대회', colMin: '분', colG: '골', colA: '도움',
     more: '이달 {n}경기 더', noMatches: '이번 달 기록된 경기가 없습니다.', did: '이번 달 우리가 한 일', next: '다음 단계', closing: '언제나 곁에서, Gold A&S 팀',
+    total: '합계', rows: '{n}행', source: '출처', paid: '입금 완료', expected: '예정', late: '지연',
+    minutes: '출전 시간', month: '월', stage: '단계',
   },
 };
 

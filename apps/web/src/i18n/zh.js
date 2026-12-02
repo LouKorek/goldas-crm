@@ -2469,6 +2469,20 @@ const ZH = {
   "The former association has 72 hours to deliver it": "原足协须在72小时内签发",
   "The window category is the player's (men or women).": "窗口类别以球员为准（男子或女子）。",
   "Estimate only. Not a legal determination.": "仅为估算，不构成法律认定。",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Excel 电子表格",
+  "Word document": "Word 文档",
+  "PDF document": "PDF 文档",
+  "{ext} file": "{ext} 文件",
+  "Loading file…": "正在加载文件…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "此文件可在 Excel 或 Google 表格中打开。请下载，或分享到其他应用。",
+  "This file cannot be shown here. Download it, or share it to another app.": "此文件无法在此处显示。请下载，或分享到其他应用。",
+  "Golda reads PDF, Word and photo files.": "戈尔达可以读取 PDF、Word 和照片文件。",
+  "The file is too large: up to 15 MB.": "文件太大：最大 15 MB。",
+  "Could not attach the file.": "无法附加文件。",
+  "Attach a file": "附加文件",
+  "Attach a file (PDF, Word or photo)": "附加文件（PDF、Word 或照片）",
+  "Add a few words, or just send": "添加几句话，或直接发送",
 };
 
 export default ZH;

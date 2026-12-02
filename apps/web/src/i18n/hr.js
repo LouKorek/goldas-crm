@@ -2469,6 +2469,20 @@ const HR = {
   "The former association has 72 hours to deliver it": "Bivši savez ima 72 sati da ga izda",
   "The window category is the player's (men or women).": "Kategorija prijelaznog roka je igračeva (muškarci ili žene).",
   "Estimate only. Not a legal determination.": "Samo procjena. Nije pravno utvrđenje.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Excel tablica",
+  "Word document": "Word dokument",
+  "PDF document": "PDF dokument",
+  "{ext} file": "Datoteka {ext}",
+  "Loading file…": "Učitavanje datoteke…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Ova se datoteka otvara u Excelu ili Google tablicama. Preuzmite je ili je podijelite u drugu aplikaciju.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Ova se datoteka ne može prikazati ovdje. Preuzmite je ili je podijelite u drugu aplikaciju.",
+  "Golda reads PDF, Word and photo files.": "Golda čita PDF, Word i fotografije.",
+  "The file is too large: up to 15 MB.": "Datoteka je prevelika: najviše 15 MB.",
+  "Could not attach the file.": "Datoteku nije bilo moguće priložiti.",
+  "Attach a file": "Priloži datoteku",
+  "Attach a file (PDF, Word or photo)": "Priloži datoteku (PDF, Word ili fotografija)",
+  "Add a few words, or just send": "Dodajte nekoliko riječi ili samo pošaljite",
 };
 
 export default HR;

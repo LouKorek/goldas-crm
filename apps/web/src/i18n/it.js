@@ -2539,6 +2539,20 @@ const IT = {
   "The former association has 72 hours to deliver it": "La federazione precedente ha 72 ore per rilasciarlo",
   "The window category is the player's (men or women).": "La categoria della finestra è quella del giocatore (maschile o femminile).",
   "Estimate only. Not a legal determination.": "Solo una stima. Non è una valutazione legale.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Foglio di calcolo Excel",
+  "Word document": "Documento Word",
+  "PDF document": "Documento PDF",
+  "{ext} file": "File {ext}",
+  "Loading file…": "Caricamento del file…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Questo file si apre in Excel o in Fogli Google. Scaricalo o condividilo con un'altra app.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Questo file non può essere mostrato qui. Scaricalo o condividilo con un'altra app.",
+  "Golda reads PDF, Word and photo files.": "Golda legge file PDF, Word e foto.",
+  "The file is too large: up to 15 MB.": "Il file è troppo grande: massimo 15 MB.",
+  "Could not attach the file.": "Impossibile allegare il file.",
+  "Attach a file": "Allega un file",
+  "Attach a file (PDF, Word or photo)": "Allega un file (PDF, Word o foto)",
+  "Add a few words, or just send": "Aggiungi qualche parola, oppure invia così",
 };
 
 export default IT;

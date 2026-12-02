@@ -2508,6 +2508,20 @@ const UK = {
   "The former association has 72 hours to deliver it": "Попередня федерація має 72 годин, щоб видати його",
   "The window category is the player's (men or women).": "Категорія вікна визначається гравцем (чоловіки або жінки).",
   "Estimate only. Not a legal determination.": "Лише оцінка. Не є юридичним висновком.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Таблиця Excel",
+  "Word document": "Документ Word",
+  "PDF document": "Документ PDF",
+  "{ext} file": "Файл {ext}",
+  "Loading file…": "Завантаження файлу…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Цей файл відкривається в Excel або Google Таблицях. Завантажте його або поділіться ним в іншому застосунку.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Цей файл не можна показати тут. Завантажте його або поділіться ним в іншому застосунку.",
+  "Golda reads PDF, Word and photo files.": "Голда читає файли PDF, Word і фотографії.",
+  "The file is too large: up to 15 MB.": "Файл завеликий: не більше 15 MB.",
+  "Could not attach the file.": "Не вдалося прикріпити файл.",
+  "Attach a file": "Прикріпити файл",
+  "Attach a file (PDF, Word or photo)": "Прикріпити файл (PDF, Word або фото)",
+  "Add a few words, or just send": "Додайте кілька слів або просто надішліть",
 };
 
 export default UK;

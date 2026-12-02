@@ -2540,6 +2540,20 @@ const RO = {
   "The former association has 72 hours to deliver it": "Fosta federație are 72 de ore pentru a-l elibera",
   "The window category is the player's (men or women).": "Categoria perioadei este cea a jucătorului (bărbați sau femei).",
   "Estimate only. Not a legal determination.": "Doar o estimare. Nu este o determinare juridică.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Foaie de calcul Excel",
+  "Word document": "Document Word",
+  "PDF document": "Document PDF",
+  "{ext} file": "Fișier {ext}",
+  "Loading file…": "Se încarcă fișierul…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Acest fișier se deschide în Excel sau Google Sheets. Descărcați-l sau partajați-l într-o altă aplicație.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Acest fișier nu poate fi afișat aici. Descărcați-l sau partajați-l într-o altă aplicație.",
+  "Golda reads PDF, Word and photo files.": "Golda citește fișiere PDF, Word și fotografii.",
+  "The file is too large: up to 15 MB.": "Fișierul este prea mare: maximum 15 MB.",
+  "Could not attach the file.": "Fișierul nu a putut fi atașat.",
+  "Attach a file": "Atașați un fișier",
+  "Attach a file (PDF, Word or photo)": "Atașați un fișier (PDF, Word sau fotografie)",
+  "Add a few words, or just send": "Adăugați câteva cuvinte sau trimiteți direct",
 };
 
 export default RO;

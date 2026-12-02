@@ -308,8 +308,12 @@ function chrome({ height, lang, kicker, title, subtitle, footStart, footEnd, mea
   const over = [];
   over.push(P.start(k, PAD, 104, C.gold));
   over.push(P.start(t, PAD, 104 + 26 + capOf(t), C.white));
-  over.push(P.start(s, PAD, 104 + 26 + capOf(t) + 54 + deepOf(t), C.soft, 0.9));
-  over.push(P.rect(PAD, HEAD_H - 34, 120, 6, `rx="3" fill="${C.gold}"`));
+  // A subtitle in a script that hangs below the line (Arabic, Devanagari,
+  // Ethiopic) rises by half of what the title's depth pushed it down, and the
+  // gold rule keeps clear of its descenders; other scripts are as they were.
+  const lift = deepOf(s) ? Math.round(deepOf(t) / 2) : 0;
+  over.push(P.start(s, PAD, 104 + 26 + capOf(t) + 54 + deepOf(t) - lift, C.soft, 0.9));
+  over.push(P.rect(PAD, HEAD_H - 34 + deepOf(s), 120, 6, `rx="3" fill="${C.gold}"`));
   // Footer: what is on it at the start, the agency at the end.
   const fy = height - 62;
   over.push(P.rect(PAD, height - FOOT_H + 18, W - 2 * PAD, 1.5, `fill="${C.gold}" fill-opacity="0.35"`));
@@ -862,14 +866,38 @@ function pageSvg(page, mark) {
 async function renderVisual({ kind, lang = 'he', quality = 88, fetchImpl = fetch, env = process.env, ...data }) {
   const t0 = Date.now();
   if (!KINDS.includes(kind) && kind !== 'update') throw new Error(`kind must be ${KINDS.join(' or ')}`);
+  const { kit, mark, common } = await drawKit({ lang, fetchImpl, env });
+  const layout = kind === 'schedule' ? layoutSchedule({ ...data, ...common }) : kind === 'update' ? layoutUpdate({ ...data, ...common }) : layoutTable({ ...data, ...common });
+  const images = await renderPages(layout.pages, { lang, quality, kit, mark });
+  return { images, layout, ms: Date.now() - t0 };
+}
+
+/**
+ * What a page is measured and drawn with, in `lang`: the font kit, the brand
+ * mark (null when the site does not serve it) and `common`, the options every
+ * layout takes ({ lang, measure, hasDisplay, hasMark }). Another picture that
+ * shares the frame (lib/golda-chart.js) lays its pages out with `common`, on
+ * chrome() and placer(), then draws them with renderPages.
+ */
+async function drawKit({ lang = 'he', fetchImpl = fetch, env = process.env } = {}) {
   const { Resvg } = await resvgModule();
   const kit = await fontKit({ lang, fetchImpl, env, Resvg });
   const mark = await siteAsset('brand-mark.png', { fetchImpl, env }).catch(() => null);
-  const common = { lang, measure: kit.measure, hasDisplay: kit.display, hasMark: !!mark };
-  const layout = kind === 'schedule' ? layoutSchedule({ ...data, ...common }) : kind === 'update' ? layoutUpdate({ ...data, ...common }) : layoutTable({ ...data, ...common });
+  return { kit, mark, common: { lang, measure: kit.measure, hasDisplay: kit.display, hasMark: !!mark } };
+}
+
+/**
+ * Laid-out pages ({ height, under, over, markAt }, as chrome() starts them) →
+ * [{ bytes (JPG under MAX_BYTES), type, width, height }]. Pass the kit and
+ * mark the pages were measured with (drawKit); without them they are loaded
+ * here for `lang`. A letter no font has fails here, before anything is drawn.
+ */
+async function renderPages(pages, { lang = 'he', quality = 88, kit, mark, fetchImpl = fetch, env = process.env } = {}) {
+  const { Resvg } = await resvgModule();
+  if (!kit) ({ kit, mark } = await drawKit({ lang, fetchImpl, env }));
   if (kit.missing.size) throw missingError(kit.missing);
   const jpeg = require('jpeg-js');
-  const images = layout.pages.map((page) => {
+  return pages.map((page) => {
     const svg = pageSvg(page, mark);
     const img = new Resvg(svg, { fitTo: { mode: 'width', value: W }, font: kit.fontsFor(svg) }).render();
     let q = quality, out;
@@ -879,7 +907,6 @@ async function renderVisual({ kind, lang = 'he', quality = 88, fetchImpl = fetch
     } while (out.length > MAX_BYTES && q > 40);
     return { bytes: Buffer.from(out), type: 'image/jpeg', width: img.width, height: img.height };
   });
-  return { images, layout, ms: Date.now() - t0 };
 }
 
 // ── the tool ────────────────────────────────────────────────────────────────
@@ -1009,4 +1036,6 @@ function visualTools({ db, state = { outFiles: [] }, now = () => new Date(), ren
 module.exports = {
   renderVisual, layoutSchedule, layoutTable, layoutUpdate, wrapText, scheduleItems, scheduleFacts, tableSpec, columnWidths, fitText, fitParts, weekOf, rangeOf, rangeText, paginate, dayBlocks,
   visualTools, visualSection, cellLines, VISUAL_TOOL_DEF, KINDS, MAX_H, MAX_PAGES, TABLE_MAX_ROWS, TABLE_ROWS_PER_PAGE, W,
+  // The frame, shared with the charts (lib/golda-chart.js): the page's sizes, its parts and how it is drawn.
+  chrome, placer, pageSvg, renderPages, drawKit, PAD, HEAD_H, FOOT_H,
 };

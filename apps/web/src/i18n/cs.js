@@ -2469,6 +2469,20 @@ const CS = {
   "The former association has 72 hours to deliver it": "Bývalý svaz má na jeho vydání 72 hodin",
   "The window category is the player's (men or women).": "Kategorie okna je podle hráče (muži nebo ženy).",
   "Estimate only. Not a legal determination.": "Pouze odhad. Nejde o právní posouzení.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Tabulka Excel",
+  "Word document": "Dokument Word",
+  "PDF document": "Dokument PDF",
+  "{ext} file": "Soubor {ext}",
+  "Loading file…": "Načítám soubor…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Tento soubor se otevírá v Excelu nebo Tabulkách Google. Stáhněte ho, nebo ho sdílejte do jiné aplikace.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Tento soubor zde nelze zobrazit. Stáhněte ho, nebo ho sdílejte do jiné aplikace.",
+  "Golda reads PDF, Word and photo files.": "Golda čte soubory PDF, Word a fotky.",
+  "The file is too large: up to 15 MB.": "Soubor je příliš velký: nejvýše 15 MB.",
+  "Could not attach the file.": "Soubor se nepodařilo připojit.",
+  "Attach a file": "Připojit soubor",
+  "Attach a file (PDF, Word or photo)": "Připojit soubor (PDF, Word nebo fotka)",
+  "Add a few words, or just send": "Přidejte pár slov, nebo rovnou odešlete",
 };
 
 export default CS;

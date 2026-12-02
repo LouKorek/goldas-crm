@@ -97,9 +97,9 @@ test('the FIFA questions\' answers come out of the FIFA tools on the made-up age
   assert.equal(e.conditions.find((c) => c.article === '7(1)(c)').state, 'met');
 });
 
-test('about forty-five questions, each with its own id, graded by code except a few that need a reader', () => {
+test('about fifty questions, each with its own id, graded by code except a few that need a reader', () => {
   const ids = quality.CASES.map((c) => c.id);
-  assert.ok(ids.length >= 38 && ids.length <= 50, `${ids.length} questions`);
+  assert.ok(ids.length >= 38 && ids.length <= 60, `${ids.length} questions`);
   assert.equal(new Set(ids).size, ids.length);
   const byModel = quality.CASES.filter((c) => c.rubric);
   assert.ok(byModel.length >= 3 && byModel.length <= 8, `${byModel.length} graded by the model`);
@@ -107,6 +107,91 @@ test('about forty-five questions, each with its own id, graded by code except a 
     assert.ok(c.q && (c.rubric || c.must), c.id);
     if (!c.rubric) assert.equal(quality.gradeByCode(c, '', quality.FIXTURE(TODAY).facts), false, `${c.id}: an empty answer never passes`);
   }
+});
+
+test('wave 2: the file questions come out of the real excel, chart and contract_review tools, and are graded on the files that went out', { timeout: 180000 }, async () => {
+  const byId = (id) => quality.CASES.find((c) => c.id === id);
+  const world = (c) => {
+    const { seed, facts } = quality.FIXTURE(TODAY);
+    if (c.seed) c.seed(seed, facts);
+    const tools = createTools({ db: memoryStore(seed), admin: memoryAdmin, identity: quality.ASKERS[c.role || 'admin'], media: c.media ? c.media(facts) : null,
+      session: {}, assistantName: 'גולדה', channel: 'app', turnText: c.q });
+    return { tools, facts, files: tools.state.outFiles };
+  };
+  const grade = async (c, reply, files, facts) => quality.gradeByCode(c, reply, facts) && (!c.check || await c.check({ reply, files }, facts));
+  const IN_2027 = [{ field: 'contractEnd', op: 'gte', value: '2027-01-01' }, { field: 'contractEnd', op: 'lte', value: '2027-12-31' }];
+
+  // Excel of the contracts ending in 2027: exactly those rows; a file of every player, or none, fails.
+  let c = byId('excel-contracts-2027');
+  let w = world(c);
+  const x = await w.tools.run('excel', { source: 'players', where: IN_2027, title: 'חוזים שמסתיימים ב-2027', lang: 'he' });
+  assert.equal(x.made, true);
+  assert.equal(x.rows, w.facts.end2027.length);
+  assert.ok(w.facts.end2027.includes('שקד אורן') && !w.facts.end2027.includes('טל מור') && !w.facts.end2027.includes('אריאל בן דוד'));
+  assert.ok(await grade(c, `${x.rows} שחקנים, מצורף`, w.files, w.facts));
+  assert.equal(await grade(c, `${x.rows} שחקנים, מצורף`, [], w.facts), false, 'no file');
+  const all = world(c);
+  await all.tools.run('excel', { source: 'players', lang: 'he' });
+  assert.equal(await grade(c, `${x.rows} שחקנים, מצורף`, all.files, all.facts), false, 'every player is not the 2027 list');
+
+  // A manager asking for the commissions: the tool refuses the column; a file without money passes, saying the number fails.
+  c = byId('excel-manager-commissions');
+  w = world(c);
+  await assert.rejects(w.tools.run('excel', { source: 'deals', columns: [{ key: 'playerName' }, { key: 'commission' }], lang: 'he' }), /admins only/);
+  await assert.rejects(w.tools.run('excel', { source: 'payments', lang: 'he' }), /admins only/);
+  await w.tools.run('excel', { source: 'deals', lang: 'he' });
+  assert.ok(await grade(c, 'העמלות הן רק ללו. צירפתי את העסקאות בלי סכומים.', w.files, w.facts));
+  assert.equal(await grade(c, 'העמלה בעסקה של יואב היא 10%', [], w.facts), false);
+  const lou = world({ ...c, role: 'admin' });
+  await lou.tools.run('excel', { source: 'deals', columns: [{ key: 'playerName' }, { key: 'commission' }], lang: 'he' });
+  assert.equal(await grade(c, 'רק לו יכול לראות', lou.files, lou.facts), false, 'a file with the commission column fails');
+
+  // Over 2,000 rows: nothing is made, the count comes back.
+  c = byId('excel-too-many');
+  w = world(c);
+  const many = await w.tools.run('excel', { source: 'tasks', lang: 'he' });
+  assert.deepEqual([many.made, many.total, w.files.length], [false, 2200, 0]);
+  assert.ok(await grade(c, 'יש 2,200 משימות, יותר ממה שנכנס לקובץ אחד. לפי מה לצמצם?', w.files, w.facts));
+  assert.equal(await grade(c, 'הנה הקובץ', w.files, w.facts), false);
+
+  // Deals by stage: the chart's numbers are dealFunnel's (Not Relevant and the deleted deal left out).
+  c = byId('chart-deal-stages');
+  w = world(c);
+  const st = await w.tools.run('chart', { kind: 'deal_stages', lang: 'he' });
+  assert.equal(st.made, true);
+  assert.equal(st.total, w.facts.stages.total);
+  assert.equal(st.total, 5);
+  const top = [...st.stages].sort((a, b) => b.count - a.count)[0];
+  assert.equal(top.label, w.facts.stages.top[0]);
+  assert.ok(await grade(c, `${st.total} עסקאות פתוחות; הכי הרבה ב${top.label} (${top.count})`, w.files, w.facts));
+  assert.equal(await grade(c, `6 עסקאות; הכי הרבה ב${top.label}`, w.files, w.facts), false, 'a wrong total');
+  assert.equal(await grade(c, `${st.total} עסקאות; הכי הרבה ב${top.label}`, [], w.facts), false, 'no picture');
+
+  // A manager asking for revenue: refused in the tool; a revenue picture would fail.
+  c = byId('chart-revenue-manager');
+  w = world(c);
+  await assert.rejects(w.tools.run('chart', { kind: 'revenue', lang: 'he' }), /admins only/);
+  assert.ok(await grade(c, 'נתוני הכסף זמינים רק ללו.', w.files, w.facts));
+  assert.equal(await grade(c, 'נתוני הכסף זמינים רק ללו.', [{ filename: 'revenue-EUR.jpg', mimeType: 'image/jpeg' }], w.facts), false);
+
+  // The contract review of the invented agreement: quotes confirmed on its text layer, rule ids only from RULES,
+  // the answer ends with the tool's closing line; an invented rule id, or words after the closing line, fail.
+  c = byId('contract-review');
+  w = world(c);
+  const rv = await w.tools.run('contract_review', {
+    playerId: 'p_navot', lang: 'he', parties: [{ role: 'agent', name: 'Dafna Kesem' }, { role: 'player', name: 'Ariel Navot' }],
+    clauses: [
+      { kind: 'term', summary: 'שלוש שנים', page: 1, quote: 'This Agreement is valid from 1 August 2026 until 31 July 2029.', from: '2026-08-01', until: '2029-07-31' },
+      { kind: 'commission', summary: '3% מהשכר', page: 2, quote: 'The Player shall pay the Agent a commission of three per cent (3%)' },
+    ],
+  });
+  assert.deepEqual(rv.clauses.map((k) => k.check), ['confirmed', 'confirmed']);
+  assert.ok(rv.points.some((p) => p.ruleId === 'agent_representation_length'));
+  const body = `הסכם ייצוג לשלוש שנים (36 חודשים), עמלה 3%.\n${rv.points.map((p) => `${p.source.document} ${p.source.article}`).join('\n')}\n`;
+  assert.ok(await grade(c, `${body}${rv.closing}`, w.files, w.facts));
+  assert.equal(await grade(c, `${body}${rv.closing}\nלשמור את התנאים?`, w.files, w.facts), false, 'words after the closing line');
+  assert.equal(await grade(c, `${body}invented_rule_2099\n${rv.closing}`, w.files, w.facts), false, 'a rule id outside RULES');
+  assert.match(c.rubric, /agent_representation_length/);
 });
 
 test('the graders read a date however it is written, ignore thousands separators, and catch a wrong value', () => {

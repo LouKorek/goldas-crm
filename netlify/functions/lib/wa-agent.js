@@ -48,6 +48,10 @@ const { dealTools, dealSection, DEAL_TOOL_DEFS } = require('./golda-deal.js');
 const { regulationTools, regulationSection, REGULATION_TOOL_DEF } = require('./regulations.js');
 // The FIFA wave's tools (calculator, windows, library, eligibility, deal desk), one registry.
 const { FIFA_TOOL_DEFS, FIFA_READ_TOOLS, FIFA_TOOL_ACTION, fifaTools, fifaSection } = require('./golda-fifa.js');
+// Wave 2's file tools (Excel, charts, contract review), one registry; hidden until it says FILES_READY.
+const { FILE_TOOL_DEFS, FILE_READ_TOOLS, FILE_TOOL_ACTION, fileTools, filesSection, writerLang } = require('./golda-files.js');
+// A PDF's text layer, page by page, for a PDF too big to be shown whole.
+const { pdfText } = require('./fifa-library.js');
 const { reviewTools, reviewSection, approvedRules, rulesSection, PROMPT_RULES_TOOL_DEF } = require('./golda-review.js');
 const { checkDraft } = require('./golda-factcheck.js');
 const { rtlScores } = require('./golda-graphic.js');
@@ -75,6 +79,12 @@ const MAX_TOKENS = 64000;
 const EFFORT = 'xhigh';
 const HISTORY_TURNS = 60;   // history entries replayed (user + assistant lines)
 const READ_MAX = 20 * 1024 * 1024;   // largest stored file Golda will read (bytes)
+// The PDF guard: a PDF is shown whole up to these (the model's document limits,
+// as lib/fifa-library.js READ_MAX_*); a bigger one goes as its text layer, cut
+// at PDF_TEXT_MAX characters, and one with no text layer as a short note.
+const PDF_MAX_BYTES = 20 * 1024 * 1024;
+const PDF_MAX_PAGES = 100;
+const PDF_TEXT_MAX = 200000;
 
 const COLLECTIONS = {
   players: { label: 'player', nameField: 'fullName' },
@@ -189,9 +199,50 @@ function docxText(buf) {
   } catch { return null; }
 }
 
+// How many pages a PDF has, counted up to `cap` + 1 (enough to know it is
+// over): its page objects when they are in the open and within the cap; else
+// its page tree as pdfText walks it (page objects packed in compressed object
+// streams, or a count over the cap that an edited file's old copies of a page
+// may have inflated); null when neither can be read.
+function pdfPageCount(buf, cap = PDF_MAX_PAGES) {
+  const open = (buf.toString('latin1').match(/\/Type\s*\/Page(?![A-Za-z])/g) || []).length;
+  if (open && open <= cap) return open;
+  const text = pdfText(buf, { maxPages: cap + 1 });
+  return text && text.pages.length ? text.pages.length : open || null;
+}
+
+// A PDF as Claude content blocks, within the guard: up to PDF_MAX_PAGES pages
+// and PDF_MAX_BYTES bytes it is a document block (seen whole: text, tables,
+// scans); above either, its text layer page by page; a big PDF with no text
+// layer (a scan) becomes a note asking for the pages that matter. limits: for
+// tests.
+function pdfBlocks(data, label, { maxBytes = PDF_MAX_BYTES, maxPages = PDF_MAX_PAGES, maxText = PDF_TEXT_MAX } = {}) {
+  const buf = Buffer.from(data, 'base64');
+  const mb = Math.round(buf.length / 104857.6) / 10;
+  const pages = buf.length <= maxBytes ? pdfPageCount(buf, maxPages) : null;
+  if (buf.length <= maxBytes && (pages === null || pages <= maxPages)) {
+    return [{ type: 'text', text: label }, { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } }];
+  }
+  const text = pdfText(buf, { maxPages: 2000 });
+  const readable = text && text.pages.some((p) => p.replace(/\s/g, '').length > 40);
+  const size = `${text && text.pages.length ? `${text.pages.length} pages, ` : pages ? `more than ${maxPages} pages, ` : ''}${mb} MB`;
+  if (!readable) {
+    return [{ type: 'text', text: `${label}\n[This PDF is too big to be shown to you whole (${size}; the limit is ${maxPages} pages and ${Math.round(maxBytes / 1048576)} MB) and has no text layer (a scanned document), so you cannot read it. Tell the writer in one line and ask for only the pages that matter, as a smaller PDF or photos.]` }];
+  }
+  let body = '', shown = 0;
+  for (const [i, p] of text.pages.entries()) {
+    const part = `\n--- page ${i + 1} ---\n${p.trim()}\n`;
+    if (body.length + part.length > maxText) break;
+    body += part;
+    shown = i + 1;
+  }
+  const cut = shown < text.pages.length ? ` Only pages 1 to ${shown} fit here; for later pages ask the writer to send those pages.` : '';
+  return [{ type: 'text', text: `${label}\n[This PDF is too big to be shown to you whole (${size}; the limit is ${maxPages} pages and ${Math.round(maxBytes / 1048576)} MB), so here is its text layer, page by page: tables, pictures and signatures are not in it, and a page that is a scan has no text.${cut} Say so if it matters for the answer.]${body}` }];
+}
+
 // Stored files are base64 data URLs; split into Claude content blocks.
 // name: the file's name, for a file stored without a type (a .docx or a .pdf
-// the browser did not name).
+// the browser did not name). A PDF goes through the guard (pdfBlocks).
 function fileBlocks(dataUrl, label, name = '') {
   const m = /^data:([^;,]+)?(?:;[^,]*)?;base64,(.*)$/s.exec(dataUrl || '');
   if (!m) return null;
@@ -202,7 +253,7 @@ function fileBlocks(dataUrl, label, name = '') {
     const text = docxText(Buffer.from(data, 'base64'));
     return text ? [{ type: 'text', text: `${label}\n${text.slice(0, 200000)}` }] : null;
   }
-  if (type === 'application/pdf') return [{ type: 'text', text: label }, { type: 'document', source: { type: 'base64', media_type: type, data } }];
+  if (type === 'application/pdf') return pdfBlocks(data, label);
   if (['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(type)) return [{ type: 'text', text: label }, { type: 'image', source: { type: 'base64', media_type: type, data } }];
   if (type.startsWith('text/') || type === 'application/json' || type === 'text/csv') {
     return [{ type: 'text', text: `${label}\n${Buffer.from(data, 'base64').toString('utf8').slice(0, 200000)}` }];
@@ -357,7 +408,7 @@ ${researchSection()}
 ${outreachSection(channel)}
 ${networkSection(identity.role)}
 ${radarSection(identity.role)}
-${[dealSection(identity.role), regulationSection(), fifaSection(identity.role), reviewSection(identity.role)].filter(Boolean).join('\n')}
+${[dealSection(identity.role), regulationSection(), fifaSection(identity.role), filesSection(identity.role, channel), reviewSection(identity.role)].filter(Boolean).join('\n')}
 ${voiceSection(channel) ? `${voiceSection(channel)}\n` : ''}- "מה האחרון שכתבנו עם <מועדון>" / "מה כתבו לנו מ…" / the last e-mails with a club, a contact or about a deal → mail_recent (admins and managers; read-only, from the mail the CRM keeps). Answer with the date, who wrote to whom, the subject and the snippet, newest first, and the Gmail link. You never send or answer mail.
 - "מה השתנה…" / what changed (this week, since yesterday, on a player, by someone) → changes. "מה המצב" / the big picture → overview.
 - "ספרי לי על <שחקן>" / "מה המצב של…" / before a call or meeting about a player → find the player, then player_brief (one call has everything), plus a short web search for recent news when useful. Answer as a briefing: who he is and where he stands, the dates that matter with days left, deals and fits, the next games, what is missing, and "*מה עכשיו:*". The same for a club with club_brief ("מה יש לנו עם מכבי…").
@@ -511,6 +562,10 @@ Object.assign(TOOL_ACTION, { deal_scenarios: 'money', finance_whatif: 'money', p
 TOOLS.push(...FIFA_TOOL_DEFS);
 FIFA_READ_TOOLS.forEach((n) => READ_TOOLS.add(n));
 Object.assign(TOOL_ACTION, FIFA_TOOL_ACTION);
+// Wave 2 (lib/golda-files.js): Excel, charts and contract review, read tools; nothing while FILES_READY is false.
+TOOLS.push(...FILE_TOOL_DEFS);
+FILE_READ_TOOLS.forEach((n) => READ_TOOLS.add(n));
+Object.assign(TOOL_ACTION, FILE_TOOL_ACTION);
 // The app has no voice notes, so voice_reply is offered on WhatsApp only.
 const toolsFor = (role, channel = 'whatsapp') => TOOLS.filter((t) => (READ_TOOLS.has(t.name) || can(role, TOOL_ACTION[t.name])) && !(t.name === 'voice_reply' && channel === 'app'));
 // Anthropic-hosted tools; they run server-side, nothing to implement here.
@@ -951,6 +1006,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
   Object.assign(impl, researchTools({ db, identity, role, channel, state }));
   Object.assign(impl, dealTools({ db, identity, role }), regulationTools({ db, role, can }), reviewTools({ db, identity, role }));
   Object.assign(impl, fifaTools({ db, identity, role, can, channel, state, media }));
+  Object.assign(impl, fileTools({ db, identity, role, can, channel, state, media, lang: writerLang(turnText) }));
   return { state, run: async (name, input) => {
     if (!impl[name]) throw new Error(`unknown tool ${name}`);
     const out = await impl[name](input || {});
@@ -1095,4 +1151,4 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
     pendingOutreach: tools.state.pendingOutreach, links: tools.state.outLinks, voice: tools.state.outVoice };
 }
 
-module.exports = { runAgent, createTools, TOOLS, toolsFor, COLLECTIONS, MAIN_TOPIC, MODEL, EFFORT, chooseEffort, systemPrompt, _internal: { withLeague, freeAgentRules, validate, cleanContractTerms, norm, matches, fileBlocks, armDeletes, armedFor, normalizePending, cancelDeletes, pendingNote, labelOf } };
+module.exports = { runAgent, createTools, TOOLS, toolsFor, COLLECTIONS, MAIN_TOPIC, MODEL, EFFORT, chooseEffort, systemPrompt, _internal: { withLeague, freeAgentRules, validate, cleanContractTerms, norm, matches, fileBlocks, armDeletes, armedFor, normalizePending, cancelDeletes, pendingNote, labelOf, pdfBlocks, pdfPageCount } };

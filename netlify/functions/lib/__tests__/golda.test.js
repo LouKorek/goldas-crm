@@ -50,8 +50,8 @@ test('WhatsApp recipients are active users with a number who chose the channel',
 
 test('a viewer gets read tools only; a manager edits; only roles with run_sync get the sync', () => {
   const names = (role) => toolsFor(role).map((t) => t.name);
-  // The FIFA wave's reading tools (lib/golda-fifa.js) are open to every role.
-  assert.deepEqual(names('viewer').sort(), ['agreement_list', 'alerts_today', 'changes', 'check_schedule', 'club_brief', 'deal_simulate', 'eligibility_check', 'fifa_document', 'fifa_library', 'forget', 'get', 'list', 'live_page_list', 'network_cold', 'network_path', 'opportunities', 'outreach_link', 'outreach_prepare', 'overview', 'player_brief', 'player_checklist', 'player_pdf', 'read_file', 'regulation_check', 'remember', 'search', 'solidarity_contribution', 'suggest_matches', 'training_compensation', 'transfer_checklist', 'transfer_windows', 'visual', 'voice_reply', 'writing_style', 'youtube_style']);
+  // The FIFA wave's reading tools (lib/golda-fifa.js) and wave 2's file tools (lib/golda-files.js) are open to every role.
+  assert.deepEqual(names('viewer').sort(), ['agreement_list', 'alerts_today', 'changes', 'chart', 'check_schedule', 'club_brief', 'contract_review', 'deal_simulate', 'eligibility_check', 'excel', 'fifa_document', 'fifa_library', 'forget', 'get', 'list', 'live_page_list', 'network_cold', 'network_path', 'opportunities', 'outreach_link', 'outreach_prepare', 'overview', 'player_brief', 'player_checklist', 'player_pdf', 'read_file', 'regulation_check', 'remember', 'search', 'solidarity_contribution', 'suggest_matches', 'training_compensation', 'transfer_checklist', 'transfer_windows', 'visual', 'voice_reply', 'writing_style', 'youtube_style']);
   assert.ok(!names('viewer').includes('youtube_upload'), 'a viewer reads the style but never uploads');
   assert.ok(names('manager').includes('update') && names('manager').includes('delete') && names('manager').includes('sync_fixtures'));
   assert.equal(names('admin').length, TOOLS.length);

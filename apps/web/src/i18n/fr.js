@@ -2539,6 +2539,20 @@ const FR = {
   "The former association has 72 hours to deliver it": "L'ancienne fédération dispose de 72 heures pour le délivrer",
   "The window category is the player's (men or women).": "La catégorie de la période est celle du joueur (hommes ou femmes).",
   "Estimate only. Not a legal determination.": "Estimation seulement. Pas une décision juridique.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Feuille de calcul Excel",
+  "Word document": "Document Word",
+  "PDF document": "Document PDF",
+  "{ext} file": "Fichier {ext}",
+  "Loading file…": "Chargement du fichier…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Ce fichier s'ouvre dans Excel ou Google Sheets. Téléchargez-le, ou partagez-le vers une autre application.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Ce fichier ne peut pas être affiché ici. Téléchargez-le, ou partagez-le vers une autre application.",
+  "Golda reads PDF, Word and photo files.": "Golda lit les fichiers PDF, Word et les photos.",
+  "The file is too large: up to 15 MB.": "Le fichier est trop volumineux : 15 MB maximum.",
+  "Could not attach the file.": "Impossible de joindre le fichier.",
+  "Attach a file": "Joindre un fichier",
+  "Attach a file (PDF, Word or photo)": "Joindre un fichier (PDF, Word ou photo)",
+  "Add a few words, or just send": "Ajoutez quelques mots, ou envoyez tel quel",
 };
 
 export default FR;

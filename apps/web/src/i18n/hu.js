@@ -2469,6 +2469,20 @@ const HU = {
   "The former association has 72 hours to deliver it": "A korábbi szövetségnek 72 óra áll rendelkezésére a kiadásra",
   "The window category is the player's (men or women).": "Az átigazolási időszak kategóriája a játékosé (férfi vagy női).",
   "Estimate only. Not a legal determination.": "Csak becslés. Nem jogi döntés.",
+  // wave2:app-files: the app chat's file keys (package D) go below this line.
+  "Excel spreadsheet": "Excel-táblázat",
+  "Word document": "Word-dokumentum",
+  "PDF document": "PDF-dokumentum",
+  "{ext} file": "{ext}-fájl",
+  "Loading file…": "A fájl betöltése…",
+  "This file opens in Excel or Google Sheets. Download it, or share it to another app.": "Ez a fájl Excelben vagy Google Táblázatokban nyílik meg. Töltse le, vagy ossza meg egy másik alkalmazással.",
+  "This file cannot be shown here. Download it, or share it to another app.": "Ez a fájl itt nem jeleníthető meg. Töltse le, vagy ossza meg egy másik alkalmazással.",
+  "Golda reads PDF, Word and photo files.": "Golda PDF-, Word- és fotófájlokat olvas.",
+  "The file is too large: up to 15 MB.": "A fájl túl nagy: legfeljebb 15 MB.",
+  "Could not attach the file.": "Nem sikerült csatolni a fájlt.",
+  "Attach a file": "Fájl csatolása",
+  "Attach a file (PDF, Word or photo)": "Fájl csatolása (PDF, Word vagy fotó)",
+  "Add a few words, or just send": "Írjon pár szót, vagy küldje el így",
 };
 
 export default HU;
