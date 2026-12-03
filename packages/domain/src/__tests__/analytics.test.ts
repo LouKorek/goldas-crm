@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   buildCtx, applyFilters, slice, kpis, monthly, encodeState, decodeState, drillInto, drillUp,
   breadcrumbs, parseMoney, DEFAULT_STATE, dimensionsFor, measuresFor, COLUMNS, periodRange,
-  matrix, dealFunnel, FUNNEL_STAGES, contractTimeline, trends, urgencyOf,
+  matrix, dealFunnel, FUNNEL_STAGES, contractTimeline, trends, urgencyOf, columnsFor, measureAllowed, measure,
 } from '../engines/analytics';
+import { can } from '../permissions';
 
 const now = new Date('2026-10-15T09:00:00Z'); // season 2026/27
 const players = [
@@ -60,7 +61,7 @@ describe('analytics engine', () => {
   it('computes averages and sums', () => {
     const age = slice(players.slice(0, 4), 'players', 'category', 'avgAge', ctx);
     expect(age.groups.find((g) => g.key === 'youth')?.value).toBe(15.5);
-    const money = slice(deals, 'deals', 'dealStage', 'commission', ctx);
+    const money = slice(deals, 'deals', 'dealStage', 'commission', ctx, { money: true });
     expect(money.groups.find((g) => g.key === 'Negotiation')?.value).toBe(5000);
     expect(money.total).toBe(17000);
   });
@@ -96,7 +97,7 @@ describe('analytics engine', () => {
   });
 
   it('builds the KPI tiles', () => {
-    const k = Object.fromEntries(kpis(input).map((x) => [x.id, x.value]));
+    const k = Object.fromEntries(kpis({ ...input, money: true }).map((x) => [x.id, x.value]));
     expect(k.represented).toBe(3);
     expect(k.in_process).toBe(1);
     expect(k.open_deals).toBe(2);
@@ -178,7 +179,7 @@ describe('analytics engine', () => {
   });
 
   it('funnel keeps pipeline order and cumulative reach', () => {
-    const f = dealFunnel(deals);
+    const f = dealFunnel(deals, { money: true });
     expect(f.map((s) => s.key)).toEqual(FUNNEL_STAGES);
     expect(FUNNEL_STAGES).not.toContain('Not Relevant');
     const at = Object.fromEntries(f.map((s) => [s.key, s.at]));
@@ -215,5 +216,93 @@ describe('analytics engine', () => {
     expect(t.find((s) => s.id === 'players')!.points.at(-1)!.value).toBe(2); // p2 + p4 in October
     expect(t.find((s) => s.id === 'signed')!.points.find((p) => p.key === '2026-09')!.value).toBe(1);
     expect(t.find((s) => s.id === 'matches')!.total).toBe(2); // m3 is next month
+  });
+  // ── a deal's money: only for a role with 'money' (admin) ────────────
+  describe('deal money by role', () => {
+    const asRole = (role: string) => ({ money: can(role, 'money') });
+    const admin = asRole('admin');
+    const manager = asRole('manager');
+    const viewer = asRole('viewer');
+    // Every money figure in the fixtures, as a number and as stored.
+    const MONEY = [5000, 12000, 17000, 100000];
+    const leaks = (v: unknown): boolean => {
+      const flat = JSON.stringify(v);
+      return MONEY.some((n) => new RegExp(`\\b${n}\\b`).test(flat)) || /5,000|100k|commission|transferFee|fee\b/i.test(flat);
+    };
+
+    it('reads the role from permissions', () => {
+      expect(admin.money).toBe(true);
+      expect(manager.money).toBe(false);
+      expect(viewer.money).toBe(false);
+    });
+
+    it('offers the commission and fee measures to an admin only', () => {
+      expect(measuresFor('deals', admin).map((m) => m.id)).toEqual(expect.arrayContaining(['commission', 'fee']));
+      for (const r of [manager, viewer, {}]) {
+        const ids = measuresFor('deals', r).map((m) => m.id);
+        expect(ids).not.toContain('commission');
+        expect(ids).not.toContain('fee');
+        expect(ids).toContain('count');
+      }
+      expect(measureAllowed(measure('commission'), manager)).toBe(false);
+      expect(measureAllowed(measure('count'), manager)).toBe(true);
+    });
+
+    it('slices by a money measure only for an admin; a manager gets counts', () => {
+      expect(slice(deals, 'deals', 'dealStage', 'commission', ctx, admin).total).toBe(17000);
+      expect(slice(deals, 'deals', 'dealStage', 'fee', ctx, admin).total).toBe(100000);
+      for (const id of ['commission', 'fee']) {
+        const r = slice(deals, 'deals', 'dealStage', id, ctx, manager);
+        expect(r.measure.id).toBe('count');
+        expect(r.total).toBe(3);
+        expect(r.groups.map((g) => g.value)).toEqual(r.groups.map((g) => g.count));
+      }
+    });
+
+    it('keeps the expected-commission KPI from a manager', () => {
+      const a = kpis({ ...input, ...admin });
+      expect(a.find((k) => k.id === 'commission')?.value).toBe(5000);
+      for (const r of [manager, viewer, {}]) {
+        const k = kpis({ ...input, ...r });
+        expect(k.find((x) => x.id === 'commission')).toBeUndefined();
+        expect(k.some((x) => x.format === 'money')).toBe(false);
+        expect(k.find((x) => x.id === 'open_deals')?.value).toBe(2); // the rest unchanged
+        expect(leaks(k.map((x) => [x.id, x.value]))).toBe(false);
+      }
+    });
+
+    it('gives the funnel commission to an admin only', () => {
+      expect(dealFunnel(deals, admin).find((s) => s.key === 'Negotiation')!.commission).toBe(5000);
+      for (const r of [manager, viewer, {}]) {
+        const f = dealFunnel(deals, r);
+        expect(f.every((s) => !('commission' in s))).toBe(true);
+        expect(f.find((s) => s.key === 'Negotiation')!.at).toBe(1);
+        expect(leaks(f.map(({ rows: _rows, ...s }) => s))).toBe(false);
+      }
+    });
+
+    it('lists the fee and commission columns of a deal for an admin only', () => {
+      const adminRows = deals.map((d) => columnsFor('deals', admin).map((c) => c.get(d, ctx)));
+      expect(columnsFor('deals', admin).map((c) => c.key)).toEqual(expect.arrayContaining(['fee', 'commission']));
+      expect(adminRows[0]).toEqual(expect.arrayContaining([100000, 5000]));
+      for (const r of [manager, viewer, {}]) {
+        const cols = columnsFor('deals', r);
+        expect(cols.map((c) => c.key)).not.toContain('fee');
+        expect(cols.map((c) => c.key)).not.toContain('commission');
+        expect(cols.map((c) => c.key)).toContain('player');
+        const rows = deals.map((d) => Object.fromEntries(cols.map((c) => [c.key, c.get(d, ctx)])));
+        expect(leaks(rows)).toBe(false);
+      }
+      // Other sources have no money and keep every column.
+      expect(columnsFor('players', manager)).toEqual(COLUMNS.players);
+    });
+
+    it('drops a money measure from a link or saved view a manager loads', () => {
+      const q = encodeState({ ...DEFAULT_STATE, source: 'deals', dim: 'dealStage', measure: 'commission' });
+      expect(decodeState(q, admin).measure).toBe('commission');
+      expect(decodeState(q, manager).measure).toBe('count');
+      expect(decodeState('source=deals&dim=dealStage&measure=fee', viewer).measure).toBe('count');
+      expect(decodeState(q, manager)).toMatchObject({ source: 'deals', dim: 'dealStage' });
+    });
   });
 });

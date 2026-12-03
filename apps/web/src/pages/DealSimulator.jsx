@@ -43,9 +43,9 @@ export default function DealSimulator() {
   // Prefill once from the deal, when its player and club have loaded.
   useEffect(() => {
     if (prefilled || !deal || !players.length) return;
-    setScenarios([scenarioFromDeal(deal, { players, clubs, associations, today })]);
+    setScenarios([scenarioFromDeal(deal, { players, clubs, associations, today, money })]);
     setPrefilled(true);
-  }, [deal, players, clubs, associations, prefilled, today]);
+  }, [deal, players, clubs, associations, prefilled, today, money]);
 
   const deps = useMemo(() => ({ trainingCompensation, solidarityContribution, periodStatus, checklistFor, associations }), [associations]);
   const runs = useMemo(() => scenarios.map((s) => {

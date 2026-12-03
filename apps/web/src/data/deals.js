@@ -1,7 +1,7 @@
 // A deal is one candidate (or player) against one club. The stage machine
 // lives in the domain package (engines/deals.ts); this file does the writes.
 import { listenCollection, addDoc_, updateDoc_, PATHS, currentUserMeta } from 'lib/db';
-import { clubKey, isDealStage, playerName, canTransition, applyTransition, categoryFromPlayer, cleanPayment, paymentsOf, israelDate } from '@goldas/domain';
+import { clubKey, isDealStage, playerName, canTransition, applyTransition, categoryFromPlayer, cleanPayment, paymentsOf, israelDate, can } from '@goldas/domain';
 import { addInteraction } from './interactions';
 
 /**
@@ -33,14 +33,17 @@ export const listenDeals = (filter, callback) => {
 
 const entry = (stage, by, note = '') => ({ stage, at: new Date().toISOString(), by, note });
 
+// The player's transfer fee and salary are a deal's money (isDealMoneyField):
+// they are copied onto the new deal only by a role with 'money'.
 export const openDeal = async (player, club, stage, extra = {}) => {
-  const { email } = currentUserMeta();
+  const { email, role } = currentUserMeta();
   const st = isDealStage(stage) ? stage : (isDealStage(player.status) ? player.status : 'Not Contacted');
   const ref = await addDoc_(PATHS.DEALS, {
     playerId: player.id, playerName: playerName(player), category: categoryFromPlayer(player),
     clubId: club.clubId || club.id || '', clubName: club.clubName || club.name || '', clubKey: clubKey(club.clubName || club.name),
     stage: st, history: [entry(st, email, 'נפתח')], enteredStageAt: new Date().toISOString(),
-    transferFee: player.transferFee || '', salary: player.salary || '', owner: email, source: 'manual', closedAt: null,
+    ...(can(role, 'money') ? { transferFee: player.transferFee || '', salary: player.salary || '' } : {}),
+    owner: email, source: 'manual', closedAt: null,
     requirementId: extra.requirementId || '', ...extra,
   });
   addInteraction({ kind: 'system', playerId: player.id, dealId: ref.id, clubId: club.clubId || club.id || '', text: `עסקה נפתחה מול ${club.clubName || club.name}`, by: email });
