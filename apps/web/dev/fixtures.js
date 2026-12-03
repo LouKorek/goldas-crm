@@ -132,3 +132,11 @@ addWave5Fixtures(FIXTURES);
 // ran would: listenDeals drops them for a manager (scripts/money-harness-check.mjs).
 FIXTURES.deal_money = FIXTURES.deals.map((d) => ({ id: d.id, dealId: d.id, ...pickDealMoney(d) }));
 FIXTURES.deals = FIXTURES.deals.map((d) => (d.id === 'd9' ? d : stripDealMoney(d)));
+// The recycle bin (/dev/app.html?path=/recycle): one soft-deleted record of several kinds,
+// added last so no other fixture builds on them; every other listener drops them (dev/mock-db.js).
+const GONE = { deletedAt: '2026-11-28T09:15:00.000Z', deletedBy: 'owner@example.com' };
+FIXTURES.clubs.push({ id: 'club-gone', name: 'Hapoel Example', key: clubKey('Hapoel Example'), aliases: [], ...GONE });
+FIXTURES.deals.push({ id: 'd-gone', playerId: 'c3', playerName: 'דן רינגל 3', clubName: 'FC Porto', stage: 'Initial Talks', enteredStageAt: '2026-10-01', ...GONE });
+FIXTURES.contacts.push({ id: 'k-gone', kind: 'club', clubName: 'Real Betis', contactName: 'Removed Contact', contactRole: 'Scout', ...GONE });
+FIXTURES.matches.push({ id: 'mt-gone', homeTeam: 'מכבי חיפה', awayTeam: 'FC Porto', date: '2026-11-20', ...GONE });
+FIXTURES.meetings.push({ id: 'm-gone', title: 'Old meeting', date: '2026-11-21', ...GONE });

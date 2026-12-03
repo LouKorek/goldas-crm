@@ -3,16 +3,19 @@ export * from '../src/lib/db.js';
 import { FIXTURES } from './fixtures.js';
 
 const listeners = {};
-const emit = (path) => (listeners[path] || []).forEach((cb) => cb((FIXTURES[path] || []).filter((r) => !r.deletedAt)));
+// A listener asked with { includeDeleted: true } (the recycle bin) also gets the soft-deleted rows.
+const emit = (path) => (listeners[path] || []).forEach((cb) => cb((FIXTURES[path] || []).filter((r) => cb.includeDeleted || !r.deletedAt)));
 
 // Every collection this page listened to, in order (the money check reads it:
 // scripts/money-harness-check.mjs).
 window.__listened = window.__listened || [];
-export const listenCollection = (path, callback) => {
+export const listenCollection = (path, callback, opts = {}) => {
   window.__listened.push(path);
-  (listeners[path] = listeners[path] || []).push(callback);
+  const cb = (rows) => callback(rows);
+  cb.includeDeleted = !!opts.includeDeleted;
+  (listeners[path] = listeners[path] || []).push(cb);
   setTimeout(() => emit(path), 0);
-  return () => { listeners[path] = (listeners[path] || []).filter((x) => x !== callback); };
+  return () => { listeners[path] = (listeners[path] || []).filter((x) => x !== cb); };
 };
 
 // Edits stay in this page's memory (never the real database), so the forms

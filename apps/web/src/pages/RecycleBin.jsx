@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { listenRecycleBin, restoreItem, purgeItem, RECYCLE_LABELS, recycleTitle } from 'data/recycle';
 import { PageHeader, Empty, Spinner, useConfirm, toast, ActionBtn } from 'components/ui/UI';
 import { useRole } from 'lib/roleContext';
-import { t } from 'lib/i18n';
+import { t, fmtDateTime } from 'lib/i18n';
 
 const KEEP_DAYS = 30;
 const toDate = (v) => (v?.toDate ? v.toDate() : v ? new Date(v) : null);
@@ -46,9 +46,9 @@ export default function RecycleBin() {
                             {isAdmin && <ActionBtn icon="trash" tone="red" title={t("Delete forever")} onClick={() => purge(it)} />}
                           </div>
                         </td>
-                        <td style={{ fontSize: 12, color: 'var(--text-2)' }}>{RECYCLE_LABELS[it._path] || it._path}</td>
+                        <td style={{ fontSize: 12, color: 'var(--text-2)' }}>{RECYCLE_LABELS[it._path] ? t(RECYCLE_LABELS[it._path]) : it._path}</td>
                         <td style={{ fontWeight: 600 }}>{recycleTitle(it._path, it) || it.id}</td>
-                        <td style={{ fontSize: 12, color: 'var(--text-3)' }}>{d ? d.toLocaleString('he-IL') : '—'}</td>
+                        <td style={{ fontSize: 12, color: 'var(--text-3)' }}>{d ? fmtDateTime(d) : '—'}</td>
                         <td style={{ fontSize: 12, color: 'var(--text-3)' }}>{it.deletedBy || '—'}</td>
                         <td style={{ fontSize: 12, color: left <= 5 ? 'var(--red)' : 'var(--text-2)' }}>{left}</td>
                       </tr>

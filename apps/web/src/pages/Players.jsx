@@ -14,7 +14,7 @@ import AgeGroupField from 'components/ui/AgeGroupField';
 import { useRole } from 'lib/roleContext';
 import { t, tv } from 'lib/i18n';
 import { playerCompleteness, openInjuries } from '@goldas/domain';
-import InjuryChip, { injuryReturnText } from 'components/player/InjuryChip';
+import InjuryChip, { injuryReturnText, injuryColor } from 'components/player/InjuryChip';
 import { listenSyncReport, scoreTone, scoreBg } from 'data/completeness';
 
 // ── Country code map ──────────────────────────────────────────────
@@ -447,7 +447,7 @@ export default function Players() {
                   <span className="badge" style={{background:pIsEU?'var(--blue-bg)':'var(--red-bg)',color:pIsEU?'var(--blue)':'var(--red)',fontSize:9.5,flexShrink:0}}>{t(pIsEU?'EU':'Non-EU')}</span>
                 </div>
                 {/* A phone shows no title: the expected return of an open injury on its own line. */}
-                {injuryReturnText(p,{withoutDate:false})&&<div className="m-meta" style={{marginTop:4,color:'var(--red)'}}><span>{injuryReturnText(p,{withoutDate:false})}</span></div>}
+                {injuryReturnText(p,{withoutDate:false})&&<div className="m-meta" style={{marginTop:4,color:injuryColor(p)}}><span>{injuryReturnText(p,{withoutDate:false})}</span></div>}
                 <div className="m-meta" style={{marginTop:5}}>
                   {p.primaryPosition&&<span style={{color:'var(--gold)',fontWeight:600}}>{p.primaryPosition}</span>}
                   {Array.isArray(p.secondaryPositions)&&p.secondaryPositions.length>0&&<span className="m-sub">({p.secondaryPositions.join(', ')})</span>}
