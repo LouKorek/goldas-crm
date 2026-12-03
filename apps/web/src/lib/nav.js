@@ -41,12 +41,14 @@ export const AREAS = [
     // reachable from players, deals and search, just not as a menu list.
     // Lou (3.12.2026): people at a club and people at an agency are two tabs
     // of the one Contacts screen (routes /contacts/clubs, /contacts/agencies),
-    // so they are scopes of it, like the markets of Candidates.
+    // so they are scopes of it, like the markets of Candidates. `tab: true`:
+    // they are tabs inside that screen, so the phone's "More" index lists
+    // only the one entry, Contacts (Lou 3.12.2026: three rows looked messy).
     key: 'clubs', label: t('Contacts'), icon: 'clubs', path: '/contacts',
     items: [
       { label: t('Contacts'), path: '/contacts', icon: 'contacts' },
-      { label: t('Clubs'), path: '/contacts/clubs', icon: 'clubs', scopeOf: '/contacts' },
-      { label: t('Agencies'), path: '/contacts/agencies', icon: 'contacts', scopeOf: '/contacts' },
+      { label: t('Clubs'), path: '/contacts/clubs', icon: 'clubs', scopeOf: '/contacts', tab: true },
+      { label: t('Agencies'), path: '/contacts/agencies', icon: 'contacts', scopeOf: '/contacts', tab: true },
     ],
   },
   {

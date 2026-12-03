@@ -28,7 +28,7 @@ export default function MoreScreen({ onClose, onSearch, theme, onToggleTheme, al
 
   // Areas already on the bottom bar show only their secondary screens here.
   const groups = AREAS.map((a) => {
-    const items = visibleItems(a.items, { isAdmin }).filter((it) => !(inBar.has(a.key) && it.path === a.path));
+    const items = visibleItems(a.items, { isAdmin }).filter((it) => !it.tab && !(inBar.has(a.key) && it.path === a.path));
     return { ...a, items };
   }).filter((g) => g.items.length);
 

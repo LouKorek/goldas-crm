@@ -111,6 +111,10 @@ export const FIXTURES = {
   { id: 'ag1', kind: 'agency', agencyName: 'Women First Agency', contactName: 'Noa Test', contactRole: 'Agency Owner', contactPhone: '+447700900001', football: { men: false, women: true } },
   { id: 'ag2', kind: 'agency', agencyName: 'סוכנות גול פלוס', contactName: 'דנה ניסיון', contactRole: 'Scout', football: { men: true, women: true },
     touches: [{ id: 't5', at: '2026-11-28T10:00:00.000Z', channel: 'call', by: 'owner@example.com', playerId: 'p1', dealId: '', note: 'Asked about a striker for a client club' }] },
+  // An agent moved by migration 012 with no club name: no agency name yet.
+  { id: 'ag4', kind: 'agency', agencyName: '', contactName: 'Nathan Example', contactRole: 'Agent', contactPhone: '+61400000001', formerClubName: '' },
+  // A long club name, shown in full on the phone card.
+  { id: 'cl-long', kind: 'club', clubName: 'Hapoel Kfar Saba Football Club Youth Academy', clubIsYouth: true, league: 'Israel 1st', contactName: 'Idan Example', contactRole: 'Chairman', contactPhone: '+972500000009' },
   { id: 'ag3', kind: 'agency', agencyName: 'Iberia Sports Management', contactName: 'Pablo Ficticio', contactRole: 'Other', contactPhone: '+34600000001' },
   ],
   // Club documents (the club page): the first two with an e-mail domain.
