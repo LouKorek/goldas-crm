@@ -14,10 +14,14 @@
 // writes every line with set(..., { merge: false }), so a document is put
 // back exactly as it was in the backup. Documents created after the backup
 // are left alone (nothing is deleted); remove them by hand if needed.
+// A deal's money is restored on deal_money/{id}, never on the deal: a backup
+// taken before migration 011 kept it on deals/{id}, and it moves over here
+// (the backup's own deal_money row wins). --only=deals brings deal_money too.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const admin = require('firebase-admin');
+const { splitBackupRows } = require('../netlify/functions/lib/deal-money.js');
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
@@ -37,8 +41,9 @@ const revive = (v) => {
 };
 
 const lines = readFileSync(file, 'utf8').split('\n').filter(Boolean);
-const rows = lines.map((l, i) => { try { return JSON.parse(l); } catch { throw new Error(`line ${i + 1} is not JSON`); } })
-  .filter((r) => r && r.p && r.d && (!only || only.has(r.p.split('/')[0])));
+const wanted = (col) => !only || only.has(col) || (col === 'deal_money' && only.has('deals'));
+const rows = splitBackupRows(lines.map((l, i) => { try { return JSON.parse(l); } catch { throw new Error(`line ${i + 1} is not JSON`); } })
+  .filter((r) => r && r.p && r.d)).filter((r) => wanted(r.p.split('/')[0]));
 const perCollection = {};
 for (const r of rows) perCollection[r.p.split('/')[0]] = (perCollection[r.p.split('/')[0]] || 0) + 1;
 console.log(`${rows.length} documents in ${Object.keys(perCollection).length} collections:`);

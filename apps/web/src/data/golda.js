@@ -5,7 +5,7 @@ import { collection, doc, onSnapshot, query, where, updateDoc, deleteField, serv
 import { db } from 'lib/firebase';
 import { SOFT_DELETE, canEditNow, currentUserMeta, PATHS, updateUserPrefs, uploadFile } from 'lib/db';
 import { callFunctionJson } from 'lib/api';
-import { GOLDA_AUDIO_TYPES, GOLDA_AUDIO_EXT } from '@goldas/domain';
+import { GOLDA_AUDIO_TYPES, GOLDA_AUDIO_EXT, DEAL_MONEY_COLLECTION, can, splitDealMoney, stripDealMoney } from '@goldas/domain';
 
 // Golda's old collection names map onto where the records live now.
 export const PHYSICAL = { pipeline_men: 'players', pipeline_women: 'players', pipeline_youth: 'players', pipeline_jewish: 'players' };
@@ -17,14 +17,36 @@ export const listenGoldaAudit = (callback) =>
     (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.at?.toMillis?.() || 0) - (a.at?.toMillis?.() || 0))),
     (err) => { console.error('audit listen error:', err); callback([]); });
 
-/** Reverse one of Golda's changes from the app, the way her own undo does. */
+// Whether undoing a row writes a deal's money back: a money row (deal_money), a row of
+// 'deals' that migration 011 redacted, or an older row of 'deals' whose money keys changed.
+const changesMoney = (entry) => {
+  if (entry.collection === DEAL_MONEY_COLLECTION || entry.moneyRedacted) return true;
+  if (physical(entry.collection) !== 'deals' || entry.action !== 'update') return false;
+  const before = splitDealMoney(entry.before || {}).money;
+  const after = splitDealMoney(entry.after || {}).money;
+  return Object.keys(before).some((k) => k in after);
+};
+
+/**
+ * Reverse one of Golda's changes from the app, the way her own undo does (lib/wa-agent.js reverse).
+ * The money part goes back through data/dealMoney.js, for a role with 'money' only; anyone else is refused.
+ */
 export const undoGoldaAction = async (entry) => {
   if (!canEditNow()) throw new Error('View-only access: you do not have permission to make changes.');
   if (entry.undone) return;
-  const { email, name } = currentUserMeta();
-  const ref = doc(db, physical(entry.collection), entry.docId);
+  const { email, name, role } = currentUserMeta();
+  if (changesMoney(entry)) {
+    if (!can(role, 'money')) throw new Error("This change includes a deal's money: only an admin can undo it.");
+    const { undoMoneyChange } = await import('data/dealMoney');
+    entry = await undoMoneyChange(entry);
+  } else if (physical(entry.collection) === 'deals') {
+    entry = { ...entry, before: entry.before ? stripDealMoney(entry.before) : entry.before };
+  }
   const stamp = { updatedAt: serverTimestamp(), lastEditedAt: serverTimestamp(), lastEditedBy: email, lastEditedByName: name };
-  if (entry.action === 'create') {
+  const ref = entry.collection === DEAL_MONEY_COLLECTION ? null : doc(db, physical(entry.collection), entry.docId);
+  if (!ref || (entry.action === 'update' && !Object.keys(entry.before || {}).length)) {
+    // Nothing left to put back on the record itself (a money row went back through data/dealMoney.js).
+  } else if (entry.action === 'create') {
     if (SOFT_DELETE.has(physical(entry.collection))) await updateDoc(ref, { deletedAt: serverTimestamp(), deletedBy: email, ...stamp });
     else { const { deleteDoc } = await import('firebase/firestore'); await deleteDoc(ref); }
   } else if (entry.action === 'delete') {

@@ -19,13 +19,16 @@ export const blankScenario = () => ({
   career: [],
 });
 
-/** A scenario prefilled from a deal: the player, the club, the saved move, a numeric fee. */
-export function scenarioFromDeal(deal, { players = [], clubs = [], associations = [], today }) {
+/**
+ * A scenario prefilled from a deal: the player, the club, the saved move and,
+ * for a role with 'money' only (the deal's transfer fee is its money), a numeric fee.
+ */
+export function scenarioFromDeal(deal, { players = [], clubs = [], associations = [], today, money = false }) {
   const player = players.find((p) => p.id === deal.playerId) || null;
   const club = clubs.find((c) => c.id === deal.clubId) || null;
   const saved = deal.transferChecklist || {};
   const move = dealChecklistInput({ saved, dob: player && player.dob, playerCountry: player && player.leagueCountry, clubCountry: club && club.country, associations, today });
-  const fee = num(deal.transferFee);
+  const fee = money ? num(deal.transferFee) : null;
   return {
     ...blankScenario(),
     playerId: player ? player.id : '',

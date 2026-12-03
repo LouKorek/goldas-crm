@@ -15,17 +15,26 @@
 // funnel, the contract timeline and two heat-maps) and saved views: a named
 // filter set kept in Firestore (`saved_views`) that anyone can re-apply.
 // The engine is packages/domain/src/engines/analytics.ts; this is the view.
+// A deal's money (commission, transfer fee) is for a role with 'money' only
+// (useCan('money')): their money is merged in from deal_money (lib/useDealMoney.js)
+// for an admin only; without it the deals arrive here without their money
+// fields, and the commission chart, the expected-commission tile, the funnel's
+// commission and the fee and commission columns are not on the board, in the
+// records or in the Excel / PDF / print report, whatever a link or saved view asks.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { listenCollection, addDoc_, deleteDoc_, canEditNow, PATHS } from 'lib/db';
+import { useCan } from 'lib/roleContext';
+import { useDealMoney } from 'lib/useDealMoney';
+import { listenDeals } from 'data/deals';
 import { t, tl, getLang, isRtl, srcLang, docText } from 'lib/i18n';
 import { toast, SortTh, Skeleton } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import { Donut, Bars, Columns, MultiLine, Funnel, Heatmap, Timeline, toPng } from 'lib/charts/Charts';
 import {
   SOURCE_LABELS, PERIOD_LABELS, buildCtx, applyFilters, slice, kpis, measure as measureOf,
-  dimension, decodeState, encodeState, drillInto, COLUMNS, recordPath, formatValue, DEFAULT_STATE,
-  matrix, dealFunnel, contractTimeline, trends,
+  dimension, decodeState, encodeState, drillInto, columnsFor, recordPath, formatValue, DEFAULT_STATE,
+  matrix, dealFunnel, contractTimeline, trends, measureAllowed, isDealMoneyField, mergeDealMoney,
 } from '@goldas/domain';
 
 const PERIODS = ['all', 'season', 'quarter', 'month', 'next90', 'last12m'];
@@ -92,22 +101,28 @@ const useNarrow = () => {
 // Tiles whose filters define the tile itself (click = toggle that filter). The
 // rest (contracts ending, representation ending) only narrow to represented.
 const FILTER_TILES = new Set(['represented', 'in_process', 'tracking', 'signed_season', 'matches_week', 'open_reqs', 'overdue_tasks', 'no_contract']);
+// A deal without its money fields, for a role without 'money'.
+const withoutMoney = (d) => Object.fromEntries(Object.entries(d).filter(([k]) => !isDealMoneyField('deals', k)));
 const chartKey = (c) => `${c.source}:${c.dim}:${c.measure || 'count'}${c.fixed ? ':' + c.fixed.map((f) => f.value).join(',') : ''}`;
 
 export default function Snapshot() {
   // The domain and the exported report work in Hebrew or English; the screen
   // shows the interface language (Arabic by the English).
   const lang = srcLang();
+  const money = useCan('money');
   const [params, setParams] = useSearchParams();
-  const state = useMemo(() => decodeState(params.toString()), [params]);
+  const state = useMemo(() => decodeState(params.toString(), { money }), [params, money]);
   const setState = (next) => setParams(encodeState(next), { replace: false });
 
-  const [data, setData] = useState({ players: null, deals: [], matches: [], requirements: [], tasks: [], trainings: [], interactions: [] });
+  const [raw, setData] = useState({ players: null, deals: [], matches: [], requirements: [], tasks: [], trainings: [], interactions: [] });
+  // The commission and the fee come from deal_money, loaded for an admin only.
+  const moneyById = useDealMoney(money);
+  const data = useMemo(() => (moneyById ? { ...raw, deals: mergeDealMoney(raw.deals, moneyById) } : raw), [raw, moneyById]);
   useEffect(() => {
     const set = (k) => (rows) => setData((d) => ({ ...d, [k]: rows }));
     const u = [
       listenCollection(PATHS.PLAYERS, set('players')),
-      listenCollection(PATHS.DEALS, set('deals')),
+      listenDeals({}, set('deals')),
       listenCollection(PATHS.MATCHES, set('matches')),
       listenCollection(PATHS.CLUB_REQUIREMENTS, set('requirements')),
       listenCollection(PATHS.TASKS, set('tasks')),
@@ -128,7 +143,9 @@ export default function Snapshot() {
 }
 
 // Exported for the dev harness (sample data, no Firestore).
-export function SnapshotView({ data, state, setState, lang = 'he', now, views = [], saveView, deleteView }) {
+export function SnapshotView({ data: given, state, setState, lang = 'he', now, views = [], saveView, deleteView }) {
+  const money = useCan('money');
+  const data = useMemo(() => (money ? given : { ...given, deals: (given.deals || []).map(withoutMoney) }), [given, money]);
   const ctx = useMemo(() => buildCtx({ ...data, now }), [data, now]);
   const navigate = useNavigate();
   const narrow = useNarrow();
@@ -151,12 +168,13 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
   const activeOf = (dim) => filters.find((f) => f.dim === dim)?.value;
 
   // ── Charts: each computed without the filter on its own dimension.
-  const charts = useMemo(() => BOARD.flatMap((g) => g.charts.map((c) => {
+  //    A chart of a money measure is on the board only with 'money'.
+  const charts = useMemo(() => BOARD.flatMap((g) => g.charts.filter((c) => measureAllowed(measureOf(c.measure || 'count'), { money })).map((c) => {
     const own = filters.filter((f) => f.dim !== c.dim).concat(c.fixed || []);
     const rows = applyFilters(data[g.source] || [], g.source, own, ctx, period);
-    const res = slice(rows, g.source, c.dim, c.measure || 'count', ctx, { lang, topN: c.topN, includeUnknown: false });
+    const res = slice(rows, g.source, c.dim, c.measure || 'count', ctx, { lang, topN: c.topN, includeUnknown: false, money });
     return { ...c, source: g.source, key: chartKey({ ...c, source: g.source }), res, rowCount: rows.length };
-  })), [data, filters, period, ctx, lang]);
+  })), [data, filters, period, ctx, lang, money]);
 
   // ── Per-area record counts on the full filter set.
   const areaRows = useMemo(() => Object.fromEntries(BOARD.map((g) => [g.source, applyFilters(data[g.source] || [], g.source, filters, ctx, period)])), [data, filters, period, ctx]);
@@ -168,12 +186,12 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
   const overview = useMemo(() => {
     const noPeriod = (source) => applyFilters(data[source] || [], source, filters, ctx);
     const trendSeries = trends({ players: noPeriod('players'), deals: noPeriod('deals'), matches: noPeriod('matches'), interactions: noPeriod('interactions') }, ctx, 12);
-    const funnelSteps = dealFunnel(without('deals', ['dealStage']));
+    const funnelSteps = dealFunnel(without('deals', ['dealStage']), { money });
     const timeline = contractTimeline(without('players', ['stage']), ctx, { months: 24 });
     const heatPlayers = matrix(without('players', ['ageGroup', 'position']), 'players', 'ageGroup', 'position', ctx, { topCols: 10 });
     const heatMatches = matrix(without('matches', ['weekday', 'hour']), 'matches', 'weekday', 'hour', ctx, { topCols: 8 });
     return { trendSeries, funnelSteps, timeline, heatPlayers, heatMatches };
-  }, [data, filters, period, ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data, filters, period, ctx, money]); // eslint-disable-line react-hooks/exhaustive-deps
   const pickCell = (rowDim, colDim) => (r, c) => setFilters(mergeFilters(filters, [{ dim: rowDim, value: r }, { dim: colDim, value: c }]));
   const heatActive = (rowDim, colDim) => (activeOf(rowDim) || activeOf(colDim) ? { row: activeOf(rowDim), col: activeOf(colDim) } : null);
 
@@ -181,7 +199,7 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
   const [naming, setNaming] = useState(false);
   const [viewName, setViewName] = useState('');
   const currentQuery = encodeState(state);
-  const applyView = (v) => setState(decodeState(v.query || ''));
+  const applyView = (v) => setState(decodeState(v.query || '', { money }));
   const submitView = async (e) => {
     e.preventDefault();
     const name = viewName.trim();
@@ -192,18 +210,18 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
   // ── Tiles: each computed without the filters it would itself set, so a
   //    tile never zeroes out because of its own dimension.
   const tiles = useMemo(() => {
-    const base = kpis({ ...data, now, filters: [], period });
+    const base = kpis({ ...data, now, filters: [], period, money });
     const cache = new Map();
     return base.map((k) => {
       const skip = new Set((k.drill?.filters || []).map((f) => f.dim));
       const f = filters.filter((x) => !skip.has(x.dim));
       const key = f.map((x) => `${x.dim}:${x.value}`).join('|');
-      if (!cache.has(key)) cache.set(key, kpis({ ...data, now, filters: f, period }));
+      if (!cache.has(key)) cache.set(key, kpis({ ...data, now, filters: f, period, money }));
       return cache.get(key).find((x) => x.id === k.id) || k;
     });
-  }, [data, now, filters, period]);
+  }, [data, now, filters, period, money]);
 
-  const columns = openRecords ? COLUMNS[openRecords] : null;
+  const columns = openRecords ? columnsFor(openRecords, { money }) : null;
   const records = useMemo(() => {
     if (!openRecords) return [];
     const list = (areaRows[openRecords] || []).map((r) => ({ row: r, cells: Object.fromEntries(columns.map((c) => [c.key, c.get(r, ctx)])) }));
@@ -241,7 +259,6 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
       const pngs = await Promise.all(charts.map((c) => toPng(chartRefs.current[c.key]).catch(() => null)));
       const ovPng = {};
       for (const k of Object.keys(OVERVIEW)) ovPng[k] = await toPng(chartRefs.current['ov:' + k]).catch(() => null);
-      const money = (v) => formatValue(v, 'money', lang);
       const he = lang === 'he';
       const heatSection = (k, m) => ({
         title: OVERVIEW[k].title[lang], chart: ovPng[k], totals: true,
@@ -253,8 +270,9 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
           columns: [{ key: 'month', label: he ? 'חודש' : 'Month' }, ...overview.trendSeries.map((sr) => ({ key: sr.id, label: sr.label[lang], numeric: true }))],
           rows: (overview.trendSeries[0]?.points ?? []).map((pt, i) => ({ month: pt.label[lang], ...Object.fromEntries(overview.trendSeries.map((sr) => [sr.id, sr.points[i].value])) })), totals: true },
         { title: OVERVIEW.funnel.title[lang], chart: ovPng.funnel,
-          columns: [{ key: 'stage', label: he ? 'שלב' : 'Stage' }, { key: 'at', label: he ? 'בשלב' : 'In stage', numeric: true }, { key: 'reached', label: he ? 'הגיעו' : 'Reached', numeric: true }, { key: 'share', label: he ? 'אחוז' : 'Share' }, { key: 'commission', label: he ? 'עמלות' : 'Commission', numeric: true }],
-          rows: overview.funnelSteps.map((st) => ({ stage: st.label[lang], at: st.at, reached: st.reached, share: `${Math.round(st.share * 100)}%`, commission: st.commission })) },
+          columns: [{ key: 'stage', label: he ? 'שלב' : 'Stage' }, { key: 'at', label: he ? 'בשלב' : 'In stage', numeric: true }, { key: 'reached', label: he ? 'הגיעו' : 'Reached', numeric: true }, { key: 'share', label: he ? 'אחוז' : 'Share' },
+            ...(money ? [{ key: 'commission', label: he ? 'עמלות' : 'Commission', numeric: true }] : [])],
+          rows: overview.funnelSteps.map((st) => ({ stage: st.label[lang], at: st.at, reached: st.reached, share: `${Math.round(st.share * 100)}%`, ...(money ? { commission: st.commission } : {}) })) },
         ...(overview.timeline.length ? [{ title: OVERVIEW.timeline.title[lang], chart: ovPng.timeline, tall: true,
           columns: [{ key: 'name', label: he ? 'שחקן' : 'Player' }, { key: 'club', label: he ? 'מועדון' : 'Club' }, { key: 'end', label: he ? 'סיום חוזה' : 'Contract end' }, { key: 'days', label: he ? 'ימים' : 'Days', numeric: true }, { key: 'urgency', label: he ? 'דחיפות' : 'Urgency' }],
           rows: overview.timeline.map((it) => ({ name: it.name, club: it.club, end: it.end, days: it.daysLeft, urgency: D(URGENCY_LABEL[it.urgency]) })) }] : []),
@@ -275,11 +293,14 @@ export function SnapshotView({ data, state, setState, lang = 'he', now, views = 
         sections: [
           ...overviewSections,
           ...charts.filter((c) => c.res.groups.length).map((c, i) => ({ title: docTitle(c), columns: groupColumns(c.res, lang), rows: groupRows(c.res, lang), chart: pngs[i], totals: c.res.measure.agg !== 'avg' })),
-          ...BOARD.filter((g) => (areaRows[g.source] || []).length).map((g) => ({
-            title: `${SOURCE_LABELS[g.source][lang]} · ${docFilter}`,
-            columns: COLUMNS[g.source].map((c) => ({ key: c.key, label: c.label[lang], numeric: c.numeric })),
-            rows: areaRows[g.source].map((r) => Object.fromEntries(COLUMNS[g.source].map((c) => [c.key, c.get(r, ctx)]))),
-          })),
+          ...BOARD.filter((g) => (areaRows[g.source] || []).length).map((g) => {
+            const cols = columnsFor(g.source, { money });
+            return {
+              title: `${SOURCE_LABELS[g.source][lang]} · ${docFilter}`,
+              columns: cols.map((c) => ({ key: c.key, label: c.label[lang], numeric: c.numeric })),
+              rows: areaRows[g.source].map((r) => Object.fromEntries(cols.map((c) => [c.key, c.get(r, ctx)]))),
+            };
+          }),
         ],
       };
       if (kind === 'excel') { const { exportExcel } = await import('lib/report/excel'); await exportExcel(report); }

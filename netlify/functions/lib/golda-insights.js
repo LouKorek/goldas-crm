@@ -49,7 +49,8 @@ function changesFrom(rows, opts = {}, names = {}, now = Date.now(), { role = nul
   const out = picked.slice(0, n).map((r) => {
     const row = {
       at: new Date(ms(r.at)).toISOString(), action: r.action, collection: r.collection, docId: r.docId,
-      name: nameOf(r.after || r.before || {}) || names[`${r.collection}/${r.docId}`] || '',
+      // A deal_money row (before and after null: the values are in its sidecar) carries its deal's name.
+      name: nameOf(r.after || r.before || {}) || names[`${r.collection}/${r.docId}`] || r.name || '',
       byName: r.byName || r.by || '', via: r.via || '',
       fields: (r.fields || Object.keys(r.after || r.before || {}).slice(0, 30)).filter((k) => shown(r.collection, k)),
     };

@@ -690,7 +690,8 @@ function chartTools({ db, identity = {}, role, can = domain.can, state = { outFi
       if (!Number.isInteger(months) || months < 1 || months > MAX_POINTS) throw new Error(`months is 1 to ${MAX_POINTS}`);
       const from = input.from === undefined ? addMonths(today.slice(0, 7), -5) : String(input.from);
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(from)) throw new Error('from is a month, YYYY-MM');
-      const deals = rows(await db.collection('deals').get());
+      // The payments are on deal_money/{id} (the reader has 'money': needMoney above).
+      const deals = await require('./deal-money.js').withMoney(db, rows(await db.collection('deals').get()), role);
       const { specs, range } = revenueSpecs({ deals, from, months, now: at, today, lang });
       if (!specs.length) return { made: false, kind, range, note: 'No payments due or paid in these months: no picture. Say so in one line.' };
       if (specs.length > room) throw new Error(`${specs.length} currencies need ${specs.length} pictures and this answer has room for ${room}; narrow it or answer in text`);

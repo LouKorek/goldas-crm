@@ -4,6 +4,9 @@
 // here touches React or Firestore, so the same engine answers Golda and the
 // Excel/PDF report. Every dimension and measure is declared once, with its
 // Hebrew and English labels, and the drill state serialises to a URL string.
+// A deal's money (commission, transfer fee: permissions.ts) is a measure, a
+// KPI, a funnel figure and a record column only for a reader with `money`
+// (can(role, 'money')); every entry point here leaves it out unless asked.
 import { toDateStr, israelDate, daysBetween, daysAway } from './dates.js';
 import { STAGES, STAGE_LABELS, CATEGORIES, CATEGORY_LABELS, DEAL_STAGES, DEAL_STAGE_LABELS, playerName, categoryFromPlayer } from '../stages.js';
 import { AGE_GROUPS, resolveAgeGroup, seasonStartYear } from '../ageGroups.js';
@@ -62,7 +65,12 @@ export interface Measure {
   agg: 'count' | 'sum' | 'avg';
   pick?: (row: Row, ctx: Ctx) => number | null;
   format: 'int' | 'money' | 'years' | 'days' | 'percent';
+  /** A deal's money (isDealMoneyField): offered only with `money`. */
+  money?: boolean;
 }
+
+/** Whether the reader may see a deal's money (can(role, 'money')). Off unless set. */
+export interface MoneyOption { money?: boolean }
 
 export interface Filter { dim: string; value: string }
 export type PeriodKind = 'all' | 'season' | 'quarter' | 'month' | 'next90' | 'last12m' | 'custom';
@@ -264,15 +272,18 @@ export const MEASURES: Measure[] = [
   { id: 'count', label: L('כמות', 'Count'), sources: SOURCES, agg: 'count', format: 'int' },
   { id: 'avgAge', label: L('גיל ממוצע', 'Average age'), sources: ['players'], agg: 'avg', format: 'years', pick: (p, ctx) => ageOf(p.dob, ctx.today) },
   { id: 'free', label: L('ללא חוזה', 'Without contract'), sources: ['players'], agg: 'sum', format: 'int', pick: (p) => (str(p.contractStatus) === 'Free' ? 1 : 0) },
-  { id: 'commission', label: L('עמלות', 'Commission'), sources: ['deals'], agg: 'sum', format: 'money', pick: (d) => parseMoney(d.commission) },
-  { id: 'fee', label: L('דמי העברה', 'Transfer fee'), sources: ['deals'], agg: 'sum', format: 'money', pick: (d) => parseMoney(d.transferFee) },
+  { id: 'commission', label: L('עמלות', 'Commission'), sources: ['deals'], agg: 'sum', format: 'money', money: true, pick: (d) => parseMoney(d.commission) },
+  { id: 'fee', label: L('דמי העברה', 'Transfer fee'), sources: ['deals'], agg: 'sum', format: 'money', money: true, pick: (d) => parseMoney(d.transferFee) },
   { id: 'avgDaysInStage', label: L('ימים בשלב (ממוצע)', 'Avg days in stage'), sources: ['deals'], agg: 'avg', format: 'days',
     pick: (d, ctx) => daysInStage(d as unknown as DealLike, ctx.now) },
   { id: 'overdue', label: L('באיחור', 'Overdue'), sources: ['tasks'], agg: 'sum', format: 'int',
     pick: (x, ctx) => (!x.done && (daysAway(x.dueDate, ctx.now) ?? 0) < 0 ? 1 : 0) },
 ];
 export const measure = (id: string): Measure | undefined => MEASURES.find((m) => m.id === id);
-export const measuresFor = (source: Source): Measure[] => MEASURES.filter((m) => m.sources.includes(source));
+/** Whether a reader with these options may use measure `m` (a money measure needs `money`). */
+export const measureAllowed = (m: Measure | undefined, opts: MoneyOption = {}): boolean => !!m && (!m.money || !!opts.money);
+export const measuresFor = (source: Source, opts: MoneyOption = {}): Measure[] =>
+  MEASURES.filter((m) => m.sources.includes(source) && measureAllowed(m, opts));
 
 // ── context + periods ──────────────────────────────────────────────
 export const buildCtx = (input: AnalyticsInput): Ctx => {
@@ -361,7 +372,7 @@ export const applyFilters = (rows: Row[], source: Source, filters: Filter[], ctx
 };
 
 // ── slicing ────────────────────────────────────────────────────────
-export interface SliceOptions {
+export interface SliceOptions extends MoneyOption {
   sort?: 'natural' | 'count' | 'label';
   dir?: 'asc' | 'desc';
   topN?: number;
@@ -372,7 +383,9 @@ export interface SliceOptions {
 
 export const slice = (rows: Row[], source: Source, dimId: string, measureId: string, ctx: Ctx, opts: SliceOptions = {}): SliceResult => {
   const dim = dimension(dimId);
-  const ms = measure(measureId) ?? MEASURES[0];
+  // A money measure without `money` counts instead, so no money value is computed.
+  const asked = measure(measureId);
+  const ms = asked && measureAllowed(asked, opts) ? asked : MEASURES[0];
   if (!dim) throw new Error(`unknown dimension ${dimId}`);
   const buckets = new Map<string, Row[]>();
   let unknown: Row[] = [];
@@ -442,7 +455,8 @@ export interface Kpi {
   tone?: 'good' | 'warning' | 'critical' | 'gold' | 'neutral';
 }
 
-export interface KpiInput extends AnalyticsInput { filters?: Filter[]; period?: Period }
+/** `money` adds the expected-commission tile; without it no money is read. */
+export interface KpiInput extends AnalyticsInput, MoneyOption { filters?: Filter[]; period?: Period }
 
 export const kpis = (input: KpiInput): Kpi[] => {
   const ctx = buildCtx(input);
@@ -460,7 +474,7 @@ export const kpis = (input: KpiInput): Kpi[] => {
   const tracking = P.filter((p) => stageOf(p) === 'tracking');
   const openDeals = D.filter((d) => !d.closedAt && str(d.stage) !== 'Not Relevant' && str(d.stage) !== 'Contract Signed');
   const signedSeason = D.filter((d) => str(d.stage) === 'Contract Signed' && (() => { const c = toDateStr(d.closedAt) ?? toDateStr(d.enteredStageAt); return !!c && c >= season.from && c <= season.to; })());
-  const commission = openDeals.map((d) => parseMoney(d.commission) ?? 0).reduce((a, b) => a + b, 0);
+  const commission = input.money ? openDeals.map((d) => parseMoney(d.commission) ?? 0).reduce((a, b) => a + b, 0) : 0;
   const contracts90 = represented.filter((p) => within(p.contractEnd, 90));
   const repr90 = represented.filter((p) => within(p.reprEnd, 90));
   const matchesWeek = M.filter((m) => !m.deletedAt && within(m.date, 7));
@@ -471,7 +485,7 @@ export const kpis = (input: KpiInput): Kpi[] => {
     { id: 'in_process', label: L('בתהליך', 'In process'), value: inProcess.length, format: 'int', tone: 'gold', drill: { source: 'players', filters: [{ dim: 'stage', value: 'in_process' }], dim: 'category' } },
     { id: 'tracking', label: L('במעקב', 'Tracking'), value: tracking.length, format: 'int', tone: 'neutral', drill: { source: 'players', filters: [{ dim: 'stage', value: 'tracking' }], dim: 'category' } },
     { id: 'open_deals', label: L('עסקאות פתוחות', 'Open deals'), value: openDeals.length, format: 'int', tone: 'gold', drill: { source: 'deals', dim: 'dealStage' } },
-    { id: 'commission', label: L('עמלות צפויות', 'Expected commission'), value: commission, format: 'money', tone: 'gold', drill: { source: 'deals', dim: 'dealStage' } },
+    ...(input.money ? [{ id: 'commission', label: L('עמלות צפויות', 'Expected commission'), value: commission, format: 'money', tone: 'gold', drill: { source: 'deals', dim: 'dealStage' } } as Kpi] : []),
     { id: 'signed_season', label: L('חוזים שנחתמו העונה', 'Signed this season'), value: signedSeason.length, format: 'int', tone: 'good', drill: { source: 'deals', filters: [{ dim: 'dealStage', value: 'Contract Signed' }], dim: 'club' } },
     { id: 'contracts90', label: L('חוזים מסתיימים ב-90 יום', 'Contracts ending in 90 days'), value: contracts90.length, format: 'int', tone: contracts90.length ? 'warning' : 'neutral', drill: { source: 'players', filters: [{ dim: 'stage', value: 'represented' }], dim: 'contractEndQ' } },
     { id: 'repr90', label: L('ייצוג מסתיים ב-90 יום', 'Representation ending in 90 days'), value: repr90.length, format: 'int', tone: repr90.length ? 'warning' : 'neutral', drill: { source: 'players', filters: [{ dim: 'stage', value: 'represented' }], dim: 'reprEndQ' } },
@@ -508,12 +522,13 @@ export const encodeState = (s: DrillState): string => {
   return q.toString();
 };
 
-export const decodeState = (search: string): DrillState => {
+/** A money measure in the query (a link or a saved view) falls back to count without `money`. */
+export const decodeState = (search: string, opts: MoneyOption = {}): DrillState => {
   const q = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
   const source = (SOURCES as string[]).includes(q.get('source') ?? '') ? (q.get('source') as Source) : DEFAULT_STATE.source;
   const dims = dimensionsFor(source);
   const dim = dims.some((d) => d.id === q.get('dim')) ? q.get('dim')! : (dims[0]?.id ?? DEFAULT_STATE.dim);
-  const ms = measuresFor(source);
+  const ms = measuresFor(source, opts);
   const measureId = ms.some((m) => m.id === q.get('measure')) ? q.get('measure')! : 'count';
   const filters: Filter[] = (q.get('f') ?? '').split('|').filter(Boolean).map((part) => {
     const i = part.indexOf(':');
@@ -599,22 +614,28 @@ export const matrix = (rows: Row[], source: Source, rowDimId: string, colDimId: 
 };
 
 // ── deal funnel ────────────────────────────────────────────────────
-export interface FunnelStep { key: string; label: Label; at: number; reached: number; commission: number; rows: Row[]; share: number }
+export interface FunnelStep {
+  key: string; label: Label; at: number; reached: number; rows: Row[]; share: number;
+  /** The stage's commission; present only with `money`. */
+  commission?: number;
+}
 /** The pipeline stages in order, 'Not Relevant' aside. */
 export const FUNNEL_STAGES: string[] = DEAL_STAGES.filter((s) => s !== 'Not Relevant');
 /**
  * Deals by pipeline stage, in order. `at` = deals sitting in the stage now;
  * `reached` = deals at this stage or any later one (the funnel's width);
- * `share` = reached / reached of the first step.
+ * `share` = reached / reached of the first step. `commission` (the sum of the
+ * deals sitting in the stage) only with `money`.
  */
-export const dealFunnel = (deals: Row[]): FunnelStep[] => {
+export const dealFunnel = (deals: Row[], opts: MoneyOption = {}): FunnelStep[] => {
   const idx = (d: Row) => FUNNEL_STAGES.indexOf(str(d.stage));
   const live = deals.filter((d) => !d.deletedAt && idx(d) >= 0);
   const steps = FUNNEL_STAGES.map((key, i) => {
     const rows = live.filter((d) => idx(d) === i);
     const reachedRows = live.filter((d) => idx(d) >= i);
-    return { key, label: L((DEAL_STAGE_LABELS as Record<string, string>)[key] ?? key, key), at: rows.length, reached: reachedRows.length,
-      commission: rows.reduce((s, d) => s + (parseMoney(d.commission) ?? 0), 0), rows, share: 0 };
+    const step: FunnelStep = { key, label: L((DEAL_STAGE_LABELS as Record<string, string>)[key] ?? key, key), at: rows.length, reached: reachedRows.length, rows, share: 0 };
+    if (opts.money) step.commission = rows.reduce((s, d) => s + (parseMoney(d.commission) ?? 0), 0);
+    return step;
   });
   const top = steps[0]?.reached ?? 0;
   for (const s of steps) s.share = top ? s.reached / top : 0;
@@ -662,8 +683,12 @@ export const trends = (rows: Partial<Record<Source, Row[]>>, ctx: Ctx, months = 
   }).filter((s) => s.total > 0 || s.id === 'players');
 
 // ── record columns for the slice table / export ────────────────────
-export interface Column { key: string; label: Label; get: (row: Row, ctx: Ctx) => string | number; numeric?: boolean }
-const col = (key: string, he: string, en: string, get: Column['get'], numeric = false): Column => ({ key, label: L(he, en), get, numeric });
+export interface Column {
+  key: string; label: Label; get: (row: Row, ctx: Ctx) => string | number; numeric?: boolean;
+  /** A deal's money (isDealMoneyField): listed only with `money`. */
+  money?: boolean;
+}
+const col = (key: string, he: string, en: string, get: Column['get'], numeric = false, money = false): Column => ({ key, label: L(he, en), get, numeric, ...(money ? { money } : {}) });
 const date = (v: unknown) => toDateStr(v) ?? '';
 const dealName = (d: Row, ctx: Ctx) => str(d.playerName) || nameOf(ctx.playersById.get(str(d.playerId)));
 
@@ -686,8 +711,8 @@ export const COLUMNS: Record<Source, Column[]> = {
     col('club', 'מועדון', 'Club', (d) => str(d.clubName)),
     col('stage', 'שלב', 'Stage', (d) => (DEAL_STAGE_LABELS as Record<string, string>)[str(d.stage)] ?? str(d.stage)),
     col('days', 'ימים בשלב', 'Days in stage', (d, ctx) => daysInStage(d as unknown as DealLike, ctx.now) ?? '', true),
-    col('fee', 'דמי העברה', 'Fee', (d) => parseMoney(d.transferFee) ?? '', true),
-    col('commission', 'עמלה', 'Commission', (d) => parseMoney(d.commission) ?? '', true),
+    col('fee', 'דמי העברה', 'Fee', (d) => parseMoney(d.transferFee) ?? '', true, true),
+    col('commission', 'עמלה', 'Commission', (d) => parseMoney(d.commission) ?? '', true, true),
     col('owner', 'אחראי', 'Owner', (d) => str(d.owner)),
     col('opened', 'נפתחה', 'Opened', (d) => date(d.createdAt)),
   ],
@@ -726,6 +751,10 @@ export const COLUMNS: Record<Source, Column[]> = {
     col('by', 'מי', 'By', (x) => str(x.by)),
   ],
 };
+
+/** The record columns of `source` a reader may see: the money columns only with `money`. */
+export const columnsFor = (source: Source, opts: MoneyOption = {}): Column[] =>
+  (COLUMNS[source] ?? []).filter((c) => !c.money || !!opts.money);
 
 /** The record link each source opens in the app. */
 export const recordPath = (source: Source, row: Row): string | null => {

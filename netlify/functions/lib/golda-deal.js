@@ -512,7 +512,9 @@ const DEAL_TOOL_DEFS = [
 /** dealTools({ db, identity, role, client }): `client` is the model client of a test. */
 function dealTools({ db, identity = {}, role, client = null }) {
   const need = () => { if (!can(role, 'money')) throw new Error(`${identity.name || 'the writer'} is a ${role || 'viewer'}; money is for admins only`); };
-  const all = async (col) => (await db.collection(col).get()).docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => !d.deletedAt);
+  const read = async (col) => (await db.collection(col).get()).docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => !d.deletedAt);
+  // The deals with their money from deal_money/{id} (every tool here is for a role with 'money': need()).
+  const all = async (col) => (col === 'deals' ? require('./deal-money.js').withMoney(db, await read(col), role) : read(col));
   const missingOut = (missing) => ({
     saved: false, missing: missing.map((k) => MISSING_HE[k] || k),
     instruction: 'Nothing was calculated. Ask the writer for what is missing in one short question; never assume a number, a currency or a date.',

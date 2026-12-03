@@ -48,9 +48,14 @@ export const can = (role: unknown, action: Action): boolean =>
  */
 export const DEAL_MONEY_FIELDS = ['payments', 'commissionTerms', 'commission', 'transferFee', 'salary'] as const;
 
-/** Whether `key` of a record in `collection` is a deal's money. A dotted key ("payments.0") counts by its first part. */
+/**
+ * Whether `key` of a record in `collection` is a deal's money. A dotted key
+ * ("payments.0") counts by its first part. Every key of a deal_money document
+ * (and of its audit sidecar, deal_money_audit) counts: that whole record is money.
+ */
 export const isDealMoneyField = (collection: unknown, key: unknown): boolean =>
-  collection === 'deals' && (DEAL_MONEY_FIELDS as readonly string[]).includes(String(key ?? '').split('.')[0]);
+  collection === 'deal_money' || collection === 'deal_money_audit'
+  || (collection === 'deals' && (DEAL_MONEY_FIELDS as readonly string[]).includes(String(key ?? '').split('.')[0]));
 
 export const roleLabel = (role: unknown, lang: 'he' | 'en' = 'he'): string => {
   const r = normalizeRole(role);

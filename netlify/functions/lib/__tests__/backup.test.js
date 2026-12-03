@@ -239,3 +239,57 @@ test('the admins are told when there is no good backup for more than a week', ()
   assert.match(none[0].text, /אין למערכת אף גיבוי תקין/);
   assert.equal(opsAlerts({ now }).length, 0, 'nothing is said when the backups could not be read');
 });
+
+// ── A deal's money (deal_money/{id}, migration 011) ─────────────────
+const dealSeed = () => ({
+  ...seed(),
+  'deals/d1': { playerName: 'Noam', clubName: 'Hapoel', stage: 'Negotiation' },
+  'deal_money/d1': { dealId: 'd1', salary: '€9,000', payments: [{ id: 'p1', amount: 5000, currency: 'EUR' }] },
+  'deals/d2': { playerName: 'Ido', clubName: 'Beitar', stage: 'Not Relevant', deletedAt: '2026-01-01T00:00:00Z' },
+  'deal_money/d2': { dealId: 'd2', commission: '10%' },
+});
+const noMoney = (d) => !['payments', 'commissionTerms', 'commission', 'transferFee', 'salary'].some((k) => d && k in d);
+
+test('one deal comes back with its money document, as it was', async () => {
+  const db = fakeDb(dealSeed()); const store = fakeStore();
+  const { id } = await B.runBackup(job(), { db, store });
+  db.docs.set('deals/d1', { playerName: 'Noam', clubName: 'Hapoel', stage: 'Initial Talks' });
+  db.docs.set('deal_money/d1', { dealId: 'd1', salary: 'wrong' });
+  await B.restoreRecord({ backupId: id, path: 'deals/d1', db });
+  assert.equal(db.docs.get('deals/d1').stage, 'Negotiation');
+  assert.ok(noMoney(db.docs.get('deals/d1')));
+  assert.deepEqual(db.docs.get('deal_money/d1'), { dealId: 'd1', salary: '€9,000', payments: [{ id: 'p1', amount: 5000, currency: 'EUR' }] });
+});
+
+test('a backup taken before migration 011 (money on the deal) restores the money on deal_money, never on the deal', async () => {
+  const old = { ...seed(), 'deals/d9': { playerName: 'Old', clubName: 'Format', stage: 'Negotiation', transferFee: '€1M', salary: '€5,000' } };
+  const db = fakeDb(old); const store = fakeStore();
+  const { id, offsite } = await B.runBackup(job(), { db, store });
+  // One record.
+  db.docs.set('deals/d9', { playerName: 'Old', clubName: 'Format', stage: 'Initial Talks' });
+  await B.restoreRecord({ backupId: id, path: 'deals/d9', db });
+  assert.ok(noMoney(db.docs.get('deals/d9')));
+  assert.equal(db.docs.get('deals/d9').stage, 'Negotiation');
+  assert.deepEqual(db.docs.get('deal_money/d9'), { dealId: 'd9', transferFee: '€1M', salary: '€5,000' });
+  // Everything, from the outside copy, into an empty database.
+  const empty = fakeDb({}, 'new');
+  await B.restoreAll({ offsiteKey: offsite, job: job(), store, db: empty, safety: false });
+  assert.ok(noMoney(empty.docs.get('deals/d9')));
+  assert.deepEqual(empty.docs.get('deal_money/d9'), { dealId: 'd9', transferFee: '€1M', salary: '€5,000' });
+  // When the backup has both, its deal_money row wins and only the keys it lacks are added.
+  const both = fakeDb({ ...seed(), 'deals/d8': { stage: 'x', salary: 'old', commission: '5%' }, 'deal_money/d8': { dealId: 'd8', salary: 'new' } }); const s2 = fakeStore();
+  const b2 = await B.runBackup(job(), { db: both, store: s2 });
+  const fresh = fakeDb({}, 'new');
+  await B.restoreAll({ offsiteKey: b2.offsite, job: job(), store: s2, db: fresh, safety: false });
+  assert.deepEqual(fresh.docs.get('deal_money/d8'), { dealId: 'd8', salary: 'new', commission: '5%' });
+  assert.ok(noMoney(fresh.docs.get('deals/d8')));
+});
+
+test('purging a deal from the recycle bin takes its money document with it', async () => {
+  const db = fakeDb(dealSeed());
+  const n = await B.purgeRecycleBin(job(), db);
+  assert.equal(n, 1);
+  assert.equal(db.docs.has('deals/d2'), false);
+  assert.equal(db.docs.has('deal_money/d2'), false);
+  assert.ok(db.docs.has('deal_money/d1'), 'a live deal keeps its money');
+});

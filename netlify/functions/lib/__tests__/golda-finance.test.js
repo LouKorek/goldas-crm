@@ -2,6 +2,8 @@
 // only; the write goes through her audited update so undo_last restores the
 // deal's payments; the deal is found first and an ambiguous one is refused
 // with the candidates. The alert destinations keep payment alerts to admins.
+// A deal's money lives on deal_money/{id} (migration 011); d4 still carries its
+// payments on the deal, as one written before the migration would.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
@@ -13,7 +15,7 @@ const { createTools, toolsFor, systemPrompt } = require('../wa-agent.js');
 const { financeSection } = require('../golda-finance.js');
 const { dedupeKey } = require('../alert-keys.js');
 const { buildBriefing } = require('../golda-briefing.js');
-const { computeAlerts, mergeSettings, israelDate, addDays } = require('@goldas/domain');
+const { computeAlerts, mergeSettings, israelDate, addDays, hasDealMoney } = require('@goldas/domain');
 const { splitByRole } = require(path.join(__dirname, '..', '..', 'send-alerts.js'))._internal;
 
 const LOU = { email: 'lou.korek@gmail.com', name: 'לו', role: 'admin', phone: '972500000001' };
@@ -25,13 +27,15 @@ const P1 = { id: 'p1', label: 'עמלה', amount: 5000, currency: 'EUR', dueDate
 const P2 = { ...P1, id: 'p2', label: 'תשלום שני', amount: 20000, currency: 'ILS', dueDate: addDays(today, 20), payer: { kind: 'player', name: 'Avi' } };
 const seed = () => fakeDb({
   deals: {
-    d1: { playerId: 'a', playerName: 'Avi Cohen', clubName: 'Maccabi Haifa', stage: 'Contract Signed', payments: [P1, P2] },
+    d1: { playerId: 'a', playerName: 'Avi Cohen', clubName: 'Maccabi Haifa', stage: 'Contract Signed' },
     d2: { playerId: 'b', playerName: 'Ben Levi', clubName: 'Maccabi Haifa', stage: 'Negotiation' },
     d3: { playerId: 'b', playerName: 'Ben Levi', clubName: 'Hapoel Tel Aviv', stage: 'Offered to Club' },
     d4: { playerId: 'c', playerName: 'Chen Gold', clubName: 'Beitar', stage: 'Not Relevant', payments: [{ ...P1, id: 'p9' }] },
     gone: { playerId: 'a', playerName: 'Avi Cohen', clubName: 'Bin FC', stage: 'Negotiation', deletedAt: 'x' },
   },
+  deal_money: { d1: { dealId: 'd1', payments: [P1, P2] } },
 });
+const moneyOf = (db, id) => db.read('deal_money', id) || {};
 
 test('money is for admins only: the tools, the prompt and the deal records', async () => {
   const names = (role) => toolsFor(role).map((x) => x.name);
@@ -86,16 +90,21 @@ test('payment_set add: finds the deal by player and club, saves through the audi
   assert.equal(r.dealId, 'd2');
   assert.equal(r.payment.status, 'scheduled');
   assert.match(r.link, /\/market\/deals\?deal=d2$/);
-  const saved = db.read('deals', 'd2').payments;
+  const saved = moneyOf(db, 'd2').payments;
   assert.equal(saved.length, 1);
+  assert.equal(hasDealMoney(db.read('deals', 'd2')), false, 'never on the deal');
   assert.deepEqual([saved[0].amount, saved[0].currency, saved[0].dueDate, saved[0].payer, saved[0].createdBy], [5000, 'EUR', '2027-01-31', { kind: 'club', name: 'מכבי חיפה' }, 'lou.korek@gmail.com']);
   const audit = db.all('audit');
   assert.equal(audit.length, 1);
-  assert.deepEqual([audit[0].action, audit[0].collection, audit[0].docId, audit[0].fields, audit[0].via], ['update', 'deals', 'd2', ['payments'], 'golda']);
-  assert.equal(audit[0].before.payments, null);
+  // The row every role can read names the field only; the values are in its sidecar.
+  assert.deepEqual([audit[0].action, audit[0].collection, audit[0].docId, audit[0].fields, audit[0].via, audit[0].moneyRedacted], ['update', 'deal_money', 'd2', ['payments'], 'golda', true]);
+  assert.deepEqual([audit[0].before, audit[0].after], [null, null]);
+  const side = db.read('deal_money_audit', audit[0].id);
+  assert.equal(side.before.payments, null);
+  assert.equal(side.after.payments.length, 1);
   const u = await t.run('undo_last', {});
   assert.equal(u.undone, 'update');
-  assert.equal(db.read('deals', 'd2').payments, undefined);
+  assert.equal(moneyOf(db, 'd2').payments, undefined);
 });
 
 test('payment_set never invents: a missing amount, currency or date is refused', async () => {
@@ -118,7 +127,7 @@ test('an ambiguous deal is refused with the candidates; no deal on record says s
   const bin = await tools(db).run('payment_set', { action: 'add', player: 'Avi', club: 'Bin', amount: 1, currency: 'EUR', dueDate: '2027-01-31' });
   assert.equal(bin.noDeal, true);
   assert.equal(db.all('audit').length, 0);
-  assert.equal(db.read('deals', 'd2').payments, undefined);
+  assert.equal(moneyOf(db, 'd2').payments, undefined);
 });
 
 test('mark paid in full, then undo restores the payment as it was', async () => {
@@ -131,11 +140,11 @@ test('mark paid in full, then undo restores the payment as it was', async () => 
   const r = await t.run('payment_set', { action: 'mark_paid', dealId: 'd1', paymentId: 'p1' });
   assert.equal(r.payment.status, 'paid');
   assert.equal(r.payment.paidAt, today, 'paid today by default');
-  const after = db.read('deals', 'd1').payments.find((p) => p.id === 'p1');
+  const after = moneyOf(db, 'd1').payments.find((p) => p.id === 'p1');
   assert.deepEqual([after.paidAt, after.paidAmount], [today, null]);
-  assert.equal(db.read('deals', 'd1').payments.find((p) => p.id === 'p2').paidAt, null, 'the other payment is untouched');
+  assert.equal(moneyOf(db, 'd1').payments.find((p) => p.id === 'p2').paidAt, null, 'the other payment is untouched');
   await t.run('undo_last', {});
-  assert.deepEqual(db.read('deals', 'd1').payments, [P1, P2]);
+  assert.deepEqual(moneyOf(db, 'd1').payments, [P1, P2]);
 });
 
 test('a partial payment, then the rest with paidNow', async () => {
@@ -145,7 +154,7 @@ test('a partial payment, then the rest with paidNow', async () => {
   assert.deepEqual([r.payment.status, r.payment.paid, r.payment.outstanding, r.payment.partial], ['late', 2000, 3000, true]);
   const second = await t.run('payment_set', { action: 'mark_paid', dealId: 'd1', paymentId: 'p1', paidNow: 3000 });
   assert.equal(second.payment.status, 'paid');
-  assert.equal(db.read('deals', 'd1').payments.find((p) => p.id === 'p1').paidAmount, null, 'all of it came in');
+  assert.equal(moneyOf(db, 'd1').payments.find((p) => p.id === 'p1').paidAmount, null, 'all of it came in');
   await assert.rejects(t.run('payment_set', { action: 'mark_paid', dealId: 'd1', paymentId: 'p2', paidNow: -1 }), /paidNow must be a number above 0/);
 });
 
@@ -158,12 +167,12 @@ test('update and delete: delete waits for the yes, and undo brings it back', asy
   const t2 = tools(db2);
   const ask = await t2.run('payment_set', { action: 'delete', dealId: 'd1', paymentId: 'p2' });
   assert.equal(ask.needsConfirmation, true);
-  assert.equal(db2.read('deals', 'd1').payments.length, 2);
+  assert.equal(moneyOf(db2, 'd1').payments.length, 2);
   const del = await t2.run('payment_set', { action: 'delete', dealId: 'd1', paymentId: 'p2', confirmed: true });
   assert.equal(del.deleted.paymentId, 'p2');
-  assert.deepEqual(db2.read('deals', 'd1').payments.map((p) => p.id), ['p1']);
+  assert.deepEqual(moneyOf(db2, 'd1').payments.map((p) => p.id), ['p1']);
   await t2.run('undo_last', {});
-  assert.deepEqual(db2.read('deals', 'd1').payments, [P1, P2]);
+  assert.deepEqual(moneyOf(db2, 'd1').payments, [P1, P2]);
   await assert.rejects(t2.run('payment_set', { action: 'update', dealId: 'd1', paymentId: 'zz', amount: 1 }), /no payment zz/);
 });
 
@@ -244,5 +253,12 @@ test('a deal\'s commission, transfer fee and salary are for admins only: get, li
   assert.equal(ga.salary, 9000);
   const ua = await tools(db).run('update', { collection: 'deals', id: 'd5', data: { transferFee: 400000 } });
   assert.equal(ua.notSaved, undefined);
-  assert.equal(db.read('deals', 'd5').transferFee, 400000);
+  // Written on deal_money/d5; the money still on the deal (from before migration 011) moves over with it.
+  const m = moneyOf(db, 'd5');
+  assert.deepEqual([m.transferFee, m.commission, m.salary, m.commissionTerms], [400000, '10%', 9000, MONEY.commissionTerms]);
+  assert.equal(hasDealMoney(db.read('deals', 'd5')), false);
+  // The admin's money change is undone from its sidecar, on deal_money only.
+  await tools(db).run('undo_last', {});
+  assert.equal(moneyOf(db, 'd5').transferFee, 300000);
+  assert.equal(hasDealMoney(db.read('deals', 'd5')), false);
 });

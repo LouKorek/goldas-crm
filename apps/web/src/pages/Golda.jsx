@@ -7,7 +7,7 @@ import { t, tl, fmtDateTime } from 'lib/i18n';
 import { PageHeader, Skeleton, Empty, ChipGroup, Field, toast, useConfirm } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import DocViewer, { FileGlyph, fmtFileSize } from 'components/DocViewer';
-import { DEAL_STAGE_LABELS, isDealMoneyField } from '@goldas/domain';
+import { DEAL_STAGE_LABELS, isDealMoneyField, DEAL_MONEY_COLLECTION } from '@goldas/domain';
 import {
   PHYSICAL, listenGoldaAudit, undoGoldaAction, sendToGolda, listenInboxMessage, listenGoldaThread, sessionKeyFor,
   listenMyUser, saveMyPrefs, listenMyDelivery, listenWhatsappMeta, sendGoldaFeedback, enableVoiceNotes, checkVoiceNotes,
@@ -28,7 +28,7 @@ const TAB_KEY = 'golda-tab';
 const COLLECTION_LABEL = {
   players: 'Players', pipeline_men: 'Candidates (men)', pipeline_women: 'Candidates (women)', pipeline_youth: 'Candidates (youth)',
   pipeline_jewish: 'Jewish', club_requirements: 'Club requirements', contacts: 'Contacts', matches: 'Matches',
-  tasks: 'Tasks', clubs: 'Clubs', deals: 'Deals', trainings: 'Trainings', tmWatch: 'TM Watch',
+  tasks: 'Tasks', clubs: 'Clubs', deals: 'Deals', trainings: 'Trainings', tmWatch: 'TM Watch', [DEAL_MONEY_COLLECTION]: 'Finance',
 };
 const FIELD_LABEL = {
   fullName: 'Name', playerName: 'Name', currentClub: 'Club', primaryPosition: 'Position', secondaryPositions: 'Other positions', dob: 'Date of birth',
@@ -39,19 +39,24 @@ const FIELD_LABEL = {
   clubName: 'Club', contactName: 'Contact', contactRole: 'Role', date: 'Date', time: 'Time', homeTeam: 'Home team',
   awayTeam: 'Away team', venue: 'Ground', salary: 'Salary', position: 'Position', linkedClubs: 'Linked clubs', place: 'Place',
   rule: 'Repeats', exceptions: 'Exceptions', validUntil: 'Valid until', enteredStageAt: 'Entered the stage', history: 'History',
+  payments: 'Payments', commissionTerms: 'Commission', commission: 'Commission', transferFee: 'Transfer fee',
 };
 const HIDDEN_FIELDS = /^(updatedAt|lastEdited|createdAt|enteredStageAt|history|closedAt|name)$|^lastEdited/;
 // Money on a deal is for admins only (can(role, 'money')): for anyone else its change shows none of these fields,
-// and its undo is not offered (it would write them back).
+// and its undo is not offered (it would write them back). A change of a deal's money is its own row
+// (collection deal_money, moneyRedacted) with field names only; its values are read by an admin's undo alone.
 const isDealMoney = (a, k) => isDealMoneyField(PHYSICAL[a.collection] || a.collection, k);
-const touchesMoney = (a) => [...Object.keys(a.after || {}), ...Object.keys(a.before || {}), ...(a.fields || [])].some((k) => isDealMoney(a, k));
+const touchesMoney = (a) => a.collection === DEAL_MONEY_COLLECTION || !!a.moneyRedacted
+  || [...Object.keys(a.after || {}), ...Object.keys(a.before || {}), ...(a.fields || [])].some((k) => isDealMoney(a, k));
+// The record a row is about: a money row's is its deal (the row never makes a browser read deal_money).
+const recordOf = (a) => (a.collection === DEAL_MONEY_COLLECTION ? 'deals' : PHYSICAL[a.collection] || a.collection);
 
 const nameOf = (d) => d?.fullName || d?.playerName || d?.name || d?.title || d?.clubName || d?.contactName
   || (d?.homeTeam && d?.awayTeam ? `${d.homeTeam} – ${d.awayTeam}` : '') || '';
 
 /** Where a record lives in the app, for the row's link. */
 const linkFor = (a) => {
-  const col = PHYSICAL[a.collection] || a.collection;
+  const col = recordOf(a);
   if (col === 'players') return `/players/${a.docId}`;
   if (col === 'deals') return `/market/deals?deal=${a.docId}`;
   if (col === 'club_requirements') return `/market/requirements?req=${a.docId}`;
@@ -369,14 +374,14 @@ function Actions({ email, canEdit }) {
 
   // Resolve the names the rows themselves do not carry, once per record.
   useEffect(() => {
-    const missing = list.filter((a) => !nameOf(a.after) && !nameOf(a.before) && a.docId && a.collection
+    const missing = list.filter((a) => !nameOf(a.after) && !nameOf(a.before) && !a.name && a.docId && a.collection
       && names[`${a.collection}/${a.docId}`] === undefined && !pending.current.has(`${a.collection}/${a.docId}`));
     if (!missing.length) return;
     missing.forEach(async (a) => {
       const key = `${a.collection}/${a.docId}`;
       pending.current.add(key);
       try {
-        const snap = await getDoc(doc(db, PHYSICAL[a.collection] || a.collection, a.docId));
+        const snap = await getDoc(doc(db, recordOf(a), a.docId));
         setNames((n) => ({ ...n, [key]: snap.exists() ? (nameOf(snap.data()) || '') : null }));
       } catch { setNames((n) => ({ ...n, [key]: '' })); }
     });
@@ -384,7 +389,7 @@ function Actions({ email, canEdit }) {
 
   const ACTION = { create: t('created'), update: t('updated'), delete: t('deleted') };
   const label = (a) => {
-    const own = nameOf(a.after) || nameOf(a.before);
+    const own = nameOf(a.after) || nameOf(a.before) || a.name;
     if (own) return own;
     const cached = names[`${a.collection}/${a.docId}`];
     if (cached) return cached;
@@ -428,6 +433,9 @@ function Actions({ email, canEdit }) {
                     <span style={{ color: 'var(--text-3)', fontWeight: 400, fontSize: 12 }}> · {collectionLabel(a.collection)}</span>
                     {a.undone && <span style={{ color: 'var(--text-3)', fontSize: 11.5 }}> · {t('undone')}</span>}
                   </div>
+                  {money && a.collection === DEAL_MONEY_COLLECTION && Array.isArray(a.fields) && (
+                    <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>{a.fields.map(fieldLabel).join(' · ')}</div>
+                  )}
                   {a.action === 'update' && a.after && (
                     <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3, overflowWrap: 'anywhere' }}>
                       {Object.entries(a.after).filter(([k]) => !HIDDEN_FIELDS.test(k) && (money || !isDealMoney(a, k))).slice(0, 4)

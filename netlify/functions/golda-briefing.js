@@ -41,7 +41,8 @@
 // re-checks it hourly.
 const { schedule } = require('@netlify/functions');
 const { admin, getDb, OWNER_EMAIL, listRepresented, isLive } = require('./lib/firestore.js');
-const { computeAlerts, mergeSettings, israelDate, daysBetween, expandTrainings, AGE_GROUPS, can } = require('@goldas/domain');
+const { computeAlerts, mergeSettings, israelDate, daysBetween, expandTrainings, AGE_GROUPS, can, mergeDealMoney, stripDealMoney } = require('@goldas/domain');
+const { loadMoney } = require('./lib/deal-money.js');
 const { buildBriefing, urgentAlerts, phoneOnlyAlerts, buildUrgent, opsAlerts, buildOps } = require('./lib/golda-briefing.js');
 const { pushKey } = require('./lib/push.js');
 const { writeBriefing } = require('./lib/golda-briefing-ai.js');
@@ -102,11 +103,16 @@ async function loadAll(db) {
     // The team's 👍/👎 on Golda's answers, for the weekly quality review.
     db.collection('golda_feedback').where('at', '>=', new Date(Date.now() - 8 * 86400000)).get().then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []),
   ]);
-  return { players, matches, deals, requirements, tasks, jobs, trainings, users,
+  // The deals' money (deal_money/{id}) is put on them only for a reader with 'money' (dealsFor below).
+  const money = await loadMoney(db);
+  return { players, matches, deals, money, requirements, tasks, jobs, trainings, users,
     settings: mergeSettings({ ...(settingsSnap.exists ? settingsSnap.data() : {}), matchDays: [0] }),
     sent: sentSnap.exists ? (sentSnap.data() || {}) : {}, audit, ifaSync, scraper, whatsapp, recent, memories,
     meetings, feedback };
 }
+
+/** The deals as this reader may see them: with their money for a role with 'money', without it for anyone else. */
+const dealsFor = (data, role) => (can(role, 'money') ? mergeDealMoney(data.deals, data.money || null) : (data.deals || []).map(stripDealMoney));
 
 // Messages between briefings wait for the day: nothing is sent at night.
 const QUIET = (hour) => hour < 8 || hour >= 22;
@@ -276,7 +282,8 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
   for (const u of recipients) {
     const mine = u.role === 'admin' ? data.tasks : data.tasks.filter((x) => (x.owner || OWNER_EMAIL) === u.email);
     // Payment alerts only for a reader who may see money (admins).
-    const r = computeAlerts({ ...data, tasks: mine, settings: data.settings, now, money: can(u.role, 'money') });
+    const deals = dealsFor(data, u.role);
+    const r = computeAlerts({ ...data, deals, tasks: mine, settings: data.settings, now, money: can(u.role, 'money') });
     const first = (u.name || '').split(' ')[0] || u.name;
     try {
       if ((force || hour === u.briefingHour) && sent.briefings[u.email] !== today) {
@@ -296,7 +303,7 @@ async function run(job, now = new Date(), { force = false, send, write, scout, s
         const fallbackText = buildBriefing({ name: first, alerts: r.alerts, games, goldaActions, projects, offers, media, now });
         const changes24h = changesFrom(data.recent || [], { since: '24h', limit: 150 }, {}, now.getTime(), { role: u.role }).changes;
         const b = await (write || writeBriefing)({
-          name: first, today, games, alerts: r.alerts, changes24h, deals: data.deals, requirements: data.requirements,
+          name: first, today, games, alerts: r.alerts, changes24h, deals, requirements: data.requirements,
           opportunities: safeOpportunities(data, now),
           weekAhead: pro.israelClock(now).weekday === 0 ? safe(() => pro.weekAhead(data, now), []) : [],
           transferWindows: windowsNow, projects, offers, media,

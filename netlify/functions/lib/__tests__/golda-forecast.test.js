@@ -74,9 +74,13 @@ const DEALS = () => ({
   d6: { playerId: 'p6', playerName: 'Gone Example', category: 'men', clubName: 'FC Gone', stage: 'Negotiation', commission: '€88,888', deletedAt: 5 },
 });
 const AMOUNTS = ['20000', '20,000', '10000', '30000', '30,000', '6000', '6,000', '60000', 'Amir', 'Dana', 'Tom', 'Noa'];
+// The money of d1-d3 is on deal_money/{id} (migration 011); d5 and d6 keep theirs on the deal, as legacy.
+const MOVED = ['d1', 'd2', 'd3'];
 function world() {
+  const all = DEALS();
   const raw = fakeDb({
-    deals: DEALS(),
+    deals: Object.fromEntries(Object.entries(all).map(([id, d]) => [id, MOVED.includes(id) ? domain.splitDealMoney(d).rest : d])),
+    deal_money: Object.fromEntries(MOVED.map((id) => [id, { dealId: id, ...domain.splitDealMoney(all[id]).money }])),
     app_users: { 'lou@x.com': { role: 'admin', name: 'Lou Test' }, 'maya@x.com': { role: 'manager' }, 'vic@x.com': { role: 'viewer' } },
   });
   return Object.assign(timed(raw), { raw });
@@ -88,6 +92,9 @@ const ctxOf = (db, identity, { turnId = 1, state = { pending: {}, outFiles: [] }
 const toolsAt = (db, turn, { identity = LOU, pending } = {}) => createTools({ db, admin, identity, session: { turn, ...(pending ? { pending } : {}) }, assistantName: 'Golda', channel: 'whatsapp' });
 const everything = (db) => JSON.stringify([...db.raw.data].filter(([, docs]) => docs.size).map(([path, docs]) => [path, [...docs]]));
 const TERMS = { kind: 'percent', percent: 10, base: 'salary', currency: 'EUR' };
+const M = (db, id) => db.raw.read('deal_money', id) || {};
+const sideOf = (db, row) => db.raw.read('deal_money_audit', row.id) || {};
+const noMoneyOnDeal = (db, id) => assert.equal(domain.hasDealMoney(db.raw.read('deals', id)), false, `no money on deals/${id}`);
 
 // ── hidden until the merge ──
 
@@ -245,14 +252,15 @@ test('commission_save: refused in the arming message; one write with the legacy 
   const r = await t1.run('commission_review', { draft: { dealId: 'd4', terms: TERMS } });
   assert.equal(r.armed, true);
   await assert.rejects(() => t1.run('commission_save', {}), /same message/);
-  assert.equal(db.raw.read('deals', 'd4').commissionTerms, undefined);
+  assert.equal(M(db, 'd4').commissionTerms, undefined);
   const pending = t1.state.pending;
 
   const t2 = toolsAt(db, 2, { pending });
   const s = await t2.run('commission_save', {});
   assert.equal(s.saved, true);
   assert.equal(t2.state.pending.commission, undefined);
-  const deal = db.raw.read('deals', 'd4');
+  noMoneyOnDeal(db, 'd4');
+  const deal = domain.mergeOneDealMoney(db.raw.read('deals', 'd4'), M(db, 'd4'));
   assert.equal(deal.commissionTerms.percent, 10);
   assert.equal(deal.commissionTerms.base, 'salary');
   assert.equal(deal.commissionTerms.by, 'lou@x.com');
@@ -261,7 +269,10 @@ test('commission_save: refused in the arming message; one write with the legacy 
   assert.ok(domain.dealSchema.safeParse(deal).success);
   const rows = db.raw.all('audit');
   assert.equal(rows.length, 1);
-  assert.deepEqual(rows[0].before, { commissionTerms: null, commission: null });
+  // The row names the fields; the values are in its sidecar, read by an admin only.
+  assert.deepEqual([rows[0].collection, rows[0].moneyRedacted, rows[0].before, rows[0].after], ['deal_money', true, null, null]);
+  assert.deepEqual(rows[0].fields.sort(), ['commission', 'commissionTerms']);
+  assert.deepEqual(sideOf(db, rows[0]).before, { commissionTerms: null, commission: null });
   assert.equal(rows[0].via, 'golda');
   assert.equal(rows[0].batch, 'commission_2');
 
@@ -272,9 +283,10 @@ test('commission_save: refused in the arming message; one write with the legacy 
 
   const u = await toolsAt(db, 3).run('undo_last', {});
   assert.equal(u.undone, 'batch');
-  const back = db.raw.read('deals', 'd4');
+  const back = M(db, 'd4');
   assert.equal(back.commissionTerms, undefined);
   assert.equal(back.commission, undefined);
+  noMoneyOnDeal(db, 'd4');
 });
 
 test('commission_save: an expired draft is dropped; cancel writes nothing; changed terms keep the old ones in before', async () => {
@@ -289,13 +301,14 @@ test('commission_save: an expired draft is dropped; cancel writes nothing; chang
   const st = { pending: { commission: { ...old, at: NOW } }, outFiles: [] };
   const c = await forecast.tools(ctxOf(db, LOU, { state: st, turnId: 2 })).commission_save({ cancel: true });
   assert.equal(c.dropped, true);
-  assert.equal(db.raw.read('deals', 'd2').commissionTerms.percent, 10);
+  assert.equal(M(db, 'd2').commissionTerms.percent, 10);
 
   const st2 = { pending: { commission: { ...old, at: NOW } }, outFiles: [] };
   const ok = await forecast.tools(ctxOf(db, LOU, { state: st2, turnId: 2 })).commission_save({});
   assert.equal(ok.saved, true);
-  assert.equal(db.raw.read('deals', 'd2').commission, '8%');
-  const row = db.raw.all('audit')[0];
+  assert.equal(M(db, 'd2').commission, '8%');
+  noMoneyOnDeal(db, 'd2');
+  const row = sideOf(db, db.raw.all('audit')[0]);
   assert.equal(row.before.commission, '10%');
   assert.equal(row.before.commissionTerms.percent, 10);
   assert.deepEqual(ok.forecastRows.map((x) => x.amount), [4800], '8% of 60,000');
@@ -328,7 +341,7 @@ test('the mirrored commission text is read by the deal room (readCommission) as 
   const t1 = toolsAt(db, 1);
   await t1.run('commission_review', { draft: { dealId: 'd4', terms: { ...TERMS, years: 3 } } });
   await toolsAt(db, 2, { pending: t1.state.pending }).run('commission_save', {});
-  const saved = db.raw.read('deals', 'd4');
+  const saved = M(db, 'd4');
   assert.equal(saved.commissionTerms.years, 3, 'the years stay in the terms');
   assert.deepEqual(readCommission(saved.commission), { percent: 10, text: '10%' });
 });
@@ -364,20 +377,21 @@ test('http: GET and POST need money; GET gives the forecast; POST validates, wri
   const saved = JSON.parse(p.body);
   assert.equal(saved.deal.commission, '$12,000');
   assert.deepEqual(saved.rows.map((r) => [r.month, r.amount, r.currency]), [['2027-04', 12000, 'USD']]);
-  assert.equal(db.raw.read('deals', 'd4').commissionTerms.amount, 12000);
+  assert.equal(M(db, 'd4').commissionTerms.amount, 12000);
+  noMoneyOnDeal(db, 'd4');
   const a = db.raw.all('audit');
   assert.equal(a.length, 1);
-  assert.deepEqual([a[0].via, a[0].by, a[0].collection, a[0].docId, a[0].undone], ['app', 'admin@x.com', 'deals', 'd4', false]);
-  assert.deepEqual(a[0].before, { commissionTerms: null, commission: null });
+  assert.deepEqual([a[0].via, a[0].by, a[0].collection, a[0].docId, a[0].undone, a[0].moneyRedacted, a[0].before], ['app', 'admin@x.com', 'deal_money', 'd4', false, true, null]);
+  assert.deepEqual(sideOf(db, a[0]).before, { commissionTerms: null, commission: null });
 
   const c = await forecast.http({ httpMethod: 'POST', body: JSON.stringify({ kind: 'forecast', dealId: 'd4', terms: null }) }, as('admin'));
   assert.equal(c.statusCode, 200);
-  const cleared = db.raw.read('deals', 'd4');
+  const cleared = M(db, 'd4');
   assert.equal(cleared.commissionTerms, null);
   assert.equal(cleared.commission, '', 'the text that was their display form goes with them');
   assert.equal(db.raw.all('audit').length, 2);
   // A text Lou wrote himself stays when the terms are cleared.
   await forecast.http({ httpMethod: 'POST', body: JSON.stringify({ dealId: 'd3', terms: null }) }, as('admin'));
-  assert.equal(db.raw.read('deals', 'd3').commission, 'about 30K shekels');
+  assert.equal(M(db, 'd3').commission, 'about 30K shekels');
   assert.equal((await forecast.http({ httpMethod: 'PUT' }, as('admin'))).statusCode, 405);
 });

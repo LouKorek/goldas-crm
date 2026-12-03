@@ -10,8 +10,11 @@
 //    come back; when none does, she says so and offers to open the deal. The
 //    write goes through wa-agent's own `update` (the whole payments list of
 //    the deal), so it is audited like any edit and undo_last restores the list.
+// The payments live on deal_money/{dealId}, not on the deal (lib/deal-money.js):
+// every read here merges them back, for an admin only.
 const { can, israelDate, cleanPayment, paymentRows, financeTotals, filterPayments, cashFlow, describePayment, paymentsOf,
   paymentStatus, paidSoFar, currenciesIn, CURRENCIES, PAYER_KINDS } = require('@goldas/domain');
+const { withMoney } = require('./deal-money.js');
 
 const APP = 'https://goldas-crm.netlify.app';
 const MAX_ROWS = 100;
@@ -85,13 +88,13 @@ const STATUS_FILTER = {
  */
 function financeTools({ db, identity = {}, role, update }) {
   const need = () => { if (!can(role, 'money')) throw new Error(`${identity.name || 'the writer'} is a ${role || 'viewer'}; money is for admins only`); };
-  const liveDeals = async () => (await db.collection('deals').get()).docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => !d.deletedAt);
+  const liveDeals = async () => withMoney(db, (await db.collection('deals').get()).docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => !d.deletedAt), role);
 
   async function findDeal({ dealId, player, club }) {
     if (dealId) {
       const s = await db.collection('deals').doc(String(dealId)).get();
       if (!s.exists || s.data().deletedAt) throw new Error('deal not found');
-      return { deal: { id: s.id, ...s.data() } };
+      return { deal: await withMoney(db, { id: s.id, ...s.data() }, role) };
     }
     if (!player && !club) throw new Error('pass dealId, or the player and/or the club of the deal');
     const fit = (await liveDeals()).filter((d) => (!player || has(d.playerName, player)) && (!club || has(d.clubName, club)));

@@ -15,7 +15,7 @@
 // money fields of a deal (fee, salary, commission, payments) and any column
 // typed money. A non-admin's default columns leave them out.
 const { buildWorkbook, workbookFileName, workbookText, workbookDate, XLSX_MIME, playerName, paymentRows, israelDate, parseMoney,
-  DEAL_STAGE_LABELS, CURRENCIES } = require('@goldas/domain');
+  DEAL_STAGE_LABELS, CURRENCIES, mergeDealMoney, stripDealMoney } = require('@goldas/domain');
 const langs = require('./golda-langs.js');
 
 const { LANGS } = langs;
@@ -154,11 +154,22 @@ function shown(source, key, v, lang) {
   return v;
 }
 
-/** The records of a source as rows of plain fields (with the computed ones: a player's name and age, a match's players). */
-async function readSource(db, source, { today, now }) {
+/** A deal's money is on deal_money/{id}: put on the deals for a reader with money (deal_money unread otherwise). */
+async function withDealMoney(db, deals, money) {
+  if (!money) return deals.map(stripDealMoney);
+  const byId = await require('./deal-money.js').loadMoney(db);
+  return mergeDealMoney(deals, new Map([...byId].map(([id, m]) => [id, plain(m)])));
+}
+
+/**
+ * The records of a source as rows of plain fields (with the computed ones: a player's name and age, a match's players).
+ * money: the reader may see money (the payments source, a deal's fee, salary and commission).
+ */
+async function readSource(db, source, { today, now, money = false }) {
   const cfg = SOURCE[source];
   if (source === 'payments') {
-    const deals = (await db.collection('deals').get()).docs.map((d) => ({ id: d.id, ...plain(d.data()) })).filter((d) => !d.deletedAt);
+    if (!money) return [];
+    const deals = await withDealMoney(db, (await db.collection('deals').get()).docs.map((d) => ({ id: d.id, ...plain(d.data()) })).filter((d) => !d.deletedAt), true);
     return paymentRows(deals, now).map((r) => ({
       id: `${r.dealId}/${r.payment.id}`, dealId: r.dealId, player: r.playerName, club: r.clubName, label: r.payment.label || '',
       dueDate: r.payment.dueDate, currency: r.payment.currency, payer: r.payment.payer?.name || '', paidAt: r.payment.paidAt || '',
@@ -167,8 +178,9 @@ async function readSource(db, source, { today, now }) {
       daysLate: r.daysLate, dealNotRelevant: r.excluded,
     }));
   }
-  const docs = (await db.collection(cfg.col).get()).docs.map((d) => ({ id: d.id, ...plain(d.data()) }))
+  const read = (await db.collection(cfg.col).get()).docs.map((d) => ({ id: d.id, ...plain(d.data()) }))
     .filter((d) => !d.deletedAt && (!cfg.keep || cfg.keep(d)));
+  const docs = cfg.col === 'deals' ? await withDealMoney(db, read, money) : read;
   const names = source === 'matches'
     ? new Map((await db.collection('players').get()).docs.map((d) => [d.id, playerName(d.data())]))
     : null;
@@ -342,7 +354,7 @@ function tools({ db, identity = {}, role, can, state, lang: writerLang = 'he' } 
       if (byMoney.length) throw noMoney([...new Set(byMoney)].join(', '));
     }
 
-    let rows = await readSource(db, source, ctx);
+    let rows = await readSource(db, source, { ...ctx, money });
     const { _internal: { matches } } = require('./wa-agent.js');
     for (const w of where) rows = rows.filter((r) => matches(r[w.field], w.op, w.value));
     if (rows.length > MAX_ROWS) {

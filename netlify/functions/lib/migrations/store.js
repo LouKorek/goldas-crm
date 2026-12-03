@@ -6,7 +6,25 @@
 //   store.set(col, id, data, merge)  → queued write
 //   store.flush()                    → commit queued writes (batches of 400)
 //   store.now()                      → ISO timestamp used in records
+//   store.deleteField()              → a value that removes its field when written with merge
+//                                      (FieldValue.delete() on Firestore; nested in a map, it removes that key)
+// A write with merge merges maps the way Firestore does: nested maps key by key, arrays and other values whole.
 const BATCH = 400;
+const DELETE = Object.freeze({ __deleteField: true });
+const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && v !== DELETE;
+
+/** Firestore's set(data, { merge: true }) on plain data: maps merged key by key; DELETE removes a key. */
+function mergeInto(base, patch) {
+  const out = isMap(base) ? { ...base } : {};
+  for (const [k, v] of Object.entries(patch || {})) {
+    if (v === DELETE) delete out[k];
+    else if (isMap(v)) out[k] = mergeInto(out[k], v);
+    else out[k] = v;
+  }
+  return out;
+}
+/** set(data) without merge: DELETE is not a value, so a key holding it is left out. */
+const withoutDeletes = (data) => Object.fromEntries(Object.entries(data || {}).filter(([, v]) => v !== DELETE).map(([k, v]) => [k, isMap(v) ? withoutDeletes(v) : v]));
 
 function firestoreStore(db, admin) {
   const queue = [];
@@ -36,6 +54,7 @@ function firestoreStore(db, admin) {
     },
     now: () => new Date().toISOString(),
     serverNow: () => (admin ? admin.firestore.Timestamp.now() : new Date().toISOString()),
+    deleteField: () => (admin ? admin.firestore.FieldValue.delete() : DELETE),
   };
 }
 
@@ -53,13 +72,14 @@ function memoryStore(data = {}) {
       const n = queue.length;
       for (const w of queue.splice(0)) {
         db[w.col] = db[w.col] || {};
-        db[w.col][w.id] = w.merge ? { ...(db[w.col][w.id] || {}), ...w.data } : { ...w.data };
+        db[w.col][w.id] = JSON.parse(JSON.stringify(w.merge ? mergeInto(db[w.col][w.id], w.data) : withoutDeletes(w.data)));
       }
       return n;
     },
     now: () => '2026-10-12T12:00:00.000Z',
     serverNow: () => '2026-10-12T12:00:00.000Z',
+    deleteField: () => DELETE,
   };
 }
 
-module.exports = { firestoreStore, memoryStore, BATCH };
+module.exports = { firestoreStore, memoryStore, BATCH, DELETE };

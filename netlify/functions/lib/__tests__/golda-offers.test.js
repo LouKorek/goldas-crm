@@ -441,13 +441,16 @@ test('offer_open: one batch (deal, note, mail link, tasks), every write with its
   assert.deepEqual(r.counts, { deals: 1, notes: 1, mailLinks: 1, tasks: 1 });
   assert.equal(t2.state.pending.offer, undefined, 'the pending draft is cleared');
 
-  const deal = db.raw.read('deals', r.dealId);
+  const onDeal = db.raw.read('deals', r.dealId);
+  assert.equal(domain.hasDealMoney(onDeal), false, 'the salary is on deal_money, never on the deal');
+  const money = db.raw.read('deal_money', r.dealId);
+  const deal = domain.mergeOneDealMoney(onDeal, money);
   assert.equal(deal.playerId, 'p1');
   assert.equal(deal.clubId, 'c1');
   assert.equal(deal.stage, 'Negotiation');
   assert.equal(deal.salary, '8,000 EUR per month');
-  assert.ok(!('transferFee' in deal), 'a term the mail does not state stays empty');
-  assert.ok(!('commission' in deal) && !('payments' in deal), 'commission and payments are never written');
+  assert.ok(!('transferFee' in money), 'a term the mail does not state stays empty');
+  assert.ok(!('commission' in money) && !('payments' in money), 'commission and payments are never written');
   assert.equal(deal.source, 'golda');
   assert.equal(deal.owner, 'lou@x.com');
   assert.equal(deal.fromMail, 'g1');
@@ -469,9 +472,13 @@ test('offer_open: one batch (deal, note, mail link, tasks), every write with its
   assert.deepEqual(tasks[0].linkedPlayers, ['p1']);
 
   const rows = db.raw.all('audit');
-  assert.equal(rows.length, 4);
+  assert.equal(rows.length, 5);
   assert.ok(rows.every((x) => x.batch === 'offer_2' && x.via === 'golda' && x.actor === 'golda' && 'before' in x));
-  assert.deepEqual(rows.map((x) => [x.action, x.collection]), [['create', 'deals'], ['create', 'interactions'], ['update', 'mail_messages'], ['create', 'tasks']]);
+  assert.deepEqual(rows.map((x) => [x.action, x.collection]), [['create', 'deals'], ['update', 'deal_money'], ['create', 'interactions'], ['update', 'mail_messages'], ['create', 'tasks']]);
+  const moneyRow = rows.find((x) => x.collection === 'deal_money');
+  assert.deepEqual([moneyRow.fields, moneyRow.moneyRedacted, moneyRow.before, moneyRow.after], [['salary'], true, null, null], 'the row every role reads names the field only');
+  assert.ok(!JSON.stringify(rows).includes('8,000'), 'no amount in the audit rows');
+  assert.deepEqual(db.raw.read('deal_money_audit', moneyRow.id).after, { salary: '8,000 EUR per month' });
   const mailRow = rows.find((x) => x.collection === 'mail_messages');
   assert.deepEqual(mailRow.before, { override: null, dealIds: [], clubIds: ['c1'], offer: MAIL().offer }, 'a complete before');
 
@@ -481,8 +488,9 @@ test('offer_open: one batch (deal, note, mail link, tasks), every write with its
   // One undo, the whole change.
   const u = await toolsAt(db, 3).run('undo_last', {});
   assert.equal(u.undone, 'batch');
-  assert.equal(u.count, 4);
+  assert.equal(u.count, 5);
   assert.ok(db.raw.read('deals', r.dealId).deletedAt, 'the deal is in the recycle bin');
+  assert.equal(db.raw.read('deal_money', r.dealId).salary, undefined, 'its money row is undone with it');
   assert.equal(db.raw.all('interactions').length, 0, 'the note is gone');
   assert.ok(db.raw.all('tasks').every((x) => x.deletedAt), 'the task is in the recycle bin');
   const back = db.raw.read('mail_messages', 'g1');
@@ -502,16 +510,19 @@ test('offer_open in update mode: the open deal is updated (stage through the sta
   const after = db.raw.read('deals', 'd1');
   assert.equal(after.stage, 'Negotiation');
   assert.equal(after.history.length, 1);
-  assert.equal(after.salary, '8,000 EUR per month');
-  assert.equal(after.transferFee, '€250k');
+  assert.equal(domain.hasDealMoney(after), false);
+  assert.equal(db.raw.read('deal_money', 'd1').salary, '8,000 EUR per month');
+  assert.equal(db.raw.read('deal_money', 'd1').transferFee, '€250k');
   assert.equal(after.notes, `First call in October.\n${DRAFT.notes}`);
   const row = db.raw.all('audit').find((x) => x.collection === 'deals');
-  assert.deepEqual(Object.keys(row.before).sort(), ['enteredStageAt', 'history', 'notes', 'salary', 'stage', 'transferFee']);
+  assert.deepEqual(Object.keys(row.before).sort(), ['enteredStageAt', 'history', 'notes', 'stage']);
+  const moneyRow = db.raw.all('audit').find((x) => x.collection === 'deal_money');
+  assert.deepEqual([moneyRow.fields.sort(), moneyRow.batch], [['salary', 'transferFee'], row.batch]);
   await toolsAt(db, 3).run('undo_last', {});
   const back = db.raw.read('deals', 'd1');
   for (const k of ['stage', 'notes', 'history', 'enteredStageAt', 'closedAt']) assert.deepEqual(back[k], d1[k], k);
-  assert.equal(back.salary, undefined, 'a field that was not there is removed again');
-  assert.equal(back.transferFee, undefined);
+  assert.equal(db.raw.read('deal_money', 'd1').salary, undefined, 'a field that was not there is removed again');
+  assert.equal(db.raw.read('deal_money', 'd1').transferFee, undefined);
   assert.equal(db.raw.read('mail_messages', 'g1').offer.state, 'new');
 });
 

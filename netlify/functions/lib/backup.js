@@ -15,6 +15,7 @@
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { admin, getDb } = require('./firestore.js');
+const dealMoney = require('./deal-money.js');
 
 const KEEP = 8;
 // Soft-deleted records (the recycle bin) are purged for good this many days
@@ -333,9 +334,14 @@ async function purgeRecycleBin(job, db = getDb()) {
     const snap = await db.collection(col).where('deletedAt', '!=', null).get().catch(() => null);
     if (!snap) continue;
     const old = snap.docs.filter((d) => { const t = d.data().deletedAt; const ms = t?.toMillis?.() || Date.parse(t) || 0; return ms && ms < cutoff; });
-    for (let i = 0; i < old.length; i += 400) {
+    // A deal purged for good takes its money document (deal_money/{id}) with it: two deletes a deal.
+    const step = col === 'deals' ? 200 : 400;
+    for (let i = 0; i < old.length; i += step) {
       const batch = db.batch();
-      old.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+      old.slice(i, i + step).forEach((d) => {
+        batch.delete(d.ref);
+        if (col === 'deals') batch.delete(db.collection(dealMoney.DEAL_MONEY).doc(d.id));
+      });
       await batch.commit();
     }
     purged += old.length;
@@ -407,8 +413,11 @@ async function restoreRecord({ backupId, path, by, db = getDb() }) {
   const range = async (x) => (text ? text.slice(x.s, x.e) : readRange(ref, x.s, x.e));
   const entry = index.find((x) => x.p === path);
   if (!entry) throw new Error(`${path} is not in this backup`);
+  // A deal comes back with its money: its deal_money row when the backup has one, and money a backup
+  // from before migration 011 kept on the deal goes there too (lib/deal-money.js splitBackupRows).
+  const moneyEntry = dealMoney.isDealRow(path) ? index.find((x) => x.p === `${dealMoney.DEAL_MONEY}/${path.split('/')[1]}`) : null;
   const own = await range(entry);
-  const rows = parseLines(own);
+  const rows = dealMoney.splitBackupRows([...parseLines(own), ...(moneyEntry ? parseLines(await range(moneyEntry)) : [])]);
   const fileIds = [...new Set([...own.matchAll(/"fileId":"([^"]+)"/g)].map((m) => m[1]))];
   let files = 0;
   for (const id of fileIds) {
@@ -471,8 +480,15 @@ async function restoreAll({ backupId = null, offsiteKey = null, by, job, event =
     pendingSystem = [];
   };
   let weight = 0;
-  const take = async (row) => {
-    if (!row || !row.p || !row.d) return;
+  // Money a backup from before migration 011 kept on a deal goes to deal_money once every row is written
+  // (the backup's own deal_money row wins, as in the migration): lib/deal-money.js backupMoneyWrites.
+  const legacyMoney = new Map();
+  const storedMoney = new Map();
+  const take = async (raw) => {
+    if (!raw || !raw.p || !raw.d) return;
+    const { row, money } = dealMoney.splitBackupRow(raw);
+    if (Object.keys(money).length) legacyMoney.set(row.p.split('/')[1], money);
+    if (dealMoney.isMoneyRow(row.p)) storedMoney.set(row.p.split('/')[1], new Set(Object.keys(row.d)));
     const col = row.p.split('/')[0];
     if (SKIP.has(col)) return;
     if (SYSTEM_COLLECTIONS.has(col)) { pendingSystem.push(row); if (pendingSystem.length >= 200) await flushSystem(); return; }
@@ -492,6 +508,9 @@ async function restoreAll({ backupId = null, offsiteKey = null, by, job, event =
     await eachLine(ref, snap.data(), take);
   }
   await flush(); await flushSystem();
+  const moneyWrites = dealMoney.backupMoneyWrites(legacyMoney, storedMoney);
+  for (const w of moneyWrites) await db.doc(w.p).set(revive(w.d, db), { merge: w.merge });
+  if (moneyWrites.length) { written += moneyWrites.filter((w) => !w.merge).length; job.note(`${moneyWrites.length} deals' money from the deal rows put on deal_money`); }
   await audit(db, by, { collection: '*', docId: backupId || offsiteKey, docName: 'כל המערכת', summary: `שחזור מלא מגיבוי ${source}: ${written} מסמכים נכתבו, ${kept} רשומות מערכת נשארו כמו שהן`, backupId: backupId || null, offsiteKey: offsiteKey || null, before });
   return { source, written, kept, counts, before };
 }

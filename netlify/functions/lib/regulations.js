@@ -476,6 +476,8 @@ function regulationTools({ db, role, can = () => false }) {
         if (openDeals.length === 1) [deal] = openDeals;
       }
       if (!player && !deal && !input.topic) throw new Error('pass playerId, dealId or a topic');
+      // Its payments and commission are on deal_money/{id}: read for a role with 'money' only.
+      if (deal) deal = await require('./deal-money.js').withMoney(db, deal, role);
       const club = deal ? await doc('clubs', deal.clubId) : null;
       const requirement = deal ? await doc('club_requirements', deal.requirementId) : null;
       const today = israelDate(now);

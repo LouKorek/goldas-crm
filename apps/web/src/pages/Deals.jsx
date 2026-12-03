@@ -6,8 +6,9 @@ import { listenDeals, openDeal, advanceDeal, checkTransition, reopenDeal, withPl
 import { listenInteractions, addInteraction, kindLabel } from 'data/interactions';
 import { fmtDate } from 'lib/constants';
 import { useRole, useCan } from 'lib/roleContext';
+import { useDealMoney } from 'lib/useDealMoney';
 import { t, tv, fmtDateTime, relDays, tl, getLang, unitFor } from 'lib/i18n';
-import { DEAL_STAGES, DEAL_STAGE_LABELS, CLOSED_STAGES, daysInStage, isStale, funnel, playerName, clubKey, hasLatePayment } from '@goldas/domain';
+import { DEAL_STAGES, DEAL_STAGE_LABELS, CLOSED_STAGES, daysInStage, isStale, funnel, playerName, clubKey, hasLatePayment, mergeDealMoney } from '@goldas/domain';
 import { DealPayments } from 'components/finance/PaymentBits';
 import RecordMail from 'components/mail/RecordMail';
 import TransferChecklist from 'components/deals/TransferChecklist';
@@ -221,7 +222,9 @@ export default function Deals() {
   const money = useCan('money');
   const [rawDeals, setDeals] = useState(null);
   const [players, setPlayers] = useState([]);
-  const deals = useMemo(() => withPlayerMarket(rawDeals, players), [rawDeals, players]);
+  // The money (payments, commission terms) comes from deal_money, for an admin only.
+  const moneyById = useDealMoney(money);
+  const deals = useMemo(() => withPlayerMarket(mergeDealMoney(rawDeals, moneyById), players), [rawDeals, moneyById, players]);
   const [clubs, setClubs] = useState([]);
   const [requirements, setRequirements] = useState([]);
   const [open, setOpen] = useState(null);

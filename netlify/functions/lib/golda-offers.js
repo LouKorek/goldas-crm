@@ -58,10 +58,11 @@
 // scaffold's stub did (signalFor null, the lists [], offerCard {}, http 404).
 // The tests switch the runtime part off and on with _internal.flags.on.
 const { can, offerSignal, mentionsAmount, cutQuoted, OFFER_LIMITS, playerName, stageOfPlayer, categoryFromPlayer, israelDate, clubKey,
-  CATEGORIES, DEAL_STAGES, isDealStage, isClosedStage, canTransition, applyTransition, dealSchema } = require('@goldas/domain');
+  CATEGORIES, DEAL_STAGES, isDealStage, isClosedStage, canTransition, applyTransition, dealSchema, splitDealMoney } = require('@goldas/domain');
 const store = require('./mail-store.js');
 const gmailAuth = require('./gmail-auth.js');
 const taps = require('./golda-taps.js');
+const dealMoney = require('./deal-money.js');
 
 const OFFERS_READY = true;
 const flags = { on: OFFERS_READY };
@@ -425,7 +426,9 @@ function tools(ctx) {
   const read = async (col, id) => {
     if (!id || !ID.test(String(id))) return null;
     const s = await db.collection(col).doc(String(id)).get();
-    return s.exists && live(s.data()) ? { id: s.id, ...s.data() } : null;
+    if (!s.exists || !live(s.data())) return null;
+    // A deal's transfer fee and salary live on deal_money/{id} (offers are for a role with 'money' only).
+    return col === 'deals' ? dealMoney.withMoney(db, { id: s.id, ...s.data() }, role) : { id: s.id, ...s.data() };
   };
   let clubsCache = null;
   const clubByName = async (name) => {
@@ -443,8 +446,8 @@ function tools(ctx) {
   };
   const sameClub = (deal, clubId, clubName) => (clubId && deal.clubId === clubId) || (clubKey(deal.clubName) && clubKey(deal.clubName) === clubKey(clubName));
   /** The open deals of a player with a club. */
-  const openDeals = async (playerIds, clubId, clubName) => rows(await db.collection('deals').get())
-    .filter((d) => live(d) && !d.closedAt && !isClosedStage(d.stage) && playerIds.includes(d.playerId) && sameClub(d, clubId, clubName));
+  const openDeals = async (playerIds, clubId, clubName) => dealMoney.withMoney(db, rows(await db.collection('deals').get())
+    .filter((d) => live(d) && !d.closedAt && !isClosedStage(d.stage) && playerIds.includes(d.playerId) && sameClub(d, clubId, clubName)), role);
 
   /** The pending offer draft, or null; an expired one is deleted. */
   function pendingOffer() {
@@ -691,10 +694,16 @@ function tools(ctx) {
       // Only what changes: undo turns a null "before" into a removed field, so an unchanged null (closedAt) stays out.
       patch = Object.fromEntries(Object.entries(patch).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(deal[k])));
       const before = Object.fromEntries(Object.keys(patch).map((k) => [k, deal[k] === undefined ? null : deal[k]]));
-      if (Object.keys(patch).length) {
+      // The transfer fee and the salary go to deal_money/{id}, with their own audit row in the same batch.
+      const { rest, money } = splitDealMoney(patch);
+      if (Object.keys(rest).length) {
         const s = stamp();
-        await ref.update({ ...patch, updatedAt: s, lastEditedAt: s, lastEditedBy: by, lastEditedByName: byName });
-        await ctx.audit({ action: 'update', collection: 'deals', docId: deal.id, before, after: patch }, batch);
+        await ref.update({ ...rest, updatedAt: s, lastEditedAt: s, lastEditedBy: by, lastEditedByName: byName });
+        const { rest: restBefore } = splitDealMoney(before);
+        await ctx.audit({ action: 'update', collection: 'deals', docId: deal.id, before: restBefore, after: rest }, batch);
+      }
+      if (Object.keys(money).length) {
+        await dealMoney.writeDealMoney(db, deal.id, money, { admin, by, byName, audit: ctx.audit, batch, name: deal.playerName || '', summary: 'Offer from mail' });
       }
       dealId = deal.id;
     } else {
@@ -702,8 +711,12 @@ function tools(ctx) {
         ...(draft.clubId ? { clubId: draft.clubId } : {}), clubName: draft.clubName, ...(draft.transferFee ? { transferFee: draft.transferFee } : {}),
         ...(draft.salary ? { salary: draft.salary } : {}), ...(draft.notes ? { notes: draft.notes } : {}), owner: by, fromMail: draft.gmailId, enteredStageAt: iso };
       const s = stamp();
-      const ref = await db.collection('deals').add({ ...d, deletedAt: null, createdAt: s, updatedAt: s, lastEditedAt: s, createdBy: by, lastEditedBy: by, lastEditedByName: byName });
-      await ctx.audit({ action: 'create', collection: 'deals', docId: ref.id, before: null, after: d }, batch);
+      const { rest, money } = splitDealMoney(d);
+      const ref = await db.collection('deals').add({ ...rest, deletedAt: null, createdAt: s, updatedAt: s, lastEditedAt: s, createdBy: by, lastEditedBy: by, lastEditedByName: byName });
+      await ctx.audit({ action: 'create', collection: 'deals', docId: ref.id, before: null, after: rest }, batch);
+      if (Object.keys(money).length) {
+        await dealMoney.writeDealMoney(db, ref.id, money, { admin, by, byName, audit: ctx.audit, batch, name: d.playerName || '', summary: 'Offer from mail' });
+      }
       dealId = ref.id;
     }
 

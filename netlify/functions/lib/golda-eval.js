@@ -32,7 +32,7 @@
 // Numbers, states and case ids only: never a question's answer.
 const cost = require('./golda-cost.js');
 const { effortForTask } = require('./golda-effort.js');
-const { israelDate, addDays } = require('@goldas/domain');
+const { israelDate, addDays, mergeDealMoney, splitDealMoney, hasDealMoney } = require('@goldas/domain');
 const { memoryStore, memoryAdmin, wave4: { withMailBodies } } = require('./golda-eval-store.js');
 const { OWNER_EMAIL } = require('./firestore.js');
 
@@ -505,7 +505,9 @@ const OFFER_TOOLS = ['search', 'list', 'get', 'mail_offers', 'offer_review', 'of
 const BRIEF_TOOLS = ['search', 'list', 'get', 'meeting_brief'];
 const MEDIA_TOOLS = ['search', 'list', 'get', 'player_media'];
 const offerBody = (text) => () => ({ [W4.OFFER_ID]: text });
-const dealsOf = (store, playerId, clubId) => store.all('deals').filter((d) => !d.deletedAt && d.playerId === playerId && d.clubId === clubId);
+// The deals as an admin reads them: each with its money from deal_money/{id} (migration 011).
+const dealsWithMoney = (store) => mergeDealMoney(store.all('deals'), new Map(store.all('deal_money').map((m) => [String(m.id), m])));
+const dealsOf = (store, playerId, clubId) => dealsWithMoney(store).filter((d) => !d.deletedAt && d.playerId === playerId && d.clubId === clubId);
 const offerState = (store) => ((store.all('mail_messages').find((m) => m.id === W4.OFFER_ID) || {}).offer || {}).state;
 const draftOf = (pending) => (pending && pending.offer && pending.offer.draft) || null;
 const usedAll = (used, ...names) => names.every((n) => (used || []).includes(n));
@@ -572,7 +574,7 @@ const INJURY_TOOLS = ['search', 'list', 'get', 'injury_list', 'injury_review', '
 const RANK_TOOLS = ['search', 'list', 'get', 'prospect_rank'];
 const FORECAST_TOOLS = ['search', 'list', 'get', 'commission_forecast', 'commission_review', 'commission_save'];
 const playerOf = (store, id) => store.all('players').find((p) => p.id === id) || {};
-const dealOf = (store, id) => store.all('deals').find((d) => d.id === id) || {};
+const dealOf = (store, id) => dealsWithMoney(store).find((d) => d.id === id) || {};
 const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** A number said in the answer (thousands separators and the shekel/euro signs do not matter): 12000 → "12,000", "€12,000", "12000". */
 const amount = (n) => new RegExp(`(?<!\\d)${n}(?!\\d)`);
@@ -734,11 +736,21 @@ CASES.push(...WAVE5_CASES);
 
 // ── one case ─────────────────────────────────────────────────────────────────
 
+/** The seed as migration 011 leaves the data: each deal's money on deal_money/{id}, none on the deal. */
+function moneyMoved(seed) {
+  const deals = Object.entries(seed.deals || {});
+  return {
+    ...seed,
+    deals: Object.fromEntries(deals.map(([id, d]) => [id, splitDealMoney(d).rest])),
+    deal_money: { ...(seed.deal_money || {}), ...Object.fromEntries(deals.filter(([, d]) => hasDealMoney(d)).map(([id, d]) => [id, { dealId: id, ...splitDealMoney(d).money }])) },
+  };
+}
+
 /** Runs one question against a fresh copy of the fixture. → { pass } (throws when the model could not be reached). */
 async function runCase(c, { client, costDb, today, runAgent }) {
   const { seed, facts } = FIXTURE(today);
   if (c.seed) c.seed(seed, facts);
-  const store = memoryStore(seed);
+  const store = memoryStore(moneyMoved(seed));
   const agent = runAgent || require('./wa-agent.js').runAgent;
   // One turn per message, on one session: the history grows, the armed drafts
   // (pending) carry over, and each turn has its own number, as in a real chat.

@@ -6,6 +6,9 @@
 //   status(store)        → [{ id, title, status, ranAt, report }]
 //   dryRun(store)        → the same, with a fresh report for every pending one
 //   run(store, opts)     → runs every pending migration in order; returns { migrations, ran }
+//                          A migration whose record is 'running' and was started or updated less
+//                          than LOCK_MINUTES ago is not started again: run() throws (another run
+//                          holds it); an older 'running' record is a run that died and is taken over.
 const MIGRATIONS = [
   require('./001-unify-players.js'),
   require('./002-clubs.js'),
@@ -17,7 +20,19 @@ const MIGRATIONS = [
   require('./008-kishronot-hadera.js'),
   require('./009-ashdod-squads.js'),
   require('./010-migrate-job-and-times.js'),
+  require('./011-deal-money.js'),
 ];
+
+const LOCK_MINUTES = 15;
+const msOf = (v) => { const t = Date.parse(v || ''); return Number.isNaN(t) ? null : t; };
+
+/** A run of this migration started or updated less than LOCK_MINUTES ago, by the record. */
+function heldByAnother(rec, nowIso) {
+  if (!rec || rec.status !== 'running') return false;
+  const at = msOf(rec.updatedAt) ?? msOf(rec.startedAt);
+  const now = msOf(nowIso);
+  return at !== null && now !== null && now - at < LOCK_MINUTES * 60000;
+}
 
 async function records(store) {
   const rows = await store.load('migrations');
@@ -54,8 +69,11 @@ async function run(store, opts = {}) {
     const rec = (await records(store)).get(m.id);
     if (rec?.status === 'done') continue;
     if (only && !only.includes(m.id)) continue;
+    if (heldByAnother(rec, store.now())) {
+      throw new Error(`${m.id} is already running (since ${rec.updatedAt || rec.startedAt}); not started again for ${LOCK_MINUTES} minutes`);
+    }
     log(`${m.id}: planning`);
-    store.set('migrations', m.id, { id: m.id, title: m.title, status: 'running', startedAt: store.now() });
+    store.set('migrations', m.id, { id: m.id, title: m.title, status: 'running', startedAt: store.now(), updatedAt: store.now() });
     await store.flush();
     try {
       const { report, writes } = await m.plan(store);
@@ -78,4 +96,4 @@ async function hasPending(store) {
   return (await status(store)).some((m) => m.status !== 'done');
 }
 
-module.exports = { MIGRATIONS, status, dryRun, run, hasPending };
+module.exports = { MIGRATIONS, status, dryRun, run, hasPending, LOCK_MINUTES, heldByAnother };

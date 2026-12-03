@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import {
-  paymentRows, financeTotals, cashFlow, currenciesIn, filterPayments, addMonths, formatMoney, israelDate, PAYMENT_FILTERS,
+  paymentRows, financeTotals, cashFlow, currenciesIn, filterPayments, addMonths, formatMoney, israelDate, PAYMENT_FILTERS, mergeDealMoney,
 } from '@goldas/domain';
 import { listenDeals } from 'data/deals';
 import { useCan } from 'lib/roleContext';
+import { useDealMoney } from 'lib/useDealMoney';
 import { fmtDate } from 'lib/constants';
 import { t, getLang, fmtMonth } from 'lib/i18n';
 import { MultiLine, PALETTE } from 'lib/charts/Charts';
@@ -13,8 +14,9 @@ import { PayStatus, rowMoney } from 'components/finance/PaymentBits';
 
 // Finance (admin only): what is expected this month, what is late, what came
 // in this year, the cash flow by month and every payment on every deal. The
-// numbers come from engines/finance.ts; payments live on the deal record and
-// are added from the deal's dialog on the Deals board.
+// numbers come from engines/finance.ts; payments live in the deal's money
+// document (deal_money, lib/useDealMoney.js) and are added from the deal's
+// dialog on the Deals board.
 
 const MONTHS_BACK = 3;
 const MONTHS_AHEAD = 6;
@@ -58,7 +60,10 @@ function Kpi({ label, value, sub, tone }) {
 export default function Finance() {
   const money = useCan('money');
   const navigate = useNavigate();
-  const [deals, setDeals] = useState(null);
+  const [dealRows, setDeals] = useState(null);
+  const moneyById = useDealMoney(money);
+  // The payments are in deal_money: the page waits for them before it counts anything.
+  const deals = useMemo(() => (dealRows && moneyById ? mergeDealMoney(dealRows, moneyById) : null), [dealRows, moneyById]);
   const [currency, setCurrency] = useState('');
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState({ field: 'dueDate', dir: 'asc' });

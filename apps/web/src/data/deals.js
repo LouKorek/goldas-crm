@@ -1,7 +1,7 @@
 // A deal is one candidate (or player) against one club. The stage machine
 // lives in the domain package (engines/deals.ts); this file does the writes.
 import { listenCollection, addDoc_, updateDoc_, PATHS, currentUserMeta } from 'lib/db';
-import { clubKey, isDealStage, playerName, canTransition, applyTransition, categoryFromPlayer, cleanPayment, paymentsOf, israelDate } from '@goldas/domain';
+import { clubKey, isDealStage, playerName, canTransition, applyTransition, categoryFromPlayer, can, stripDealMoney } from '@goldas/domain';
 import { addInteraction } from './interactions';
 
 /**
@@ -19,11 +19,18 @@ export const withPlayerMarket = (deals, players) => {
   });
 };
 
+/**
+ * The deals, without their money: it lives in deal_money/{id} (data/dealMoney.js),
+ * which a screen that shows it merges in (lib/useDealMoney.js). Money a deal still
+ * carries from before migration 011 is dropped here for a role without 'money'
+ * and kept for an admin (mergeDealMoney's fallback).
+ */
 export const listenDeals = (filter, callback) => {
   const { playerId, clubId, clubName, open } = filter || {};
   const key = clubName ? clubKey(clubName) : '';
+  const money = can(currentUserMeta().role, 'money');
   return listenCollection(PATHS.DEALS, (rows) => {
-    callback(rows.filter((d) =>
+    callback((money ? rows : rows.map(stripDealMoney)).filter((d) =>
       (!playerId || d.playerId === playerId) &&
       (!clubId || d.clubId === clubId) &&
       (!key || d.clubKey === key) &&
@@ -33,16 +40,23 @@ export const listenDeals = (filter, callback) => {
 
 const entry = (stage, by, note = '') => ({ stage, at: new Date().toISOString(), by, note });
 
+// The player's transfer fee and salary are a deal's money (isDealMoneyField):
+// they go to deal_money/{id}, and only for a role with 'money'.
 export const openDeal = async (player, club, stage, extra = {}) => {
-  const { email } = currentUserMeta();
+  const { email, role } = currentUserMeta();
   const st = isDealStage(stage) ? stage : (isDealStage(player.status) ? player.status : 'Not Contacted');
-  const ref = await addDoc_(PATHS.DEALS, {
+  const ref = await addDoc_(PATHS.DEALS, stripDealMoney({
     playerId: player.id, playerName: playerName(player), category: categoryFromPlayer(player),
     clubId: club.clubId || club.id || '', clubName: club.clubName || club.name || '', clubKey: clubKey(club.clubName || club.name),
     stage: st, history: [entry(st, email, 'נפתח')], enteredStageAt: new Date().toISOString(),
-    transferFee: player.transferFee || '', salary: player.salary || '', owner: email, source: 'manual', closedAt: null,
+    owner: email, source: 'manual', closedAt: null,
     requirementId: extra.requirementId || '', ...extra,
-  });
+  }));
+  if (can(role, 'money')) {
+    const { openDealMoney } = await import('data/dealMoney');
+    await openDealMoney(ref.id, { transferFee: player.transferFee || '', salary: player.salary || '' }, `${playerName(player)} ↔ ${club.clubName || club.name || ''}`)
+      .catch((e) => console.warn('deal money write failed:', e?.message));
+  }
   addInteraction({ kind: 'system', playerId: player.id, dealId: ref.id, clubId: club.clubId || club.id || '', text: `עסקה נפתחה מול ${club.clubName || club.name}`, by: email });
   return ref;
 };
@@ -78,44 +92,21 @@ export const syncDealsForPlayer = async (player, status) => {
   const { db } = await import('lib/firebase');
   const snap = await getDocs(query(collection(db, PATHS.DEALS), where('playerId', '==', player.id)));
   await Promise.all(snap.docs.map((d) => {
-    const deal = { id: d.id, ...d.data() };
+    const deal = stripDealMoney({ id: d.id, ...d.data() });
     if (deal.closedAt || deal.deletedAt) return null;
     return advanceDeal(deal, status, 'עודכן מסטטוס המועמד', { confirmed: true });
   }));
 };
 
 // ── Payments (admin only: the screens check can(role, 'money') first) ──
-// Every write replaces the deal's payments array through the audited
-// updateDoc_, so the audit log keeps the before / after of each change.
-
-const savePayments = (deal, payments) => updateDoc_(PATHS.DEALS, deal.id, { payments });
-
-const cleanOrThrow = (raw, by) => {
-  const r = cleanPayment(raw, { by });
-  if (!r.ok) throw new Error(r.errors.join('; '));
-  return r.payment;
-};
-
-export const addPayment = (deal, raw) => {
-  const { email } = currentUserMeta();
-  const p = cleanOrThrow({ ...raw, id: '' }, email);
-  return savePayments(deal, [...paymentsOf(deal), p]);
-};
-
-export const updatePayment = (deal, id, patch) => {
-  const list = paymentsOf(deal);
-  const cur = list.find((p) => p.id === id);
-  if (!cur) throw new Error('payment not found');
-  const next = cleanOrThrow({ ...cur, ...patch, id }, cur.createdBy);
-  return savePayments(deal, list.map((p) => (p.id === id ? next : p)));
-};
-
-export const deletePayment = (deal, id) =>
-  savePayments(deal, paymentsOf(deal).filter((p) => p.id !== id));
-
+// A deal's payments are its money: they live in deal_money/{id} and are written
+// by data/dealMoney.js (audited, field names only), loaded only when called.
+const money = () => import('data/dealMoney');
+export const addPayment = async (deal, raw) => (await money()).addPayment(deal, raw);
+export const updatePayment = async (deal, id, patch) => (await money()).updatePayment(deal, id, patch);
+export const deletePayment = async (deal, id) => (await money()).deletePayment(deal, id);
 /** Mark a payment paid on `paidAt` (default today, Israel). An amount below the total makes it partial. */
-export const markPaid = (deal, id, { paidAt, amount } = {}) =>
-  updatePayment(deal, id, { paidAt: paidAt || israelDate(new Date()), paidAmount: amount ?? null });
+export const markPaid = async (deal, id, opts) => (await money()).markPaid(deal, id, opts);
 
 // ── The international transfer checklist (FIFA wave, package D) ──
 // Saved on the deal itself (deal.transferChecklist) through the audited

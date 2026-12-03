@@ -15,7 +15,7 @@ const { model: MODEL } = require('./golda-effort.js').effortForTask('chat');
 const cost = require('./golda-cost.js');
 const { OWNER_EMAIL } = require('./firestore.js');
 const { stageFromStatus, stageOfPlayer, categoryFromPlayer, playerName, LEGACY_PIPELINE_COLLECTIONS, can, canTransition, applyTransition, isDealStage,
-  computeAlerts, mergeSettings, topMatches, explainMatch, israelDate, cleanKnows, isDealMoneyField } = require('@goldas/domain');
+  computeAlerts, mergeSettings, topMatches, explainMatch, israelDate, cleanKnows, isDealMoneyField, splitDealMoney, stripDealMoney } = require('@goldas/domain');
 const { internalHeaders } = require('./auth.js');
 const { loadMemories, memorySection, memoryTools } = require('./golda-memory.js');
 const { insightTools } = require('./golda-insights.js');
@@ -57,6 +57,8 @@ const { pdfText } = require('./fifa-library.js');
 const { reviewTools, reviewSection, approvedRules, rulesSection, PROMPT_RULES_TOOL_DEF } = require('./golda-review.js');
 const { checkDraft } = require('./golda-factcheck.js');
 const { rtlScores } = require('./golda-graphic.js');
+// A deal's money lives in deal_money/{dealId}, read and written only for a role with 'money' (lib/deal-money.js).
+const dealMoney = require('./deal-money.js');
 
 // Since the model unification every person lives in `players` with a stage
 // and a category. Golda keeps speaking in the old collection names (the
@@ -115,13 +117,16 @@ const ALL = { ...COLLECTIONS, ...READ_ONLY };
 // Written by wave 3's own tools (lib/golda-work.js) through audit(); undo_last may put
 // them back, but the generic tools (search, list, get, create, update, delete) never reach them.
 // Wave 4: mail_messages, so the mail link offer_open writes is undone with the deal it opened.
-const UNDO_ONLY = new Set(['interactions', 'golda_projects', 'mail_messages']);
+// deal_money: a deal's money (lib/deal-money.js); its rows carry field names only, the values are in deal_money_audit.
+const UNDO_ONLY = new Set(['interactions', 'golda_projects', 'mail_messages', 'deal_money']);
 const FILE_FIELDS = ['contractFiles', 'passportFiles', 'reprFiles', 'photoFiles'];
 // Fields a tool may never set directly; the server owns them.
 const PROTECTED = ['createdAt', 'createdBy', 'updatedAt', 'lastEditedAt', 'lastEditedBy', 'lastEditedByName', 'id',
   'calendarEventId', 'calendarLink', 'guests', 'meetUrl', 'recurring'];   // the last five belong to the Google calendar
 
 const MAIN_TOPIC = 'מערכת';
+// A deal's name on an audit row of its money (the row carries no values to name it by).
+const dealName = (d = {}) => [d.playerName, d.clubName].filter(Boolean).join(' ↔ ');
 
 const norm = (s) => String(s ?? '').toLowerCase().normalize('NFKD').replace(/[֑-ׇ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
@@ -675,7 +680,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
   const audit = (entry, batch) => {
     const b = batch || entry.batch;
     return db.collection('audit').add({
-      ...entry, fields: Object.keys(entry.after || entry.before || {}).slice(0, 50),
+      ...entry, fields: (Array.isArray(entry.fields) ? entry.fields : Object.keys(entry.after || entry.before || {})).slice(0, 50),
       by: who.email, byName: who.name, via: 'golda', channel, actor: 'golda', onBehalfOf: identity.email || '',
       sender, phone: identity.phone || '', at: FieldValue.serverTimestamp(), undone: false,
       ...(b ? { batch: String(b), batchSeq: ++batchSeq } : {}),
@@ -689,15 +694,18 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
   // Money is for admins only (can(role, 'money')): a deal read by anyone else comes without its payments, its
   // commission terms (wave 5) and the legacy money texts (commission, transferFee, salary), and they write none of them.
   const money = can(role, 'money');
-  const dealMoney = (col, k) => isDealMoneyField(physical(col), k);
+  const isMoneyKey = (col, k) => isDealMoneyField(physical(col), k);
   const clean = (data, col = '') => {
     const o = { ...(data || {}) };
     for (const k of PROTECTED) delete o[k];
-    if (!money) { delete o.payments; delete o.commissionTerms; for (const k of Object.keys(o)) if (dealMoney(col, k)) delete o[k]; }
+    if (!money) { delete o.payments; delete o.commissionTerms; for (const k of Object.keys(o)) if (isMoneyKey(col, k)) delete o[k]; }
     return o;
   };
-  const moneyDropped = (col, data) => (money ? [] : Object.keys(data || {}).filter((k) => dealMoney(col, k)));
-  const noMoney = (col, d) => { if (!money && d && typeof d === 'object') for (const k of Object.keys(d)) if (dealMoney(col, k)) delete d[k]; return d; };
+  const moneyDropped = (col, data) => (money ? [] : Object.keys(data || {}).filter((k) => isMoneyKey(col, k)));
+  const noMoney = (col, d) => { if (!money && d && typeof d === 'object') for (const k of Object.keys(d)) if (isMoneyKey(col, k)) delete d[k]; return d; };
+  // The deal's money is on deal_money/{id}: an admin's read of deals gets it merged back; anyone else never reads it.
+  const isDeals = (col) => physical(col) === 'deals';
+  const moneyWho = () => ({ admin, by: who.email, byName: who.name });
   // pending: the drafts of wave 3 waiting for a yes (lib/golda-work.js), saved on the session by the worker.
   const state = { pendingDeletes: normalizePending(session), changed: false, outFiles: [], outLinks: [], outVoice: null,
     pending: { ...((session && session.pending) || {}) } };
@@ -724,6 +732,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
 
   async function list({ collection, where = [], fields, sortBy, desc, limit }) {
     let rows = (await docsOf(collection)).map((d) => noMoney(collection, { id: d.id, ...plain(d.data()) }));
+    if (money && isDeals(collection) && rows.length) rows = (await dealMoney.withMoney(db, rows, role)).map(plain);
     for (const w of where || []) rows = rows.filter((r) => matches(r[w.field], w.op, w.value));
     if (sortBy) {
       rows.sort((a, b) => {
@@ -804,7 +813,8 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
   async function get({ collection, id }) {
     const s = await readOk(collection).doc(id).get();
     if (!s.exists || !belongs(collection, s.data())) throw new Error('not found');
-    const d = noMoney(collection, plain(s.data()));
+    let d = noMoney(collection, plain(s.data()));
+    if (money && isDeals(collection)) { const { id: _id, ...merged } = plain(await dealMoney.withMoney(db, { id, ...d }, role)); d = merged; }
     for (const f of FILE_FIELDS) if (Array.isArray(d[f])) d[f] = d[f].map((r) => ({ name: r.name, uploadedAt: r.uploadedAt, type: r.type }));
     return { collection, id, ...d };
   }
@@ -837,9 +847,15 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     } else if (VIRTUAL[collection]) {
       d = { ...d, stage: stageFromStatus(d.status), category: VIRTUAL[collection].category, name: playerName(d), source: 'golda' };
     }
+    // A deal's money (an admin's) goes to deal_money/{id}, never on the deal: two rows of one change, undone together.
+    const split = isDeals(collection) ? splitDealMoney(d) : { rest: d, money: {} };
+    const withMoneyToo = money && Object.keys(split.money).length > 0;
+    d = split.rest;
     const ref = await colOk(collection).add({ ...d, deletedAt: null, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
       lastEditedAt: FieldValue.serverTimestamp(), createdBy: who.email, lastEditedBy: who.email, lastEditedByName: who.name });
-    await audit({ action: 'create', collection, docId: ref.id, before: null, after: d });
+    const batch = withMoneyToo ? `create_${ref.id}` : null;
+    await audit({ action: 'create', collection, docId: ref.id, before: null, after: d }, batch);
+    if (withMoneyToo) await dealMoney.writeDealMoney(db, ref.id, split.money, { ...moneyWho(), audit, batch, name: dealName(d) });
     state.changed = true;
     return { created: true, collection, id: ref.id, ...(dropped.length ? { notSaved: dropped, note: `Money on a deal is for admins only: ${dropped.join(', ')} was not saved. Say so, and that an admin can add it.` } : {}) };
   }
@@ -883,7 +899,12 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     }
     d = freeAgentRules(collection, withLeague(collection, d, before), before);
     if (collection === 'meetings') d = keepDuration(before, d);
-    if (!Object.keys(d).length) throw new Error('nothing to change');
+    // A deal's money (an admin's) is written to deal_money/{id}, never on the deal (lib/deal-money.js).
+    const split = isDeals(collection) ? splitDealMoney(d) : { rest: d, money: {} };
+    const moneyPatch = money ? split.money : {};
+    d = split.rest;
+    const hasMoney = Object.keys(moneyPatch).length > 0;
+    if (!Object.keys(d).length && !hasMoney) throw new Error('nothing to change');
     // Keep the unified fields in step with what Golda changed.
     if (VIRTUAL[collection] && collection !== 'players' && 'status' in d && d.status !== before.status) d.stage = stageFromStatus(d.status);
     if (VIRTUAL[collection] && ('fullName' in d || 'playerName' in d)) d.name = playerName({ ...before, ...d });
@@ -891,11 +912,16 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     // A dotted key ("playerStats.<id>") changes one entry of a map: its before is that entry.
     const at = (k) => k.split('.').reduce((o, part) => (o && typeof o === 'object' ? o[part] : undefined), before);
     for (const k of Object.keys(d)) prev[k] = at(k) === undefined ? null : plain(at(k));
-    await ref.update({ ...d, updatedAt: FieldValue.serverTimestamp(), lastEditedAt: FieldValue.serverTimestamp(),
-      lastEditedBy: who.email, lastEditedByName: who.name, ...(collection === 'tasks' && 'done' in d ? { completedAt: d.done ? new Date().toISOString() : null } : {}) });
-    await audit({ action: 'update', collection, docId: id, before: prev, after: d });
+    // The deal's fields and its money in one change: one batch id, so undo_last takes both back.
+    const batch = hasMoney && Object.keys(d).length ? `money_${id}_${Date.now()}` : null;
+    if (Object.keys(d).length) {
+      await ref.update({ ...d, updatedAt: FieldValue.serverTimestamp(), lastEditedAt: FieldValue.serverTimestamp(),
+        lastEditedBy: who.email, lastEditedByName: who.name, ...(collection === 'tasks' && 'done' in d ? { completedAt: d.done ? new Date().toISOString() : null } : {}) });
+      await audit({ action: 'update', collection, docId: id, before: prev, after: d }, batch);
+    }
+    const moneyWrite = hasMoney ? await dealMoney.writeDealMoney(db, id, moneyPatch, { ...moneyWho(), audit, batch, name: dealName(before) }) : null;
     state.changed = true;
-    return { updated: true, collection, id, before: prev, after: d, ...(effects ? { effects } : {}),
+    return { updated: true, collection, id, before: { ...prev, ...(moneyWrite ? moneyWrite.before : {}) }, after: { ...d, ...(moneyWrite ? moneyWrite.after : {}) }, ...(effects ? { effects } : {}),
       ...(dropped.length ? { notSaved: dropped, note: `Money on a deal is for admins only: ${dropped.join(', ')} was not saved. Say so, and that an admin can set it.` } : {}) };
   }
 
@@ -935,7 +961,8 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
       const ref = colOk(t.collection).doc(t.id);
       const snap = await ref.get();
       if (!snap.exists || !belongs(t.collection, snap.data())) { missing.push(t); continue; }
-      const before = plain(snap.data());
+      // A deal's money stays on deal_money/{id} (a soft delete never removes it), so the row keeps none of it.
+      const before = isDeals(t.collection) ? stripDealMoney(plain(snap.data())) : plain(snap.data());
       if (SOFT_DELETE.has(physical(t.collection))) {
         await ref.update({ deletedAt: FieldValue.serverTimestamp(), deletedBy: who.email, updatedAt: FieldValue.serverTimestamp() });
       } else {
@@ -1009,7 +1036,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
       const undone = [];
       for (const row of rows) {
         const e = row.data();
-        await reverse(e);
+        await reverse(e, row.id);
         await row.ref.update({ undone: true, undoneAt: FieldValue.serverTimestamp(), undoneBy: who.email });
         undone.push({ undone: e.action, collection: e.collection, id: e.docId });
       }
@@ -1017,7 +1044,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
       return { undone: 'batch', batch, count: undone.length, changes: undone };
     }
     const e = last.data();
-    await reverse(e);
+    await reverse(e, last.id);
     await last.ref.update({ undone: true, undoneAt: FieldValue.serverTimestamp(), undoneBy: who.email });
     state.changed = true;
     return { undone: e.action, collection: e.collection, id: e.docId, restored: e.before && typeof e.before === 'object' ? noMoney(e.collection, { ...e.before }) : e.before };
@@ -1025,7 +1052,31 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
 
   // Puts one audited write back. The wave 3 collections (a call note in interactions, a
   // project in golda_projects) are reachable here only, never through the generic tools.
-  async function reverse(e) {
+  // A deal's money: its row names fields only and the values come from deal_money_audit/{rowId}
+  // (lib/deal-money.js), for an admin; a row written before migration 011 may still hold them itself.
+  async function reverse(e, rowId) {
+    const refuse = () => { throw new Error(`this change includes a deal's money: only an admin can undo it (${sender} is a ${role})`); };
+    if (e.collection === dealMoney.DEAL_MONEY) {
+      if (!money) refuse();
+      await dealMoney.reverseMoneyAudit(db, e, rowId, moneyWho());
+      return;
+    }
+    // A change of a deal: its money goes back on deal_money/{id}, the rest on the deal. Money the change
+    // did not touch (an older row kept the whole before) is left as it is now, so anyone may undo the rest.
+    if (isDeals(e.collection) && e.action === 'update') {
+      const side = e.moneyRedacted ? await dealMoney.moneyAuditOf(db, rowId) : null;
+      if (e.moneyRedacted && !side) throw new Error('the money values of this change are missing; nothing was undone');
+      const before = e.moneyRedacted ? (side.before || {}) : splitDealMoney(e.before || {}).money;
+      const after = e.moneyRedacted ? (side.after || {}) : splitDealMoney(e.after || {}).money;
+      const changed = Object.keys(before).filter((k) => k in after);
+      if (changed.length) {
+        if (!money) refuse();
+        await dealMoney.restoreDealMoney(db, e.docId, Object.fromEntries(changed.map((k) => [k, before[k]])), moneyWho());
+      }
+      e = { ...e, before: splitDealMoney(e.before || {}).rest };
+      if (!Object.keys(e.before).length) return;
+    }
+    if (isDeals(e.collection) && e.action === 'delete') e = { ...e, before: stripDealMoney(e.before || {}) };
     const ref = (UNDO_ONLY.has(e.collection) ? db.collection(e.collection) : colOk(e.collection)).doc(e.docId);
     const stamp = { updatedAt: FieldValue.serverTimestamp(), lastEditedAt: FieldValue.serverTimestamp(), lastEditedBy: who.email, lastEditedByName: who.name };
     if (e.action === 'create') {
@@ -1061,7 +1112,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
       db.collection('jobs').orderBy('startedAt', 'desc').limit(40).get().then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))),
       db.collection('settings').doc('notifications').get().then((s) => mergeSettings(s.exists ? s.data() : {})),
     ]);
-    const r = computeAlerts({ players, matches, deals, requirements, tasks, jobs, settings, now: new Date(), money: can(role, 'money') });
+    const r = computeAlerts({ players, matches, deals: await dealMoney.withMoney(db, deals, role), requirements, tasks, jobs, settings, now: new Date(), money: can(role, 'money') });
     return { total: r.total, alerts: r.alerts.map((a) => ({ type: a.type, severity: a.severity, who: a.subject.name, kind: a.subject.kind, id: a.subject.id, what: a.proof.he, dueDate: a.dueDate, days: a.days })) };
   }
 

@@ -6,11 +6,12 @@
 // Nothing is saved. ?deal=<id> opens it prefilled from a deal.
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { simulateDeal, trainingCompensation, solidarityContribution, periodStatus, checklistFor, israelDate } from '@goldas/domain';
+import { simulateDeal, trainingCompensation, solidarityContribution, periodStatus, checklistFor, israelDate, mergeDealMoney } from '@goldas/domain';
 import { listenCollection, PATHS } from 'lib/db';
 import { listenPlayers } from 'data/players';
 import { listenDeals } from 'data/deals';
 import { useCan } from 'lib/roleContext';
+import { useDealMoney } from 'lib/useDealMoney';
 import { t } from 'lib/i18n';
 import { PageHeader, ChipGroup, ExportMenu, toast } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
@@ -29,7 +30,10 @@ export default function DealSimulator() {
   const dealId = params.get('deal') || '';
   const [players, setPlayers] = useState([]);
   const [clubs, setClubs] = useState([]);
-  const [deals, setDeals] = useState(null);
+  const [dealRows, setDeals] = useState(null);
+  // An admin's prefill takes the deal's fee from deal_money; it waits for it to load.
+  const moneyById = useDealMoney(money && !!dealId);
+  const deals = useMemo(() => (dealRows && (!money || moneyById) ? mergeDealMoney(dealRows, moneyById) : null), [dealRows, moneyById, money]);
   const [scenarios, setScenarios] = useState([blankScenario()]);
   const [active, setActive] = useState(0);
   const [prefilled, setPrefilled] = useState(false);
@@ -43,9 +47,9 @@ export default function DealSimulator() {
   // Prefill once from the deal, when its player and club have loaded.
   useEffect(() => {
     if (prefilled || !deal || !players.length) return;
-    setScenarios([scenarioFromDeal(deal, { players, clubs, associations, today })]);
+    setScenarios([scenarioFromDeal(deal, { players, clubs, associations, today, money })]);
     setPrefilled(true);
-  }, [deal, players, clubs, associations, prefilled, today]);
+  }, [deal, players, clubs, associations, prefilled, today, money]);
 
   const deps = useMemo(() => ({ trainingCompensation, solidarityContribution, periodStatus, checklistFor, associations }), [associations]);
   const runs = useMemo(() => scenarios.map((s) => {
