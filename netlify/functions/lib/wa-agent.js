@@ -15,7 +15,8 @@ const { model: MODEL } = require('./golda-effort.js').effortForTask('chat');
 const cost = require('./golda-cost.js');
 const { OWNER_EMAIL } = require('./firestore.js');
 const { stageFromStatus, stageOfPlayer, categoryFromPlayer, playerName, LEGACY_PIPELINE_COLLECTIONS, can, canTransition, applyTransition, isDealStage,
-  computeAlerts, mergeSettings, topMatches, explainMatch, israelDate, cleanKnows, isDealMoneyField, splitDealMoney, stripDealMoney } = require('@goldas/domain');
+  computeAlerts, mergeSettings, topMatches, explainMatch, israelDate, cleanKnows, isDealMoneyField, splitDealMoney, stripDealMoney,
+  shapeContactWrite, normalizeContact, footballSides } = require('@goldas/domain');
 const { internalHeaders } = require('./auth.js');
 const { loadMemories, memorySection, memoryTools } = require('./golda-memory.js');
 const { insightTools } = require('./golda-insights.js');
@@ -137,12 +138,20 @@ function summarize(col, id, d) {
   const out = { collection: col, id };
   for (const k of pick) if (d[k] !== undefined && d[k] !== '') out[k] = d[k];
   for (const f of FILE_FIELDS) if (Array.isArray(d[f]) && d[f].length) out[f] = d[f].map((r) => r.name);
+  // A contact always says which kind it is (club / agency), its agency, and men's / women's football when marked.
+  if (col === 'contacts') {
+    const c = normalizeContact(d);
+    out.kind = c.kind;
+    if (c.agencyName) out.agencyName = c.agencyName;
+    const sides = footballSides(c);
+    if (sides.length) out.football = sides.join('+');
+  }
   return out;
 }
 
 // A few words naming a record, kept with an armed deletion.
 function labelOf(sum = {}) {
-  const name = sum.fullName || sum.playerName || sum.name || sum.title || sum.contactName || sum.clubName;
+  const name = sum.fullName || sum.playerName || sum.name || sum.title || sum.contactName || sum.clubName || sum.agencyName;
   const game = sum.homeTeam && sum.awayTeam ? `${sum.homeTeam} - ${sum.awayTeam}` : '';
   return [name || game, sum.date].filter(Boolean).join(' ').trim();
 }
@@ -353,7 +362,9 @@ function validate(col, data, isCreate) {
   inList('natTeamStatus', C.NAT_TEAM_STATUS);
   inList('leagueTier', C.LEAGUE_TIERS);
   inList('leagueCountry', C.COUNTRIES);
-  inList('contactRole', C.CONTACT_ROLES);
+  // A contact's role is checked against its kind (club or agency) by shapeContactWrite; a requirement's against the club roles.
+  if (col !== 'contacts') inList('contactRole', C.CONTACT_ROLES);
+  if (col === 'contacts') inList('kind', C.CONTACT_KINDS);
   inList('requiredPosition', C.POSITIONS);
   if (col.startsWith('pipeline_')) inList('status', C.PIPELINE_STATUS);
   if (data.gender && !['Men', 'Women'].includes(data.gender)) bad('gender must be Men or Women');
@@ -375,7 +386,7 @@ function validate(col, data, isCreate) {
     for (const k of req[col] || (col.startsWith('pipeline_') ? ['playerName'] : [])) {
       if (data[k] === undefined || data[k] === '' || (Array.isArray(data[k]) && !data[k].length)) bad(`${k} is required for a new ${COLLECTIONS[col].label}`);
     }
-    if (col === 'contacts' && !data.clubName && !data.contactName) bad('a contact needs clubName or contactName');
+    if (col === 'contacts' && !data.clubName && !data.agencyName && !data.contactName) bad('a contact needs contactName (or the clubName / agencyName alone)');
   }
 }
 
@@ -466,8 +477,9 @@ CRM data (field names are exact; values in lists must match exactly; dates are Y
 - players: fullName*, gender* (Men|Women), dob, nationalities [country names], contractStatus (${C.CONTRACT_STATUS.join('|')}), currentClub, currentClubIsYouth (bool), loanFrom (when Loan), contractStart, contractEnd, loanParentEnd, primaryPosition (${C.POSITIONS.join('|')}), secondaryPositions [positions], foot (${C.FOOT_OPTIONS.join('|')}), natTeamStatus (${C.NAT_TEAM_STATUS.join('|')} or ""), passportNumber, passportExpiry, reprStart, reprEnd (representation agreement), goldaAccess (bool) + goldaPhone (digits): admins only, lets this represented player ask you about himself on WhatsApp (read-only, his own data); you write to him first only with what an admin switched on for him with player_messages (goldaWeek, goldaTrainingReminder, goldaMatchWish), never anything else, contractTerms (what the contract itself says: { salary, currency, salaryPeriod month|year|season, signingFee, releaseClause, optionDeadline YYYY-MM-DD, optionYears, optionHolder club|player|both, bonuses, keyDates [{ date, label }], notes, source: the file name }; set it whole, it replaces the previous terms), notes, profileLink, videoLink, ifaTeamUrl (football.org.il player page, Israeli players), league fields. Files: contractFiles, passportFiles, reprFiles, photoFiles (the player's photo) (use attach_file / remove_file, never update these directly).
 - pipeline_men / pipeline_women / pipeline_youth / pipeline_jewish (prospects, NOT linked to players): playerName*, status (${C.PIPELINE_STATUS.join('|')}), profileLink, videoLink, agentName, agentPhone, nationalities, dob, primaryPosition, secondaryPositions, height (cm, 130-225, as a string), foot, currentClub, currentClubIsYouth, natTeamStatus, natTeamCountry, transferFee, salary (digits or "Not specified"), notes, league fields, linkedClubs [{clubName, linkedAt ISO}].
 - club_requirements: clubName*, gender*, clubIsYouth, tablePosition, contactName, contactRole, contactPhone, requiredPosition (position), ageMin, ageMax, ageNotSpecified (bool), transferFee, salary, notes, league fields.
-- contacts: clubName and/or contactName*, clubIsYouth, contactRole (${C.CONTACT_ROLES.join('|')}), contactPhone, league fields, knows [{contactId, kind knows|introduced, note, at, by}] (written only with contact_link).
-- contacts: clubName and/or contactName*, clubIsYouth, contactRole (${C.CONTACT_ROLES.join('|')}), contactPhone, contactEmail (the person's own address; the agency's mail with it then shows on the contact), league fields.
+- contacts (the contacts book, two tabs in the app: clubs and agencies): kind (club|agency; club when absent), contactName*, contactPhone, contactEmail (the person's own address; the agency's mail with it then shows on the contact), football {men: bool, women: bool} (works in men's and/or women's football; set either flag alone, the other stays; both false = not marked), knows [{contactId, kind knows|introduced, note, at, by}] (written only with contact_link).
+  · a club contact (kind club): clubName, clubIsYouth, contactRole (${C.CONTACT_ROLES.join('|')}), league fields.
+  · an agency contact (kind agency: an agent, a scout or the owner of another football agency): agencyName, contactRole (${C.AGENCY_ROLES.join('|')}); it has no club fields (a clubName given with kind agency becomes its agencyName). An agent is always an agency contact, never staff of a club. Find agencies with search (agencyName is searched) or list contacts where kind eq agency. Changing kind moves the contact to the other tab.
 - tasks: title*, dueDate, priority (Low|Normal|High|Urgent), notes, linkedPlayers [player ids], done (bool).
 - tmWatch (read and update; Jewish players found on Transfermarkt): name, club, clubCountry, marketValue, status (new|seen|...), starred (bool), addedToPipeline (bool).
 - igDaily (read-only): date, followers, newFollowers. igPosts (read-only): Instagram posts and their stats.
@@ -720,7 +732,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     for (const c of cols) {
       for (const d of await docsOf(c)) {
         const data = d.data();
-        const hay = norm([data.fullName, data.playerName, data.name, data.title, data.clubName, data.contactName, data.homeTeam, data.awayTeam,
+        const hay = norm([data.fullName, data.playerName, data.name, data.title, data.clubName, data.agencyName, data.contactName, data.homeTeam, data.awayTeam,
           data.currentClub, data.club, data.notes, data.agentName, data.nameHe, data.hebrewName, data.caption].filter(Boolean).join(' '));
         if (!words.length || words.every((w) => hay.includes(w))) out.push(summarize(c, d.id, data));
         if (out.length >= 15) break;
@@ -732,6 +744,8 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
 
   async function list({ collection, where = [], fields, sortBy, desc, limit }) {
     let rows = (await docsOf(collection)).map((d) => noMoney(collection, { id: d.id, ...plain(d.data()) }));
+    // A contact written before migration 012 reads with its kind (club) and football flags, so where kind = agency works.
+    if (collection === 'contacts') rows = rows.map(normalizeContact);
     if (money && isDeals(collection) && rows.length) rows = (await dealMoney.withMoney(db, rows, role)).map(plain);
     for (const w of where || []) rows = rows.filter((r) => matches(r[w.field], w.op, w.value));
     if (sortBy) {
@@ -816,6 +830,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     let d = noMoney(collection, plain(s.data()));
     if (money && isDeals(collection)) { const { id: _id, ...merged } = plain(await dealMoney.withMoney(db, { id, ...d }, role)); d = merged; }
     for (const f of FILE_FIELDS) if (Array.isArray(d[f])) d[f] = d[f].map((r) => ({ name: r.name, uploadedAt: r.uploadedAt, type: r.type }));
+    if (collection === 'contacts') d = normalizeContact(d);
     return { collection, id, ...d };
   }
 
@@ -838,6 +853,8 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     if (collection === 'trainings') d = { linkedPlayers: [], exceptions: [], source: 'golda', ...d };
     if (collection === 'deals') d = { stage: 'Initial Talks', history: [], closedAt: null, source: 'golda', ...d, enteredStageAt: new Date().toISOString() };
     validate(collection, d, true);
+    // A contact gets its kind; an agency contact carries no club fields; football flags one by one (packages/domain contacts.ts).
+    if (collection === 'contacts') d = shapeContactWrite(d, null);
     d = freeAgentRules(collection, withLeague(collection, d));
     if (collection === 'players') {
       const dup = (await docsOf('players')).find((x) => norm(x.data().fullName) === norm(d.fullName)
@@ -883,6 +900,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     delete d.confirmed;
     for (const k of [...(collection === 'deals' ? [] : ['stage']), 'category', 'legacy', 'migratedAt', 'deletedAt', 'deletedBy']) delete d[k];
     validate(collection, d, false);
+    if (collection === 'contacts') d = shapeContactWrite(d, before);
     // A deal moves through the same state machine as the app's deal board.
     let effects = null;
     if (collection === 'deals' && 'stage' in d && d.stage !== before.stage) {

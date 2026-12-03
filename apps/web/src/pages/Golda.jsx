@@ -14,6 +14,7 @@ import {
   attachForGolda, goldaFileProblem, isGoldaAudio, GOLDA_FILE_ACCEPT,
 } from 'data/golda';
 import ProjectsCard from 'components/ProjectsCard';
+import { footballLabel } from 'data/contacts';
 
 // Golda's area, four tabs. "Chat" talks to the same Golda as WhatsApp (and
 // shows the same conversation when the person's number is on their record).
@@ -36,7 +37,7 @@ const FIELD_LABEL = {
   passportExpiry: 'Passport expiry', phone: 'Phone', contactPhone: 'Phone', email: 'Email', notes: 'Notes', status: 'Status',
   stage: 'Stage', category: 'Category', agentName: 'Agent', videoLink: 'Video', profileLink: 'Profile', contractFiles: 'Contract documents',
   passportFiles: 'Passport documents', reprFiles: 'Representation documents', photoFiles: 'Photo', title: 'Title', dueDate: 'Due date', done: 'Done',
-  clubName: 'Club', contactName: 'Contact', contactRole: 'Role', date: 'Date', time: 'Time', homeTeam: 'Home team',
+  clubName: 'Club', agencyName: 'Agency name', kind: 'Kind', football: 'Men / Women', contactName: 'Contact', contactRole: 'Role', date: 'Date', time: 'Time', homeTeam: 'Home team',
   awayTeam: 'Away team', venue: 'Ground', salary: 'Salary', position: 'Position', linkedClubs: 'Linked clubs', place: 'Place',
   rule: 'Repeats', exceptions: 'Exceptions', validUntil: 'Valid until', enteredStageAt: 'Entered the stage', history: 'History',
   payments: 'Payments', commissionTerms: 'Commission', commission: 'Commission', transferFee: 'Transfer fee',
@@ -51,7 +52,7 @@ const touchesMoney = (a) => a.collection === DEAL_MONEY_COLLECTION || !!a.moneyR
 // The record a row is about: a money row's is its deal (the row never makes a browser read deal_money).
 const recordOf = (a) => (a.collection === DEAL_MONEY_COLLECTION ? 'deals' : PHYSICAL[a.collection] || a.collection);
 
-const nameOf = (d) => d?.fullName || d?.playerName || d?.name || d?.title || d?.clubName || d?.contactName
+const nameOf = (d) => d?.fullName || d?.playerName || d?.name || d?.title || d?.clubName || d?.agencyName || d?.contactName
   || (d?.homeTeam && d?.awayTeam ? `${d.homeTeam} – ${d.awayTeam}` : '') || '';
 
 /** Where a record lives in the app, for the row's link. */
@@ -402,6 +403,8 @@ function Actions({ email, canEdit }) {
     if (k === 'stage' && DEAL_STAGE_LABELS?.[v]) return tl({ he: DEAL_STAGE_LABELS[v], en: v });
     if (Array.isArray(v) && v.length && v[0]?.name) return t('{n} files', { n: v.length });
     if (Array.isArray(v)) return v.map((x) => (typeof x === 'object' ? x?.name || x?.clubName || x?.stage || '' : String(x))).filter(Boolean).join(', ').slice(0, 60);
+    // A contact's men's / women's football flags (contacts.football).
+    if (k === 'football' && v && typeof v === 'object') return footballLabel({ football: v }) || '—';
     if (v && typeof v === 'object') return v.toDate ? fmtDateTime(v.toDate()) : '…';
     if (typeof v === 'boolean') return v ? (t('yes')) : (t('no'));
     return String(v ?? '').slice(0, 60);

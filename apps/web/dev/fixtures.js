@@ -93,7 +93,10 @@ export const FIXTURES = {
     { id: 'x21', date: day(4), time: '18:00', homeTeam: CLUBS[2], awayTeam: CLUBS[0], source: 'ifa', linkedPlayers: ['p1'] },
   ],
   // k0 and k4 have e-mail addresses, so the harness shows their mail (dev/mock-mail.js).
-  contacts: Array.from({ length: 6 }, (_, i) => ({ id: `k${i}`, clubName: CLUBS[i], contactName: `איש קשר ${i}`, contactRole: 'Sporting Director', contactPhone: '+972501234567',
+  contacts: [...Array.from({ length: 6 }, (_, i) => ({ id: `k${i}`, clubName: CLUBS[i], contactName: `איש קשר ${i}`, contactRole: 'Sporting Director', contactPhone: '+972501234567',
+    // Men's / women's football (contacts.football): k0 men, k1 women, k2 both, the rest not marked; k3 has no kind (a record from before migration 012).
+    ...(i === 3 ? {} : { kind: 'club' }),
+    ...(i === 0 ? { football: { men: true, women: false } } : i === 1 ? { football: { men: false, women: true } } : i === 2 ? { football: { men: true, women: true } } : {}),
     contactEmail: i === 0 ? 'sd@maccabi-haifa.co.il' : i === 4 ? 'scouting@realbetis.es' : '',
     // Touches (Golda's outreach drafts that went out, and calls and meetings added by hand): k0 has three, k4 one, the rest none.
     ...(i === 0 ? { touches: [
@@ -103,6 +106,13 @@ export const FIXTURES = {
     ] } : {}),
     ...(i === 4 ? { leagueCountry: 'Spain', touches: [{ id: 't4', at: '2026-11-18T08:00:00.000Z', channel: 'whatsapp', by: 'owner@example.com', playerId: 'r2', dealId: '', note: 'Offered Gavin Karam as a central midfielder' }] } : {}),
   })),
+  // Agency contacts (the agencies tab): invented agencies; one marked men, one women, one both, one not marked.
+  { id: 'ag0', kind: 'agency', agencyName: 'סוכנות כוכבי הצפון', contactName: 'אבי דוגמה', contactRole: 'Agent', contactPhone: '+972501112223', contactEmail: 'avi@north-stars.example', football: { men: true, women: false } },
+  { id: 'ag1', kind: 'agency', agencyName: 'Women First Agency', contactName: 'Noa Test', contactRole: 'Agency Owner', contactPhone: '+447700900001', football: { men: false, women: true } },
+  { id: 'ag2', kind: 'agency', agencyName: 'סוכנות גול פלוס', contactName: 'דנה ניסיון', contactRole: 'Scout', football: { men: true, women: true },
+    touches: [{ id: 't5', at: '2026-11-28T10:00:00.000Z', channel: 'call', by: 'owner@example.com', playerId: 'p1', dealId: '', note: 'Asked about a striker for a client club' }] },
+  { id: 'ag3', kind: 'agency', agencyName: 'Iberia Sports Management', contactName: 'Pablo Ficticio', contactRole: 'Other', contactPhone: '+34600000001' },
+  ],
   // Club documents (the club page): the first two with an e-mail domain.
   clubs: CLUBS.map((name, i) => ({ id: `club${i}`, name, key: CLUB_KEYS[i], aliases: [], country: i < 4 ? 'Israel' : '', leagueTier: '', website: '', notes: '', logoUrl: '',
     emailDomain: ['maccabi-haifa.co.il', 'hbs.co.il', '', '', 'realbetisbalompie.es', ''][i] })),

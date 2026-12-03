@@ -36,7 +36,7 @@
 //   app_meta/goldaRadar = { prefs: { kinds, clubs, leagues }, day, sentToday,
 //     lastSentAt, lastScanAt, scanned: { [clubKey]: ms }, pitchId, scanLockUntil }
 const crypto = require('crypto');
-const { playerName, clubKey, israelDate, daysBetween, isClosedStage, can } = require('@goldas/domain');
+const { playerName, clubKey, israelDate, daysBetween, isClosedStage, can, isClubContact } = require('@goldas/domain');
 const { effortForTask, awaitsAnswer } = require('./golda-effort.js');
 const cost = require('./golda-cost.js');
 const taps = require('./golda-taps.js');
@@ -793,7 +793,7 @@ function radarTools({ db, identity = {}, role = 'viewer' }) {
         const at = (r) => keys.includes(clubKey(r.clubName));
         return {
           name,
-          contacts: contacts.filter((c) => live(c) && at(c)).slice(0, 8).map((c) => ({ contactId: c.id, name: str(c.contactName, 80), role: str(c.contactRole, 40), hasPhone: !!str(c.contactPhone) })),
+          contacts: contacts.filter((c) => live(c) && isClubContact(c) && at(c)).slice(0, 8).map((c) => ({ contactId: c.id, name: str(c.contactName, 80), role: str(c.contactRole, 40), hasPhone: !!str(c.contactPhone) })),
           openRequirements: crm.requirements.filter((r) => isOpenRequirement(r, today) && at(r)).slice(0, 5).map((r) => ({ requirementId: r.id, position: str(r.requiredPosition, 20) || 'any' })),
           openDeals: crm.deals.filter((d) => isOpenDeal(d) && at(d)).slice(0, 5).map((d) => ({ dealId: d.id, player: str(d.playerName, 80), stage: str(d.stage, 40) })),
         };

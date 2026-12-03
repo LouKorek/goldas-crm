@@ -8,7 +8,7 @@
 //                   message, checked against the CRM before anything is created:
 //                   who each line is about, and what already exists that day.
 // The pure parts take plain rows so they are tested without Firestore.
-const { israelDate, addDays, daysAway, expandTrainings, isClosedStage, scoreRequirement, stageOfPlayer, playerName, categoryFromPlayer } = require('@goldas/domain');
+const { israelDate, addDays, daysAway, expandTrainings, isClosedStage, scoreRequirement, stageOfPlayer, playerName, categoryFromPlayer, isClubContact } = require('@goldas/domain');
 const { findPlayers } = require('./gcal-sync.js');
 
 const DAY = 86400000;
@@ -131,7 +131,8 @@ function clubBriefOf(data, clubName, now = new Date()) {
       bestFits: reqOpen(r, today) ? scoreRequirement(r, pool, now).filter((m) => m.eligible && m.score >= 50).slice(0, 3).map((m) => ({ playerId: m.playerId, name: m.playerName, score: m.score })) : [],
       link: `${APP}/market/requirements?req=${r.id}`,
     })),
-    contacts: live(data.contacts).filter((c) => has(c.clubName)).map((c) => ({ name: c.contactName || '', role: c.contactRole || '', phone: c.contactPhone || '' })),
+    // The club's own people: an agency contact (an agent) is never club staff, whatever name is on it.
+    contacts: live(data.contacts).filter((c) => isClubContact(c) && has(c.clubName)).map((c) => ({ name: c.contactName || '', role: c.contactRole || '', phone: c.contactPhone || '' })),
     deals: live(data.deals).filter((d) => has(d.clubName)).map((d) => ({ player: d.playerName || '', stage: d.stage || '', open: isOpenDeal(d), link: `${APP}/market/deals?deal=${d.id}` })),
     ourPlayersThere: live(data.players).filter((p) => has(p.currentClub) || has(p.loanFrom)).map((p) => ({ id: p.id, name: playerName(p), stage: stageOfPlayer(p), contractEnd: p.contractEnd || '' })),
     meetings: live(data.meetings).filter((m) => has(m.title) || has(m.location) || norm(m.notes).includes(q)).map((m) => ({ date: m.date, time: m.time || '', title: m.title })).slice(-10),

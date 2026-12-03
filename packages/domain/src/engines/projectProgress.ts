@@ -37,6 +37,7 @@
 import { touchesOf, CLUB_SEARCH_STAGES, PROJECT_CLUB_STATUSES, PROJECT_STAGE_STATUSES } from '../schemas.js';
 import { israelDate } from './dates.js';
 import { clubKey } from '../clubs.js';
+import { isClubContact } from '../contacts.js';
 import { PROJECT_LIMITS, EXTEND_DAYS, stagePassedByClubs } from './projects.js';
 
 // The numbers of PROJECT_LIMITS (engines/projects.ts) this engine needs: one
@@ -184,12 +185,12 @@ export function projectHash(project: ProjectRec): string {
   return hash53(JSON.stringify([projectSnapshot(p), extra]));
 }
 
-/** The contacts that belong to a club of the project. */
+/** The contacts that belong to a club of the project: the one picked for it, and the club's own people (never an agency contact). */
 const contactsAt = (club: ClubRec, contacts: ContactRec[]): ContactRec[] => {
   const key = keyOf(club.name);
   return contacts.filter((c) => (club.contactId && c.id === club.contactId)
-    || (club.clubId && c.clubId && c.clubId === club.clubId)
-    || (key && c.clubName && keyOf(c.clubName) === key));
+    || (isClubContact(c) && ((club.clubId && c.clubId && c.clubId === club.clubId)
+      || (key && c.clubName && keyOf(c.clubName) === key))));
 };
 
 interface Touched { contact: ContactRec; at: number; channel: string }

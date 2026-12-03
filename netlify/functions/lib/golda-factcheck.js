@@ -33,7 +33,7 @@ const MAX_TOKENS = 4000;
 const MIN_DRAFT = 12;           // shorter than this there is no fact worth a call
 
 // Fields that name a person, a club or a game in what the tools return.
-const NAME_FIELDS = new Set(['fullName', 'playerName', 'name', 'clubName', 'currentClub', 'contactName', 'homeTeam', 'awayTeam', 'club', 'loanFrom']);
+const NAME_FIELDS = new Set(['fullName', 'playerName', 'name', 'clubName', 'agencyName', 'currentClub', 'contactName', 'homeTeam', 'awayTeam', 'club', 'loanFrom']);
 const MONTHS = /(ינואר|פברואר|מרץ|מרס|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר|january|february|march|april|may|june|july|august|september|october|november|december)/i;
 const MONEY = /[€$₪£]|יורו|דולר|שקל|ש"ח|אלף|מיליון/;
 // Golda's buttons ([[כפתורים: ...]]) and links are never touched.

@@ -176,7 +176,7 @@ function tools(ctx) {
       if (e.contactId) {
         const k = await read('contacts', e.contactId);
         if (!k) problems.push(`${at}.contactId ${clip(e.contactId, 40)} is not a contact in the CRM`);
-        else { out.contactId = k.id; out.names.contact = k.contactName || k.clubName || k.id; }
+        else { out.contactId = k.id; out.names.contact = k.contactName || k.clubName || k.agencyName || k.id; }
       }
       const rawPoints = (Array.isArray(e.points) ? e.points : []).map((p) => clip(p, MAX.point)).filter(Boolean);
       if (rawPoints.length > MAX.points) problems.push(`${at}: at most ${MAX.points} points`);

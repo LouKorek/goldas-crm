@@ -4,6 +4,7 @@ export * from './dealMoney.js';
 export * from './ageGroups.js';
 export * from './stages.js';
 export * from './clubs.js';
+export * from './contacts.js';
 export * from './mail.js';
 export * from './schemas.js';
 export * from './trainingCosts.js';

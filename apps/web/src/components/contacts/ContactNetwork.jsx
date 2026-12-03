@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { buildNetwork, wayToClub, coldContacts, networkClubs, linksOf, cleanKnows, warmthOf, NET_LINK_LABELS, daysBetween } from '@goldas/domain';
 import { listenCollection, updateDoc_, PATHS } from 'lib/db';
 import { listenPlayers } from 'data/players';
+import { orgOf } from 'data/contacts';
 import { listenMeetings } from 'data/meetings';
 import { PhoneActions, toast, Empty } from 'components/ui/UI';
 import { formatPhone, fmtDate } from 'lib/constants';
@@ -114,7 +115,8 @@ function ColdList({ net, onOpen }) {
   const [showNone, setShowNone] = useState(false);
   const { cold, noRecord, recent } = useMemo(() => coldContacts(net, days), [net, days]);
   const rows = all ? cold : cold.slice(0, SHOW_COLD);
-  const clubName = (n) => (n.club && net.nodes.get(n.club) ? net.nodes.get(n.club).name : '');
+  // An agency contact works at no club (packages/domain/src/contacts.ts): its agency is shown instead.
+  const clubName = (n) => (n.club && net.nodes.get(n.club) ? net.nodes.get(n.club).name : n.agency || '');
   return (
     <section className="card" style={{ padding: 16 }} aria-labelledby="net-cold">
       <h2 id="net-cold" style={{ fontSize: 16, margin: 0 }}>{t('Not spoken to for a long time')}</h2>
@@ -200,7 +202,7 @@ function NodeCard({ net, id, contacts, onSelect, onEdit }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{typeLabel}</div>
           <h3 style={{ margin: '2px 0 0', fontSize: 16 }}>{n.type === 'agency' ? 'Gold A&S' : n.name}</h3>
-          <div style={{ fontSize: 12, color: 'var(--text-2)' }}>{[n.role, n.club && net.nodes.get(n.club)?.name, n.type === 'deal' ? t(n.stage) : ''].filter(Boolean).join(' · ')}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-2)' }}>{[n.role, (n.club && net.nodes.get(n.club)?.name) || n.agency, n.type === 'deal' ? t(n.stage) : ''].filter(Boolean).join(' · ')}</div>
         </div>
         {record && canEdit && onEdit && <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(record)}>{t('Edit')}</button>}
         <button type="button" className="modal-close-btn" aria-label={t('Close')} onClick={() => onSelect(null)}><Icon name="close" size={13} /></button>
@@ -250,7 +252,7 @@ function NodeCard({ net, id, contacts, onSelect, onEdit }) {
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Type a contact name')} aria-label={t('Add a link')} />
               {pick.length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 4 }}>
-                  {pick.map((c) => <button key={c.id} type="button" className="btn btn-ghost btn-sm" disabled={busy} style={{ justifyContent: 'flex-start' }} onClick={() => add(c)}>{c.contactName}{c.clubName ? ` · ${c.clubName}` : ''}</button>)}
+                  {pick.map((c) => <button key={c.id} type="button" className="btn btn-ghost btn-sm" disabled={busy} style={{ justifyContent: 'flex-start' }} onClick={() => add(c)}>{c.contactName}{orgOf(c) ? ` · ${orgOf(c)}` : ''}</button>)}
                 </div>
               )}
             </div>

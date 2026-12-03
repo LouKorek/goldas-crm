@@ -160,7 +160,7 @@ function scanCleanup({ players = [], contacts = [], matches = [], requirements =
       if (seen.has(newer.id)) continue;
       seen.add(newer.id);
       add('dupContact', [older.id, newer.id], [older.id, newer.id],
-        `איש הקשר ${a.contactName}${a.clubName ? ` (${a.clubName})` : ''} מופיע פעמיים, עם אותו ${phone ? 'טלפון' : 'אימייל'}.`,
+        `איש הקשר ${a.contactName}${(a.clubName || a.agencyName) ? ` (${a.clubName || a.agencyName})` : ''} מופיע פעמיים, עם אותו ${phone ? 'טלפון' : 'אימייל'}.`,
         { collection: 'contacts', id: newer.id, data: { duplicateOf: older.id } },
         'לסמן את הכרטיס החדש יותר ככפול של הישן (קישור בלבד; שום דבר לא נמחק או מתמזג).');
     }

@@ -3,7 +3,7 @@
 // fields people and Golda fill, not the bookkeeping fields db.js adds.
 import { z } from 'zod';
 import { STAGES, CATEGORIES, DEAL_STAGES } from './stages.js';
-import { POSITIONS, FOOT_OPTIONS, CONTRACT_STATUS, CONTACT_ROLES } from './constants.js';
+import { POSITIONS, FOOT_OPTIONS, CONTRACT_STATUS, CONTACT_ROLES, CONTACT_KINDS, AGENCY_ROLES } from './constants.js';
 import { AGE_GROUPS } from './ageGroups.js';
 import { CURRENCIES, PAYER_KINDS } from './engines/finance.js';
 import { KNOWS_KINDS } from './engines/network.js';
@@ -247,17 +247,37 @@ export const contactKnowsSchema = z.object({
 }).passthrough();
 export type ContactKnows = z.infer<typeof contactKnowsSchema>;
 
+// The roles of both kinds, each once: a club's (CONTACT_ROLES) and an agency's (AGENCY_ROLES).
+const ANY_CONTACT_ROLE = [...new Set<string>([...CONTACT_ROLES, ...AGENCY_ROLES])] as [string, ...string[]];
+// Men's / women's football: two independent flags; absent = not marked yet.
+export const footballSchema = z.object({
+  men: z.boolean().optional().default(false),
+  women: z.boolean().optional().default(false),
+}).strict();
+
+// A contact is a person at a club (kind 'club', the default) or at an agency
+// (kind 'agency', with agencyName and an agency role); contacts.ts.
 export const contactSchema = z.object({
+  kind: z.enum(CONTACT_KINDS).optional().default('club'),
   clubName: optStr, clubId: optStr, clubIsYouth: z.boolean().optional().default(false),
+  agencyName: optStr,
+  // Kept by migration 012 on a contact it moved from a club to an agency: the clubName it had.
+  formerClubName: str.optional(),
+  football: footballSchema.optional().default({ men: false, women: false }),
   contactName: str.min(1),
-  contactRole: z.enum(CONTACT_ROLES).or(z.literal('')).optional().default(''),
+  contactRole: z.enum(ANY_CONTACT_ROLE).or(z.literal('')).optional().default(''),
   contactPhone: optStr,
   touches: z.array(touchSchema).optional().default([]),
   knows: z.array(contactKnowsSchema).optional().default([]),
   // The contact's own e-mail address: the agency's mail with it is linked to the contact.
   contactEmail: optStr,
   deletedAt: z.unknown().nullable().optional(),
-}).passthrough();
+}).passthrough().superRefine((c, ctx) => {
+  const roles: readonly string[] = c.kind === 'agency' ? AGENCY_ROLES : CONTACT_ROLES;
+  if (c.contactRole && !roles.includes(c.contactRole)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['contactRole'], message: `not a role of ${c.kind === 'agency' ? 'an agency' : 'a club'} contact` });
+  }
+});
 
 const touchTime = (t: { at?: unknown } | null | undefined): number =>
   (t && typeof t.at === 'string' ? Date.parse(t.at) : NaN);

@@ -106,6 +106,7 @@ function networkTools({ db, identity = {}, role, update }) {
     name: n.name, type: n.type,
     ...(n.role ? { role: n.role } : {}),
     ...(n.club && net.nodes.get(n.club) ? { club: net.nodes.get(n.club).name } : {}),
+    ...(n.agency !== undefined ? { agency: n.agency } : {}),
     ...(n.type === 'deal' ? { stage: n.stage } : {}),
     ...(n.type === 'contact' ? { contactId: n.ref } : {}),
   });
@@ -125,7 +126,10 @@ function networkTools({ db, identity = {}, role, update }) {
     const exact = live.filter((c) => norm(c.contactName) === norm(q));
     return exact.length ? exact : live.filter((c) => has(c.contactName, q));
   }
-  const candidate = (c) => ({ contactId: c.id, name: c.contactName || '', club: c.clubName || '', role: c.contactRole || '' });
+  // An agency contact is named with its agency, never a club.
+  const candidate = (c) => (c.kind === 'agency'
+    ? { contactId: c.id, name: c.contactName || '', agency: c.agencyName || '', role: c.contactRole || '' }
+    : { contactId: c.id, name: c.contactName || '', club: c.clubName || '', role: c.contactRole || '' });
 
   return {
     network_path: async ({ club, n } = {}) => {

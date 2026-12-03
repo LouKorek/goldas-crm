@@ -38,7 +38,9 @@ async function resolve(db, about, money) {
   const contacts = rows(await db.collection('contacts').get()).filter(live);
   const contact = contacts.find((c) => email && normalizeEmail(c.contactEmail) === email)
     || contacts.find((c) => n && normName(c.contactName) === n)
-    || contacts.find((c) => n && normName(c.contactName).includes(n));
+    || contacts.find((c) => n && normName(c.contactName).includes(n))
+    // An agency by its name: its first contact (agencies have no club record of their own).
+    || contacts.find((c) => n && c.kind === 'agency' && normName(c.agencyName) === n);
   if (contact) return { kind: 'contact', id: contact.id, label: contact.contactName || contact.contactEmail };
   if (money) {
     const deals = rows(await db.collection('deals').get()).filter(live).filter((d) => n && normName(d.playerName).includes(n));

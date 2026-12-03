@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { listenCollection, addDoc_, updateDoc_, deleteDoc_, restoreDoc_, PATHS } from 'lib/db';
 import { listenClubs, saveClubLogo } from 'data/clubs';
 import { listenPlayers } from 'data/players';
+import { listenContacts, clubContactsOf } from 'data/contacts';
 import { listenDeals, withPlayerMarket } from 'data/deals';
 import { listenInteractions, kindLabel } from 'data/interactions';
 import { clubKey, playerName, DEAL_STAGE_LABELS, isYouthName, clubDomainProblem, normalizeMailDomain } from '@goldas/domain';
@@ -33,7 +34,7 @@ function useClubWorld() {
       listenClubs((d) => { setClubs(d); setLoading(false); }),
       listenPlayers({}, setPlayers),
       listenCollection(PATHS.CLUB_REQUIREMENTS, setReqs),
-      listenCollection(PATHS.CONTACTS, setContacts),
+      listenContacts((rows) => setContacts(clubContactsOf(rows))),
       listenCollection(PATHS.MATCHES, setMatches),
       listenDeals({}, setDeals),
     ];
@@ -239,7 +240,7 @@ function ClubDetail({ club, world, canEdit, onEdit, modal, setModal, form, setFo
         {w.reqs.map((r) => <Row key={r.id} to={`/market/requirements?req=${r.id}`} main={r.requiredPosition || 'Position?'} sub={[r.gender, r.ageMin || r.ageMax ? `${r.ageMin || '?'}–${r.ageMax || '?'}` : '', r.salary].filter(Boolean).join(' · ')} />)}
       </Section>
       <Section title={t("Contacts")} count={w.contacts.length}>
-        {w.contacts.map((c) => <Row key={c.id} to="/contacts" main={c.contactName} sub={[c.contactRole, c.contactPhone].filter(Boolean).join(' · ')} />)}
+        {w.contacts.map((c) => <Row key={c.id} to="/contacts/clubs" main={c.contactName} sub={[c.contactRole, c.contactPhone].filter(Boolean).join(' · ')} />)}
       </Section>
       <Section title={t("Upcoming matches")} count={upcoming.length}>
         {upcoming.map((m) => <Row key={m.id} to="/matches" main={`${m.homeTeam} – ${m.awayTeam}`} sub={`${fmtDate(m.date)} ${m.time || ''}`} />)}

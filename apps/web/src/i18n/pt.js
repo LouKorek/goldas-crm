@@ -8,6 +8,7 @@ import W5_PLAN from './wave5/plan.js';
 import W5_INJURIES from './wave5/injuries.js';
 import W5_RANK from './wave5/rank.js';
 import W5_FORECAST from './wave5/forecast.js';
+import CONTACT_KINDS from './wave5/contacts.js';
 
 const PT = {
   // ── Brand & shell ──────────────────────────────────────────────
@@ -2637,6 +2638,8 @@ const PT = {
   ...W5_INJURIES.pt,
   ...W5_RANK.pt,
   ...W5_FORECAST.pt,
+  // The contacts book's two kinds and the men's / women's flags (i18n/wave5/contacts.js).
+  ...CONTACT_KINDS.pt,
 };
 
 export default PT;

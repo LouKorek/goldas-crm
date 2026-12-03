@@ -39,9 +39,14 @@ export const AREAS = [
   {
     // Lou (6.11.2026): this area is the contacts book. Club pages stay
     // reachable from players, deals and search, just not as a menu list.
-    key: 'clubs', label: t('Clubs'), icon: 'clubs', path: '/contacts',
+    // Lou (3.12.2026): people at a club and people at an agency are two tabs
+    // of the one Contacts screen (routes /contacts/clubs, /contacts/agencies),
+    // so they are scopes of it, like the markets of Candidates.
+    key: 'clubs', label: t('Contacts'), icon: 'clubs', path: '/contacts',
     items: [
       { label: t('Contacts'), path: '/contacts', icon: 'contacts' },
+      { label: t('Clubs'), path: '/contacts/clubs', icon: 'clubs', scopeOf: '/contacts' },
+      { label: t('Agencies'), path: '/contacts/agencies', icon: 'contacts', scopeOf: '/contacts' },
     ],
   },
   {

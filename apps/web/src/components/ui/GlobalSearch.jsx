@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { listenCollection, PATHS } from 'lib/db';
 import { listenPlayers } from 'data/players';
+import { listenContacts, orgOf } from 'data/contacts';
 import { withPlayerMarket, listenDeals } from 'data/deals';
 import { useRole } from 'lib/roleContext';
 import { playerName, STAGE_LABELS } from '@goldas/domain';
@@ -37,7 +38,7 @@ export default function GlobalSearch({ open, onClose }) {
     const subs = [
       listenPlayers({}, setPlayers),
       listenCollection(PATHS.CLUBS, setClubs),
-      listenCollection(PATHS.CONTACTS, setContacts),
+      listenContacts(setContacts),
       listenDeals({ open: true }, setDeals),
       listenCollection(PATHS.TASKS, (rows) => setTasks(rows.filter((x) => x.owner === email && !x.done))),
     ];
@@ -80,7 +81,7 @@ export default function GlobalSearch({ open, onClose }) {
       if (hit(norm([c.name, ...(c.aliases || [])].join(' ')), words)) out.push({ kind: 'club', label: c.name, sub: (c.aliases || []).join(' · '), icon: 'contacts', go: () => navigate(`/clubs/${c.id}`) });
     }
     for (const c of contacts) {
-      if (hit(norm([c.contactName, c.clubName, c.contactRole, c.contactPhone].join(' ')), words)) out.push({ kind: 'contact', label: c.contactName || c.clubName, sub: [c.clubName, c.contactRole].filter(Boolean).join(' · '), icon: 'contacts', go: () => navigate('/contacts', { state: { focus: c.id } }) });
+      if (hit(norm([c.contactName, orgOf(c), c.contactRole, c.contactPhone].join(' ')), words)) out.push({ kind: 'contact', label: c.contactName || orgOf(c), sub: [orgOf(c), c.contactRole].filter(Boolean).join(' · '), icon: 'contacts', go: () => navigate(c.kind === 'agency' ? '/contacts/agencies' : '/contacts/clubs', { state: { focus: c.id } }) });
     }
     for (const d of deals) {
       if (hit(norm([d.playerName, d.clubName, d.stage].join(' ')), words)) out.push({ kind: 'deal', label: `${d.playerName} ↔ ${d.clubName}`, sub: t(d.stage), icon: 'clipboard', go: () => navigate(`/pipeline/${d.category || 'men'}`, { state: { focus: d.playerId } }) });

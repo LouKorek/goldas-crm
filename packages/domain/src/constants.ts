@@ -48,6 +48,16 @@ export const CONTACT_ROLES = [
   'Scout','Agent','Technical Director','Other',
 ] as const;
 export type ContactRole = typeof CONTACT_ROLES[number];
+// The contacts book holds two kinds of people (contacts.ts): people at a club
+// (kind 'club', the default: clubName, youth, league, CONTACT_ROLES above) and
+// people at an agency (kind 'agency': agencyName and these roles).
+export const CONTACT_KINDS = ['club', 'agency'] as const;
+export type ContactKind = typeof CONTACT_KINDS[number];
+export const AGENCY_ROLES = ['Agent', 'Agency Owner', 'Scout', 'Other'] as const;
+export type AgencyRole = typeof AGENCY_ROLES[number];
+// Men's football, women's football, or both: two independent flags on a contact.
+export const FOOTBALL_SIDES = ['men', 'women'] as const;
+export type FootballSide = typeof FOOTBALL_SIDES[number];
 
 export const LEAGUE_TIERS = ['1st','2nd','3rd','4th','5th+'] as const;
 export const LEAGUE_TIER_VALUES = ['Tier 1','Tier 2','Tier 3','Tier 4','Tier 5+'] as const;

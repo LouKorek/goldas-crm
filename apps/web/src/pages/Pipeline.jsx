@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { listenCollection, updateDoc_, deleteDoc_, restoreDoc_, PATHS } from 'lib/db';
 import { listenPlayers, addPlayer, updatePlayer, promoteToRepresented } from 'data/players';
+import { listenContacts, clubContactsOf } from 'data/contacts';
 import { openDeal, closeDeal, listenDeals } from 'data/deals';
 import { POSITIONS, FOOT_OPTIONS, NAT_TEAM_STATUS, natTeamStatusOf, PIPELINE_STATUS, PIPELINE_STATUS_COLORS,
          COUNTRIES, calcAge, fmtDate, isEuropean, formatPhone, flagEmoji } from 'lib/constants';
@@ -506,7 +507,8 @@ export default function Pipeline({ category = null }) {
   // Contacts feed the LinkedClubsCell dropdown — deduplicated by clubName
   // (case-insensitive, trimmed) and sorted alphabetically.
   const [contacts, setContacts] = useState([]);
-  useEffect(() => listenCollection(PATHS.CONTACTS, setContacts), []);
+  // Club contacts only: an agency's name is not a club to link a player to.
+  useEffect(() => listenContacts((rows) => setContacts(clubContactsOf(rows))), []);
   const clubOptions = useMemo(() => {
     const seen = new Map();
     contacts.forEach(c => {
