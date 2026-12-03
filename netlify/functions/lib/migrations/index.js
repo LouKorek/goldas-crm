@@ -21,6 +21,7 @@ const MIGRATIONS = [
   require('./009-ashdod-squads.js'),
   require('./010-migrate-job-and-times.js'),
   require('./011-deal-money.js'),
+  require('./012-contact-kinds.js'),
 ];
 
 const LOCK_MINUTES = 15;
