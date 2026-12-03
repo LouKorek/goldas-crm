@@ -51,8 +51,8 @@ test('the tabs are routes of the one Contacts screen, remembered per viewer', ()
 test('nav lists the tabs as scopes of /contacts, under the area named Contacts', () => {
   const nav = read('lib/nav.js');
   assert.match(nav, /key: 'clubs', label: t\('Contacts'\), icon: 'clubs', path: '\/contacts'/);
-  assert.match(nav, /\{ label: t\('Clubs'\), path: '\/contacts\/clubs', icon: 'clubs', scopeOf: '\/contacts' \}/);
-  assert.match(nav, /\{ label: t\('Agencies'\), path: '\/contacts\/agencies', icon: 'contacts', scopeOf: '\/contacts' \}/);
+  assert.match(nav, /\{ label: t\('Clubs'\), path: '\/contacts\/clubs', icon: 'clubs', scopeOf: '\/contacts', tab: true \}/);
+  assert.match(nav, /\{ label: t\('Agencies'\), path: '\/contacts\/agencies', icon: 'contacts', scopeOf: '\/contacts', tab: true \}/);
 });
 
 test('the screens that group people by club count club contacts only', () => {

@@ -556,21 +556,23 @@ async function _doFetchClubLogo(name, cacheKey) {
 
 // `src` is a logo already saved on the club record (skips every lookup);
 // `onResolved(url)` fires once a lookup finds one, so the caller can save it.
-export function ClubLogoOrAvatar({ name, size = 28, src, onResolved }) {
+// noLogo: initials only, no logo lookup (an agency or a person, not a club).
+export function ClubLogoOrAvatar({ name, size = 28, src, onResolved, noLogo = false }) {
   const [url, setUrl] = useState(() => {
     if (src) return src;
+    if (noLogo) return null;
     const k = (name || '').trim().toLowerCase();
     return k in _logoCache ? _logoCache[k] : undefined;
   });
 
   useEffect(() => {
     if (src) { setUrl(src); return; }
-    if (!name || name.trim().length < 2) { setUrl(null); return; }
+    if (noLogo || !name || name.trim().length < 2) { setUrl(null); return; }
     const k = name.trim().toLowerCase();
     if (k in _logoCache) { setUrl(_logoCache[k]); if (_logoCache[k] && onResolved) onResolved(_logoCache[k]); return; }
     fetchClubLogo(name).then(logo => { setUrl(logo); if (logo && onResolved) onResolved(logo); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, src]);
+  }, [name, src, noLogo]);
 
   if (url) {
     return (
@@ -912,8 +914,8 @@ export default function Requirements() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <ClubLogoOrAvatar name={p.clubName} size={30} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.clubName}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                    <span style={{ fontWeight: 600, fontSize: 14, minWidth: 0, overflowWrap: 'anywhere' }}>{p.clubName}</span>
                     {p.clubIsYouth && <U19 />}
                   </div>
                   <div className="m-sub">{[`${p.league || ''}${p.tablePosition ? ` · #${p.tablePosition}` : ''}`, p.gender ? t(p.gender) : ''].filter(Boolean).join(' · ')}</div>

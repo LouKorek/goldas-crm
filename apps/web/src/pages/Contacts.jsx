@@ -204,31 +204,46 @@ export default function Contacts() {
       ) : (
         <>
         <div className="mobile-cards">
-          {filtered.map(c => (
+          {filtered.map(c => {
+            // The card is headed by the club or agency, in full; a contact with
+            // neither (an agent with no agency yet) is headed by the person.
+            const org = orgOf(c);
+            const title = org || c.contactName || t('Unknown');
+            const person = org ? c.contactName : '';
+            const sub = [kind === 'club' ? c.league : '', footballLabel(c)].filter(Boolean).join(' · ');
+            return (
             <div key={c.id} className="m-card">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <ClubLogoOrAvatar name={orgOf(c)} size={30} />
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                <ClubLogoOrAvatar name={title} size={32} noLogo={kind === 'agency' || !org} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{orgOf(c) || '—'}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                    <span style={{ fontWeight: 600, fontSize: 14.5, minWidth: 0, overflowWrap: 'anywhere' }}>{title}</span>
                     {c.clubIsYouth && <U19 />}
                   </div>
-                  {c.league && <div className="m-sub">{c.league}</div>}
-                  {footballLabel(c) && <div className="m-sub">{footballLabel(c)}</div>}
+                  {sub && <div style={{ marginTop: 2 }}><span className="m-sub">{sub}</span></div>}
                 </div>
-                {canEdit && <RowActions onDelete={() => remove(c)} onEdit={() => openEdit(c)} onDuplicate={() => openDup(c)}>{touchAction(c)}</RowActions>}
               </div>
-              {(c.contactName || c.contactRole || c.contactPhone) && (
+              {(person || c.contactRole) && (
                 <div className="m-meta" style={{ marginTop: 8 }}>
-                  {c.contactName && <span>{c.contactName}</span>}
+                  {person && <span style={{ color: 'var(--text)', fontWeight: 500 }}>{person}</span>}
                   {c.contactRole && <span className="m-sub">{t(c.contactRole)}</span>}
-                  {c.contactPhone && <span className="ltr">{formatPhone(c.contactPhone)}</span>}
-                  {c.contactPhone && <PhoneActions phone={c.contactPhone} />}
                 </div>
               )}
               <TouchChip c={c} />
+              {(c.contactPhone || canEdit) && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                  {c.contactPhone ? (
+                    <div className="m-meta">
+                      <span className="ltr">{formatPhone(c.contactPhone)}</span>
+                      <PhoneActions phone={c.contactPhone} />
+                    </div>
+                  ) : <span />}
+                  {canEdit && <RowActions onDelete={() => remove(c)} onEdit={() => openEdit(c)} onDuplicate={() => openDup(c)}>{touchAction(c)}</RowActions>}
+                </div>
+              )}
             </div>
-          ))}
+            );
+          })}
         </div>
         <div className="card desktop-table" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="table-wrap">
@@ -249,16 +264,18 @@ export default function Contacts() {
                       {canEdit && <RowActions onDelete={() => remove(c)} onEdit={() => openEdit(c)} onDuplicate={() => openDup(c)}>{touchAction(c)}</RowActions>}
                     </td>
                     <td style={{ textAlign: 'start', paddingInlineStart: 24 }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, justifyContent: 'flex-start' }}>
-                        <ClubLogoOrAvatar name={orgOf(c)} size={26} />
-                        <div style={{ textAlign: 'start' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <span style={{ fontWeight: 500, whiteSpace: 'nowrap', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{orgOf(c) || '—'}</span>
-                            {c.clubIsYouth && <U19 />}
+                      {orgOf(c) ? (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, justifyContent: 'flex-start' }}>
+                          <ClubLogoOrAvatar name={orgOf(c)} size={26} noLogo={kind === 'agency'} />
+                          <div style={{ textAlign: 'start' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <span style={{ fontWeight: 500, maxWidth: 280, overflowWrap: 'anywhere' }}>{orgOf(c)}</span>
+                              {c.clubIsYouth && <U19 />}
+                            </div>
+                            {c.league && <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 1 }}>{c.league}</div>}
                           </div>
-                          {c.league && <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 1 }}>{c.league}</div>}
                         </div>
-                      </div>
+                      ) : <span style={{ color: 'var(--text-3)' }}>—</span>}
                     </td>
                     <td style={{ textAlign: 'start', paddingInlineStart: 24 }}>
                       {(c.contactName || c.contactRole) ? (

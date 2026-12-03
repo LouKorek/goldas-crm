@@ -164,7 +164,7 @@ export default function Finance() {
           {list.map((r) => (
             <Link key={`${r.dealId}-${r.payment.id}`} to={dealLink(r)} className="m-card" style={{ color: 'inherit', textDecoration: 'none', display: 'block' }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                <span style={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.playerName} ↔ {r.clubName}</span>
+                <span style={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{r.playerName} ↔ {r.clubName}</span>
                 <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{rowMoney(r)}</span>
               </div>
               <div className="m-meta" style={{ marginTop: 6 }}>
