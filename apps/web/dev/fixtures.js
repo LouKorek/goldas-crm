@@ -1,6 +1,6 @@
 import { addNetworkFixtures } from './fixtures-network.js';
 import { addWave5Fixtures } from './fixtures-wave5.js';
-import { clubKey } from '@goldas/domain';
+import { clubKey, pickDealMoney, stripDealMoney } from '@goldas/domain';
 const CLUBS = ['מכבי חיפה', 'הפועל באר שבע', 'בית"ר ירושלים', 'מכבי תל אביב', 'Real Betis', 'FC Porto'];
 const CLUB_KEYS = CLUBS.map(clubKey);
 const POS = ['GK', 'CB', 'RB', 'LB', 'DM', 'CM', 'AM', 'RW', 'LW', 'ST'];
@@ -111,3 +111,10 @@ export const FIXTURES = {
 addNetworkFixtures(FIXTURES);
 // Wave 5: a plan and injuries on p1 and p2, commission terms on deals (dev/fixtures-wave5.js).
 addWave5Fixtures(FIXTURES);
+// A deal's money (payments, commission terms, fee, salary) lives in its own
+// document, deal_money/{id}, as in the app since migration 011: the deals carry
+// none, and only an admin's screens load it (dev/mock-dealMoney.js). d9 still
+// carries its payments on the deal too, as a deal written before the migration
+// ran would: listenDeals drops them for a manager (scripts/money-harness-check.mjs).
+FIXTURES.deal_money = FIXTURES.deals.map((d) => ({ id: d.id, dealId: d.id, ...pickDealMoney(d) }));
+FIXTURES.deals = FIXTURES.deals.map((d) => (d.id === 'd9' ? d : stripDealMoney(d)));

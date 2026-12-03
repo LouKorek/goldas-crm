@@ -31,4 +31,12 @@ export const listenRecycleBin = (callback) => {
 };
 
 export const restoreItem = (item) => restoreDoc_(item._path, item.id);
-export const purgeItem = (item) => purgeDoc_(item._path, item.id);
+// A purged deal's money document goes with it (admins only purge, and they have 'money'; the
+// nightly sweep deletes any money document left without its deal).
+export const purgeItem = async (item) => {
+  await purgeDoc_(item._path, item.id);
+  if (item._path === 'deals') {
+    const { purgeDealMoney } = await import('data/dealMoney');
+    await purgeDealMoney(item.id).catch((e) => console.warn('deal money purge failed:', e?.message));
+  }
+};

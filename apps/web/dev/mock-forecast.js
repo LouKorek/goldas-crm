@@ -2,7 +2,7 @@
 // the real domain engine over the dev fixtures (invented deals), as golda-feed
 // does on the server. The text readers are a small stand-in for lib/golda-deal.js.
 // Admin only, as on the server: another role gets the 403 the app gets.
-import { forecastCommission, forecastLater, filterForecast, forecastWindow, clampMonths, cleanCommissionTerms, commissionDisplay, emptyForecast } from '@goldas/domain';
+import { forecastCommission, forecastLater, filterForecast, forecastWindow, clampMonths, cleanCommissionTerms, commissionDisplay, emptyForecast, mergeDealMoney } from '@goldas/domain';
 import { FIXTURES } from './fixtures.js';
 import { updateDoc_, currentUserMeta } from 'lib/db';
 
@@ -29,7 +29,8 @@ const commission = (text) => {
   return figure(s);
 };
 const readers = { figure, commission };
-const live = () => (FIXTURES.deals || []).filter((d) => !d.deletedAt);
+// The deals with their money (FIXTURES.deal_money), as golda-feed reads them for an admin.
+const live = () => mergeDealMoney((FIXTURES.deals || []).filter((d) => !d.deletedAt), new Map((FIXTURES.deal_money || []).map((m) => [m.id, m])));
 const wait = () => new Promise((r) => setTimeout(r, 120));
 
 const adminOnly = () => { if (currentUserMeta().role !== 'admin') { const e = new Error('Request failed (403)'); e.status = 403; throw e; } };
@@ -58,7 +59,9 @@ export const saveTerms = async (dealId, terms) => {
     const t = { ...c.terms, by: 'lou@example.com', at: new Date().toISOString() };
     patch = { commissionTerms: t, commission: commissionDisplay(t) };
   }
-  await updateDoc_('deals', dealId, patch);
+  // The terms are the deal's money: they go on its deal_money document (FIXTURES.deal_money).
+  if (!(FIXTURES.deal_money || []).some((m) => m.id === dealId)) (FIXTURES.deal_money = FIXTURES.deal_money || []).push({ id: dealId, dealId });
+  await updateDoc_('deal_money', dealId, patch);
   const after = { ...deal, ...patch };
   const p = forecastCommission([after], { today: TODAY, months: 24, readers });
   return { deal: { id: dealId, commissionTerms: after.commissionTerms, commission: after.commission || '' }, rows: [...p.rows, ...p.undated], noFigure: p.noFigure };

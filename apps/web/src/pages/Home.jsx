@@ -2,13 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { listenCollection, PATHS } from 'lib/db';
 import { listenPlayers } from 'data/players';
+import { listenDeals } from 'data/deals';
+import { useDealMoney } from 'lib/useDealMoney';
 import { loadSettings, unifiedAlerts, alertLink, listenFifaFindings } from 'lib/alerts';
 import { listenTrainings, trainingsInRange } from 'data/trainings';
 import { listenGoldaAudit } from 'data/golda';
 import { fmtDate } from 'lib/constants';
 import { useRole, useCan } from 'lib/roleContext';
 import { t, fmtLongDate, fmtDateTime, tl, getLang } from 'lib/i18n';
-import { playerName, israelDate, addDays, AGE_GROUPS } from '@goldas/domain';
+import { playerName, israelDate, addDays, AGE_GROUPS, mergeDealMoney } from '@goldas/domain';
 import { PageHeader, Skeleton } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
 import InstallHint from 'components/push/InstallHint';
@@ -78,7 +80,10 @@ function Today() {
   const money = useCan('money');
   const [players, setPlayers] = useState(null);
   const [matches, setMatches] = useState([]);
-  const [deals, setDeals] = useState([]);
+  const [dealRows, setDeals] = useState([]);
+  // The payment alerts (admins) read the money from deal_money; nobody else loads it.
+  const moneyById = useDealMoney(money);
+  const deals = useMemo(() => mergeDealMoney(dealRows, moneyById), [dealRows, moneyById]);
   const [tasks, setTasks] = useState([]);
   const [audit, setAudit] = useState([]);
   const [jobs, setJobs] = useState([]);
@@ -91,7 +96,7 @@ function Today() {
     const u = [
       listenPlayers({ stage: 'represented' }, setPlayers),
       listenCollection(PATHS.MATCHES, setMatches),
-      listenCollection(PATHS.DEALS, setDeals),
+      listenDeals({}, setDeals),
       listenCollection(PATHS.TASKS, (rows) => setTasks(rows.filter((x) => x.owner === email && !x.done))),
       listenGoldaAudit(setAudit),
       listenCollection('jobs', setJobs),

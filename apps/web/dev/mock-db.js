@@ -5,7 +5,11 @@ import { FIXTURES } from './fixtures.js';
 const listeners = {};
 const emit = (path) => (listeners[path] || []).forEach((cb) => cb((FIXTURES[path] || []).filter((r) => !r.deletedAt)));
 
+// Every collection this page listened to, in order (the money check reads it:
+// scripts/money-harness-check.mjs).
+window.__listened = window.__listened || [];
 export const listenCollection = (path, callback) => {
+  window.__listened.push(path);
   (listeners[path] = listeners[path] || []).push(callback);
   setTimeout(() => emit(path), 0);
   return () => { listeners[path] = (listeners[path] || []).filter((x) => x !== callback); };

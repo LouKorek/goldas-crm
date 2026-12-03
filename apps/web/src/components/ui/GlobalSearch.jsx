@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { listenCollection, PATHS } from 'lib/db';
 import { listenPlayers } from 'data/players';
-import { withPlayerMarket } from 'data/deals';
+import { withPlayerMarket, listenDeals } from 'data/deals';
 import { useRole } from 'lib/roleContext';
 import { playerName, STAGE_LABELS } from '@goldas/domain';
 import { DESTINATIONS } from 'lib/nav';
@@ -38,7 +38,7 @@ export default function GlobalSearch({ open, onClose }) {
       listenPlayers({}, setPlayers),
       listenCollection(PATHS.CLUBS, setClubs),
       listenCollection(PATHS.CONTACTS, setContacts),
-      listenCollection(PATHS.DEALS, (rows) => setDeals(rows.filter((d) => !d.closedAt))),
+      listenDeals({ open: true }, setDeals),
       listenCollection(PATHS.TASKS, (rows) => setTasks(rows.filter((x) => x.owner === email && !x.done))),
     ];
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };

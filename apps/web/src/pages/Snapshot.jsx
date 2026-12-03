@@ -16,7 +16,8 @@
 // filter set kept in Firestore (`saved_views`) that anyone can re-apply.
 // The engine is packages/domain/src/engines/analytics.ts; this is the view.
 // A deal's money (commission, transfer fee) is for a role with 'money' only
-// (useCan('money')): without it the deals arrive here without their money
+// (useCan('money')): their money is merged in from deal_money (lib/useDealMoney.js)
+// for an admin only; without it the deals arrive here without their money
 // fields, and the commission chart, the expected-commission tile, the funnel's
 // commission and the fee and commission columns are not on the board, in the
 // records or in the Excel / PDF / print report, whatever a link or saved view asks.
@@ -24,6 +25,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { listenCollection, addDoc_, deleteDoc_, canEditNow, PATHS } from 'lib/db';
 import { useCan } from 'lib/roleContext';
+import { useDealMoney } from 'lib/useDealMoney';
+import { listenDeals } from 'data/deals';
 import { t, tl, getLang, isRtl, srcLang, docText } from 'lib/i18n';
 import { toast, SortTh, Skeleton } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
@@ -31,7 +34,7 @@ import { Donut, Bars, Columns, MultiLine, Funnel, Heatmap, Timeline, toPng } fro
 import {
   SOURCE_LABELS, PERIOD_LABELS, buildCtx, applyFilters, slice, kpis, measure as measureOf,
   dimension, decodeState, encodeState, drillInto, columnsFor, recordPath, formatValue, DEFAULT_STATE,
-  matrix, dealFunnel, contractTimeline, trends, measureAllowed, isDealMoneyField,
+  matrix, dealFunnel, contractTimeline, trends, measureAllowed, isDealMoneyField, mergeDealMoney,
 } from '@goldas/domain';
 
 const PERIODS = ['all', 'season', 'quarter', 'month', 'next90', 'last12m'];
@@ -111,12 +114,15 @@ export default function Snapshot() {
   const state = useMemo(() => decodeState(params.toString(), { money }), [params, money]);
   const setState = (next) => setParams(encodeState(next), { replace: false });
 
-  const [data, setData] = useState({ players: null, deals: [], matches: [], requirements: [], tasks: [], trainings: [], interactions: [] });
+  const [raw, setData] = useState({ players: null, deals: [], matches: [], requirements: [], tasks: [], trainings: [], interactions: [] });
+  // The commission and the fee come from deal_money, loaded for an admin only.
+  const moneyById = useDealMoney(money);
+  const data = useMemo(() => (moneyById ? { ...raw, deals: mergeDealMoney(raw.deals, moneyById) } : raw), [raw, moneyById]);
   useEffect(() => {
     const set = (k) => (rows) => setData((d) => ({ ...d, [k]: rows }));
     const u = [
       listenCollection(PATHS.PLAYERS, set('players')),
-      listenCollection(PATHS.DEALS, set('deals')),
+      listenDeals({}, set('deals')),
       listenCollection(PATHS.MATCHES, set('matches')),
       listenCollection(PATHS.CLUB_REQUIREMENTS, set('requirements')),
       listenCollection(PATHS.TASKS, set('tasks')),
