@@ -59,6 +59,7 @@ const App = () => (
           <Route path="finance/forecast" element={role.role === 'admin' ? <CommissionForecast /> : <Navigate to="/home/today" replace />} />
           <Route path="scouting/ranking" element={<ProspectRanking />} />
           <Route path="contacts" element={<Contacts />} />
+          <Route path="contacts/:tab" element={<Contacts />} />
           <Route path="clubs" element={<Clubs />} />
           <Route path="clubs/:id" element={<Clubs />} />
           {['men', 'women', 'youth', 'jewish'].map((c) => <Route key={c} path={`pipeline/${c}`} element={<Pipeline category={c} />} />)}

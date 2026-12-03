@@ -182,6 +182,7 @@ function Crm() {
                   access.role === 'admin' ? <Migrations /> : <Navigate to="/dashboard" replace />
                 } />
                 <Route path="contacts"       element={<Contacts />} />
+                <Route path="contacts/:tab"  element={<Contacts />} />
                 <Route path="pipeline/men"   element={<Pipeline category="men" />} />
                 <Route path="pipeline/women" element={<Pipeline category="women" />} />
                 <Route path="pipeline/youth" element={<Pipeline category="youth" />} />

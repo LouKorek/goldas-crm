@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { listenCollection, PATHS, personName, currentUserMeta } from 'lib/db';
 import { listenPlayers } from 'data/players';
+import { listenContacts } from 'data/contacts';
 import { loadWeights, saveWeights } from 'data/prospectRank';
 import { PageHeader, Empty, Skeleton, ExportMenu, Modal, ChipGroup, toast } from 'components/ui/UI';
 import Icon from 'components/ui/Icons';
@@ -279,7 +280,7 @@ export default function ProspectRanking() {
   useEffect(() => listenPlayers({ notStage: 'represented' }, setPlayers), []);
   useEffect(() => listenCollection(PATHS.CLUB_REQUIREMENTS, setRequirements), []);
   useEffect(() => listenCollection(PATHS.MATCHES, setMatches), []);
-  useEffect(() => listenCollection(PATHS.CONTACTS, setContacts), []);
+  useEffect(() => listenContacts(setContacts), []);
   useEffect(() => listenCollection(PATHS.INTERACTIONS, setInteractions), []);
   useEffect(() => {
     let on = true;

@@ -7,6 +7,7 @@ import W5_PLAN from './wave5/plan.js';
 import W5_INJURIES from './wave5/injuries.js';
 import W5_RANK from './wave5/rank.js';
 import W5_FORECAST from './wave5/forecast.js';
+import CONTACT_KINDS from './wave5/contacts.js';
 
 const ZH = {
   "Gold A&S": "Gold A&S",
@@ -2566,6 +2567,8 @@ const ZH = {
   ...W5_INJURIES.zh,
   ...W5_RANK.zh,
   ...W5_FORECAST.zh,
+  // The contacts book's two kinds and the men's / women's flags (i18n/wave5/contacts.js).
+  ...CONTACT_KINDS.zh,
 };
 
 export default ZH;

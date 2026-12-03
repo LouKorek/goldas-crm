@@ -7,6 +7,7 @@ import W5_PLAN from './wave5/plan.js';
 import W5_INJURIES from './wave5/injuries.js';
 import W5_RANK from './wave5/rank.js';
 import W5_FORECAST from './wave5/forecast.js';
+import CONTACT_KINDS from './wave5/contacts.js';
 
 const KO = {
   "Gold A&S": "Gold A&S",
@@ -2566,6 +2567,8 @@ const KO = {
   ...W5_INJURIES.ko,
   ...W5_RANK.ko,
   ...W5_FORECAST.ko,
+  // The contacts book's two kinds and the men's / women's flags (i18n/wave5/contacts.js).
+  ...CONTACT_KINDS.ko,
 };
 
 export default KO;

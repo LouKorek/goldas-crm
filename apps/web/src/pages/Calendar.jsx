@@ -5,6 +5,7 @@ import { db } from 'lib/firebase';
 import { listenCollection, PATHS } from 'lib/db';
 import { callFunction } from 'lib/api';
 import { listenPlayers } from 'data/players';
+import { listenContacts, orgOf } from 'data/contacts';
 import { listenMeetings, addMeeting, updateMeeting, deleteMeeting, restoreMeeting } from 'data/meetings';
 import { listenTrainings, addTraining, updateTraining, deleteTraining, restoreTraining, cancelTrainingOccurrence, moveTrainingOccurrence, resetTrainingOccurrence, trainingsInRange } from 'data/trainings';
 import { TIME_SLOTS, fmtDate } from 'lib/constants';
@@ -175,7 +176,7 @@ function MeetingModal({ initial, players, contacts = [], onClose }) {
           {(form.linkedContacts || []).map((id) => <button key={id} type="button" className="chip active" onClick={() => s('linkedContacts')(form.linkedContacts.filter((x) => x !== id))}>{contactName(id)} ✕</button>)}
         </div>
         <input value={cq} onChange={(e) => setCq(e.target.value)} placeholder={t('Type to search')} />
-        {contactList.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 4 }}>{contactList.map((c) => <button key={c.id} type="button" className="btn btn-ghost btn-sm" style={{ justifyContent: 'flex-start' }} onClick={() => { const cur = form.linkedContacts || []; if (!cur.includes(c.id)) s('linkedContacts')([...cur, c.id]); setCq(''); }}>{c.contactName}{c.clubName ? ` · ${c.clubName}` : ''}</button>)}</div>}
+        {contactList.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 4 }}>{contactList.map((c) => <button key={c.id} type="button" className="btn btn-ghost btn-sm" style={{ justifyContent: 'flex-start' }} onClick={() => { const cur = form.linkedContacts || []; if (!cur.includes(c.id)) s('linkedContacts')([...cur, c.id]); setCq(''); }}>{c.contactName}{orgOf(c) ? ` · ${orgOf(c)}` : ''}</button>)}</div>}
       </Field>
       <Field label={t('Notes')}><textarea rows={3} value={form.notes} onChange={(e) => s('notes')(e.target.value)} /></Field>
       {initial.guests?.length > 0 && <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{t('Guests')}: {initial.guests.join(', ')}</div>}
@@ -233,7 +234,7 @@ export default function Calendar() {
   }, []);
   useEffect(() => listenMeetings(setMeetings), []);
   const [contacts, setContacts] = useState([]);
-  useEffect(() => listenCollection(PATHS.CONTACTS, setContacts), []);
+  useEffect(() => listenContacts(setContacts), []);
 
   // Admin-only: pull fixtures for every represented player (background function).
   const syncNow = async () => {

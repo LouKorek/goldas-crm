@@ -1,7 +1,7 @@
 // The recycle bin: everything soft-deleted in the last 30 days, across the
 // collections that support it, with restore and (admin) permanent delete.
 import { listenCollection, restoreDoc_, purgeDoc_, SOFT_DELETE } from 'lib/db';
-import { playerName } from '@goldas/domain';
+import { playerName, contactOrgName } from '@goldas/domain';
 
 export const RECYCLE_LABELS = {
   players: 'שחקן', clubs: 'מועדון', deals: 'עסקה', club_requirements: 'דרישה',
@@ -14,7 +14,8 @@ export const recycleTitle = (path, r) => {
     case 'clubs': return r.name;
     case 'deals': return `${r.playerName} ↔ ${r.clubName}`;
     case 'club_requirements': return `${r.clubName || ''} · ${r.requiredPosition || ''}`;
-    case 'contacts': return `${r.contactName || ''} (${r.clubName || ''})`;
+    // An agency contact shows its agency (migration 012), a club contact its club.
+    case 'contacts': return `${r.contactName || ''} (${contactOrgName(r)})`;
     case 'matches': return `${r.homeTeam || ''} – ${r.awayTeam || ''} ${r.date || ''}`;
     case 'tasks': return r.title || r.text || '';
     case 'meetings': return `${r.title || ''} ${r.date || ''}`;
