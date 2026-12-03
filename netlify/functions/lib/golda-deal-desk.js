@@ -234,7 +234,8 @@ function tools(ctx) {
     deal_simulate: async (input = {}) => {
       const today = israelDate(now());
       const money = allowed(role, 'money');
-      const deal = await one(db, 'deals', input.dealId);
+      // Its payments and commission (deal_money/{id}) feed the regulation pointers, for a role with 'money' only.
+      const deal = await require('./deal-money.js').withMoney(db, await one(db, 'deals', input.dealId), role);
       if (input.dealId && !deal) throw new Error('deal not found');
       const player = await one(db, 'players', input.playerId || (deal && deal.playerId));
       if (input.playerId && !player) throw new Error('player not found');

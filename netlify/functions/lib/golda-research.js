@@ -33,7 +33,7 @@
 // Read and written by functions only. Nothing private goes to a log or a job
 // note: states and numbers.
 const crypto = require('crypto');
-const { can, israelDate, playerName, playerMatchRows, summarizeStats, currentSeason } = require('@goldas/domain');
+const { can, israelDate, playerName, playerMatchRows, summarizeStats, currentSeason, mergeDealMoney, stripDealMoney } = require('@goldas/domain');
 const cost = require('./golda-cost.js');
 const { effortForTask } = require('./golda-effort.js');
 
@@ -272,6 +272,13 @@ async function all(db, col) {
   return live((await db.collection(col).get()).docs.map((d) => ({ id: d.id, ...d.data() })));
 }
 
+/** The deals: with their money (deal_money/{id}) for an asker with 'money', without it otherwise (deal_money unread). */
+async function dealsOf(db, money) {
+  const deals = await all(db, 'deals');
+  if (!money) return deals.map(stripDealMoney);
+  return mergeDealMoney(deals, await require('./deal-money.js').loadMoney(db));
+}
+
 /**
  * ownDataOf(db, job, { money, now }) → { known, own }
  *   known  the few facts that identify the subject, for the search (never money, never notes)
@@ -301,7 +308,7 @@ async function ownDataOf(db, job, { money = false, now = Date.now() } = {}) {
         row('סיום חוזה', dateHe(p.contractEnd)),
         row('נבחרת', p.natTeamStatus || ''),
       );
-      const deals = (await all(db, 'deals')).filter((d) => d.playerId === p.id);
+      const deals = (await dealsOf(db, money)).filter((d) => d.playerId === p.id);
       const open = deals.filter((d) => !d.closedAt && !['Contract Signed', 'Not Relevant'].includes(d.stage));
       own.profile.push(row('עסקאות פתוחות', open.map((d) => `${d.clubName || ''}${d.stage ? ` (${d.stage})` : ''}`).filter((x) => x.trim()).join(', ')));
       // Our free-text notes may hold salary talk: they go in only for an asker with the money permission.
@@ -333,7 +340,7 @@ async function ownDataOf(db, job, { money = false, now = Date.now() } = {}) {
       if (!q) return keep();
       const has = (v) => { const n = norm(v); return Boolean(n) && (n.includes(q) || q.includes(n)); };
       known.name = job.clubName || job.subject;
-      const [players, requirements, contacts, deals] = await Promise.all(['players', 'club_requirements', 'contacts', 'deals'].map((c) => all(db, c)));
+      const [players, requirements, contacts, deals] = await Promise.all([...['players', 'club_requirements', 'contacts'].map((c) => all(db, c)), dealsOf(db, money)]);
       const ours = players.filter((p) => has(p.currentClub) || has(p.loanFrom));
       const reqs = requirements.filter((r) => has(r.clubName));
       const there = deals.filter((d) => has(d.clubName));

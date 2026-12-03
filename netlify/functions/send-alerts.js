@@ -15,7 +15,8 @@ const { schedule } = require('@netlify/functions');
 const { admin, getDb, OWNER_EMAIL, listRepresented, isLive } = require('./lib/firestore.js');
 const { internalHeaders } = require('./lib/auth.js');
 const { pushUrgent } = require('./lib/push.js');
-const { computeAlerts, mergeSettings, israelDate, daysBetween, normalizeRole } = require('@goldas/domain');
+const { computeAlerts, mergeSettings, israelDate, daysBetween, normalizeRole, mergeDealMoney } = require('@goldas/domain');
+const { loadMoney } = require('./lib/deal-money.js');
 const nodemailer = require('nodemailer');
 
 // Matches are emailed one day ahead only; the screen shows the whole week.
@@ -102,7 +103,7 @@ async function saveSent(db, keys, today) {
 async function sendDigest(job) {
   const db = getDb();
   const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter(isLive);
-  const [players, matches, deals, requirements, tasks, jobs, settings, recipients, sent] = await Promise.all([
+  const [players, matches, dealRows, requirements, tasks, jobs, settings, recipients, sent] = await Promise.all([
     listRepresented(db),
     db.collection('matches').get().then(rows),
     db.collection('deals').get().then(rows),
@@ -113,6 +114,8 @@ async function sendDigest(job) {
     fetchRecipients(db),
     loadSent(db),
   ]);
+  // The deals with their money (deal_money/{id}): splitByRole keeps the payment alerts to the admins' copy.
+  const deals = mergeDealMoney(dealRows, await loadMoney(db));
   const now = new Date();
   const today = israelDate(now);
   // money: true here; splitByRole keeps the payment alerts to the admins' copy.

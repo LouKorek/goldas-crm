@@ -17,6 +17,7 @@ const MIGRATIONS = [
   require('./008-kishronot-hadera.js'),
   require('./009-ashdod-squads.js'),
   require('./010-migrate-job-and-times.js'),
+  require('./011-deal-money.js'),
 ];
 
 async function records(store) {

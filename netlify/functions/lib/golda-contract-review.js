@@ -907,7 +907,9 @@ async function review(ctx, input = {}) {
   };
   const player = await doc1('players', input.playerId);
   if (input.playerId && !player) throw new Error('player not found');
-  const deal = reviewDeal(await doc1('deals', input.dealId), ctx.role || (ctx.identity && ctx.identity.role));
+  const reader = ctx.role || (ctx.identity && ctx.identity.role);
+  // A deal's money is on deal_money/{id}, read for a role with 'money' only.
+  const deal = reviewDeal(await require('./deal-money.js').withMoney(db, await doc1('deals', input.dealId), reader), reader);
   if (!Array.isArray(input.clauses)) throw new Error('clauses is required: every clause you found, with its page and exact words');
   const doc = await documentOf(ctx, input, player);
   const layer = textLayer(doc);

@@ -3,7 +3,10 @@
 //                  players, saved to match_scores/{requirementId};
 //   2. alerts    — the full alert set, saved to app_meta/alertsSnapshot so
 //                  Golda's morning briefing and the email read one list;
-//   3. cleanup   — stored files no player references any more are removed.
+//   3. cleanup   — stored files no player references any more are removed;
+//   4. money     — a deal's money left on deals/{id} moves to deal_money/{id},
+//                  and the money of a deal that no longer exists is deleted
+//                  (lib/deal-money.js sweep; migration 011 moved it all once).
 // Age groups need no job: they follow the IFA cohort rule from the season
 // (July 1), so the rollover happens on its own (ageGroups.ts).
 //
@@ -12,6 +15,7 @@ const { schedule } = require('@netlify/functions');
 const { admin, getDb, isLive } = require('./lib/firestore.js');
 const { runJob } = require('./lib/jobs.js');
 const { computeAlerts, topMatches, mergeSettings, stageOfPlayer } = require('@goldas/domain');
+const dealMoney = require('./lib/deal-money.js');
 
 const FILE_FIELDS = ['contractFiles', 'passportFiles', 'reprFiles', 'photoFiles', 'mandateFiles', 'files'];
 const ORPHAN_MIN_AGE_MS = 7 * 86400000;
@@ -70,6 +74,13 @@ async function runAlerts(db, data, job) {
   return r.total;
 }
 
+/** deal_money ← money still on a deal (the money document's own key wins); a deal that is gone loses its money document. */
+async function runMoneySweep(db, job) {
+  const r = await dealMoney.sweep(db, { admin });
+  job.note(`money: ${r.moved} deals had money moved to deal_money, ${r.orphans} money documents of deleted deals removed`);
+  return r;
+}
+
 /** Remove stored files no record points to any more (older than a week). */
 async function runOrphanCleanup(db, data, job) {
   const referenced = new Set();
@@ -111,6 +122,8 @@ async function nightly(job) {
   out.alerts = await runAlerts(db, data, job);
   try { out.cleanup = await runOrphanCleanup(db, data, job); }
   catch (e) { job.note(`cleanup failed: ${e.message}`); out.cleanupError = String(e.message); }
+  try { out.money = await runMoneySweep(db, job); }
+  catch (e) { job.note(`money sweep failed: ${e.message}`); out.moneyError = String(e.message); }
   return out;
 }
 
@@ -118,4 +131,4 @@ exports.handler = schedule('0 3 * * *', async () => {
   try { const r = await runJob('nightly-engines', nightly); return { statusCode: 200, body: JSON.stringify(r) }; }
   catch (e) { console.error('nightly-engines failed:', e); return { statusCode: 500, body: String(e) }; }
 });
-exports._internal = { runMatching, runAlerts, runOrphanCleanup, nightly };
+exports._internal = { runMatching, runAlerts, runOrphanCleanup, runMoneySweep, nightly };

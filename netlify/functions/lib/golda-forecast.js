@@ -34,8 +34,10 @@
 // _internal.flags.on.
 const { can, forecastCommission, forecastLater, filterForecast, forecastSheets, forecastWindow, clampMonths,
   cleanCommissionTerms, commissionDisplay, commissionDisplayHe, emptyForecast, israelDate, formatMoney,
-  buildWorkbook, workbookFileName, XLSX_MIME, STAGE_SCENARIO, SCENARIOS } = require('@goldas/domain');
+  buildWorkbook, workbookFileName, XLSX_MIME, STAGE_SCENARIO, SCENARIOS, mergeDealMoney, mergeOneDealMoney } = require('@goldas/domain');
 const langs = require('./golda-langs.js');
+// A deal's money (its terms, its commission text, its payments) is on deal_money/{dealId} (lib/deal-money.js).
+const dealMoney = require('./deal-money.js');
 
 const FORECAST_READY = true;
 const flags = { on: FORECAST_READY };
@@ -185,9 +187,9 @@ const readers = () => {
   return { figure: readFigure, commission: readCommission };
 };
 
-/** Every live deal, with players and clubs only when a deal has no name of its own. */
+/** Every live deal with its money (every caller is behind 'money'), with players and clubs only when a deal has no name of its own. */
 async function loadDeals(db) {
-  const deals = rows(await db.collection('deals').get()).filter(live);
+  const deals = mergeDealMoney(rows(await db.collection('deals').get()).filter(live), await dealMoney.loadMoney(db));
   const needPlayers = deals.some((d) => !d.playerName && d.playerId);
   const needClubs = deals.some((d) => !d.clubName && d.clubId);
   const players = needPlayers ? rows(await db.collection('players').get()) : [];
@@ -271,8 +273,6 @@ const shownSums = (s) => ({ ...s, text: Object.fromEntries(SCENARIOS.map((k) => 
 function tools(ctx) {
   if (!on()) return {};
   const { db, admin, identity = {}, role, state = {}, turnId, lang: writerLang = 'he' } = ctx;
-  const FieldValue = admin && admin.firestore && admin.firestore.FieldValue;
-  const stamp = () => (FieldValue && FieldValue.serverTimestamp ? FieldValue.serverTimestamp() : new Date().toISOString());
   const me = String(identity.email || '').toLowerCase();
   const byName = `${identity.name || 'לו'} (גולדה)`;
   const allowed = () => identity.role !== 'player' && can(role, 'money');
@@ -287,7 +287,7 @@ function tools(ctx) {
   const readDeal = async (id) => {
     if (!id || !ID.test(String(id))) return null;
     const s = await db.collection('deals').doc(String(id)).get();
-    return s.exists && live(s.data()) ? { id: s.id, ...s.data() } : null;
+    return s.exists && live(s.data()) ? mergeOneDealMoney({ id: s.id, ...s.data() }, await dealMoney.moneyOf(db, s.id)) : null;
   };
 
   /** The rows a deal makes with these terms (its payments still win when it has them). */
@@ -382,11 +382,9 @@ function tools(ctx) {
     if (!checked.ok) throw new Error(`the terms no longer pass: ${checked.errors.join('; ')}. Nothing was written.`);
     const terms = { ...checked.terms, by: me, at: new Date(nowMs()).toISOString() };
     const patch = { commissionTerms: terms, commission: commissionDisplay(terms) };
-    const before = { commissionTerms: deal.commissionTerms === undefined ? null : deal.commissionTerms, commission: deal.commission === undefined ? null : deal.commission };
-    const s = stamp();
-    await db.collection('deals').doc(deal.id).update({ ...patch, updatedAt: s, lastEditedAt: s, lastEditedBy: me, lastEditedByName: byName });
     const batch = `commission_${turnId}`;
-    await ctx.audit({ action: 'update', collection: 'deals', docId: deal.id, before, after: patch, name: deal.playerName || '', summary: `Commission terms: ${patch.commission}` }, batch);
+    // deal_money/{id}, one audit row with the field names only (the values in deal_money_audit): undo_last puts the old terms back.
+    await dealMoney.writeDealMoney(db, deal.id, patch, { admin, by: me, byName, audit: ctx.audit, batch, name: deal.playerName || '', summary: 'Commission terms' });
     delete state.pending.commission;
     state.changed = true;
     const preview = rowsWith({ ...deal, ...patch }, terms);
@@ -441,7 +439,7 @@ async function http(event = {}, ctx = {}) {
   const ref = db.collection('deals').doc(String(body.dealId));
   const snap = await ref.get();
   if (!snap.exists || !live(snap.data())) return json(404, { error: 'not found' });
-  const deal = { id: snap.id, ...snap.data() };
+  const deal = mergeOneDealMoney({ id: snap.id, ...snap.data() }, await dealMoney.moneyOf(db, snap.id));
   let patch;
   if (body.terms === null) {
     if (!deal.commissionTerms) return json(200, { deal: { id: deal.id, commissionTerms: null, commission: deal.commission || '' }, rows: [] });
@@ -453,15 +451,14 @@ async function http(event = {}, ctx = {}) {
     const terms = { ...checked.terms, by: String(user.email || '').toLowerCase(), at: new Date(nowMs).toISOString() };
     patch = { commissionTerms: terms, commission: commissionDisplay(terms) };
   }
-  const before = Object.fromEntries(Object.keys(patch).map((k) => [k, deal[k] === undefined ? null : deal[k]]));
-  const FieldValue = (ctx.admin || fs().admin).firestore.FieldValue;
-  const at = FieldValue.serverTimestamp();
-  await ref.update({ ...patch, updatedAt: at, lastEditedAt: at, lastEditedBy: user.email || '', lastEditedByName: user.name || '' });
-  await db.collection('audit').add({
-    action: 'update', collection: 'deals', docId: deal.id, before, after: patch, fields: Object.keys(patch), name: deal.playerName || '',
-    summary: patch.commissionTerms ? `Commission terms: ${patch.commission}` : 'Commission terms cleared',
-    by: user.email || '', byName: user.name || '', via: 'app', at: FieldValue.serverTimestamp(), undone: false,
+  const admin = ctx.admin || fs().admin;
+  const FieldValue = admin.firestore.FieldValue;
+  // The audit row every role reads names the fields only; the values go to deal_money_audit (lib/deal-money.js).
+  const audit = (entry) => db.collection('audit').add({
+    ...entry, by: user.email || '', byName: user.name || '', via: 'app', at: FieldValue.serverTimestamp(), undone: false,
   });
+  await dealMoney.writeDealMoney(db, deal.id, patch, { admin, by: user.email || '', byName: user.name || '', audit, name: deal.playerName || '',
+    summary: patch.commissionTerms ? 'Commission terms set' : 'Commission terms cleared' });
   const after = { ...deal, ...patch };
   const preview = forecastCommission([after], { today, months: 24, readers: readers() });
   return json(200, {
