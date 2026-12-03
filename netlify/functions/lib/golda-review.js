@@ -176,7 +176,7 @@ async function crmNames(db) {
   return [
     ...players.flatMap((p) => [p.fullName, p.name, p.currentClub, p.loanFrom]),
     ...clubs.map((c) => c.name),
-    ...contacts.flatMap((c) => [c.contactName, c.clubName]),
+    ...contacts.flatMap((c) => [c.contactName, c.clubName, c.agencyName]),
     ...users.map((u) => u.name),
     ...requirements.map((r) => r.clubName),
   ].filter((n) => typeof n === 'string' && n.trim());

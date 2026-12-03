@@ -31,7 +31,7 @@
 // Storage: mail_messages/{gmailId} and mail_state/sync, both read and written
 // only by functions (admin SDK); the browser never reads them directly.
 const crypto = require('crypto');
-const { clubKey, playerName, normalizeEmail, normalizeMailDomain, isFreeMailDomain, emailDomainOf, addressInDomain } = require('@goldas/domain');
+const { clubKey, playerName, normalizeEmail, normalizeMailDomain, isFreeMailDomain, emailDomainOf, addressInDomain, isAgencyContact } = require('@goldas/domain');
 const { normName, wordVariants, nearWord } = require('./gcal-sync.js');
 const auth = require('./gmail-auth.js');
 
@@ -81,7 +81,8 @@ function buildBook({ contacts = [], clubs = [], deals = [], players = [], own = 
     const e = normalizeEmail(c.contactEmail);
     if (!e || e === ownAddr) continue;
     if (!emails.has(e)) emails.set(e, []);
-    emails.get(e).push({ contactId: c.id, clubId: clubOf(c.clubId, c.clubName) });
+    // An agency contact's mail is his own: it joins no club (and so no deal through a club).
+    emails.get(e).push({ contactId: c.id, clubId: isAgencyContact(c) ? null : clubOf(c.clubId, c.clubName) });
   }
   const domains = new Map();         // domain → [clubId]
   for (const c of clubRows) {

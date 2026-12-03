@@ -33,7 +33,7 @@
 // Read and written by functions only. Nothing private goes to a log or a job
 // note: states and numbers.
 const crypto = require('crypto');
-const { can, israelDate, playerName, playerMatchRows, summarizeStats, currentSeason, mergeDealMoney, stripDealMoney } = require('@goldas/domain');
+const { can, israelDate, playerName, playerMatchRows, summarizeStats, currentSeason, mergeDealMoney, stripDealMoney, isClubContact, isAgencyContact } = require('@goldas/domain');
 const cost = require('./golda-cost.js');
 const { effortForTask } = require('./golda-effort.js');
 
@@ -349,7 +349,7 @@ async function ownDataOf(db, job, { money = false, now = Date.now() } = {}) {
         row('דרישות שקיבלנו ממנו', reqs.slice(0, 6).map((r) => `${r.requiredPosition || 'עמדה לא צוינה'} (${r.status || 'open'})`).join(', ')),
         row('עסקאות מולו', there.slice(0, 8).map((d) => `${d.playerName || ''}${d.stage ? ` (${d.stage})` : ''}`).filter((x) => x.trim()).join(', ')),
       );
-      for (const c of contacts.filter((x) => has(x.clubName)).slice(0, 8)) own.decisionMakers.push(row(c.contactName || 'איש קשר', c.contactRole || 'איש קשר שלנו במועדון'));
+      for (const c of contacts.filter((x) => isClubContact(x) && has(x.clubName)).slice(0, 8)) own.decisionMakers.push(row(c.contactName || 'איש קשר', c.contactRole || 'איש קשר שלנו במועדון'));
       if (money) {
         for (const r of reqs.filter((x) => x.transferFee || x.salary).slice(0, 5)) own.contract.push(row(`דרישה: ${r.requiredPosition || 'עמדה'}`, [r.transferFee ? `דמי העברה ${r.transferFee}` : '', r.salary ? `שכר ${r.salary}` : ''].filter(Boolean).join(', ')));
         for (const d of there.filter((x) => x.transferFee || x.salary || (Array.isArray(x.payments) && x.payments.length)).slice(0, 5)) own.contract.push(row(`עסקה: ${d.playerName || 'שחקן'}`, [d.transferFee ? `דמי העברה ${d.transferFee}` : '', d.salary ? `שכר ${d.salary}` : '', Array.isArray(d.payments) && d.payments.length ? `${d.payments.length} תשלומים רשומים` : ''].filter(Boolean).join(', ')));
@@ -362,7 +362,10 @@ async function ownDataOf(db, job, { money = false, now = Date.now() } = {}) {
       if (job.clubName) known.club = job.clubName;
       const contacts = (await all(db, 'contacts')).filter((c) => { const n = norm(c.contactName); return n && q && (n === q || n.includes(q) || q.includes(n)); });
       const c = contacts[0];
-      if (c) {
+      if (c && isAgencyContact(c)) {
+        // An agent: his agency, never a club.
+        own.profile.push(row('איש קשר אצלנו', c.contactName || ''), row('תפקיד', c.contactRole || ''), row('סוכנות', c.agencyName || ''));
+      } else if (c) {
         if (c.clubName && !known.club) known.club = c.clubName;
         own.profile.push(row('איש קשר אצלנו', c.contactName || ''), row('תפקיד', c.contactRole || ''), row('מועדון', c.clubName || ''));
       }

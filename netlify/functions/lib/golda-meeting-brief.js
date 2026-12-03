@@ -31,7 +31,7 @@
 // The same facts on request: the read tool meeting_brief (a module of
 // lib/golda-work.js, hidden while BRIEF_TOOL_READY is false). It returns facts
 // and codes; the model phrases them in the writer's language.
-const { israelDate, daysBetween, addDays, playerName, isClosedStage, daysInStage, DEAL_STAGE_LABELS, clubKey, normalizeEmail, can } = require('@goldas/domain');
+const { israelDate, daysBetween, addDays, playerName, isClosedStage, daysInStage, DEAL_STAGE_LABELS, clubKey, normalizeEmail, can, isAgencyContact } = require('@goldas/domain');
 const { whatsappRecipients } = require('./golda-identity.js');
 const { visibleMemories } = require('./golda-memory.js');
 const { ownerOf, nudge } = require('./golda-nudge.js');
@@ -178,6 +178,7 @@ function subjectsOf(meeting, { players = [], deals = [], requirements = [], club
   }
   const guests = matchGuests(meeting.guests, contacts);
   for (const { contact } of guests.matched) {
+    if (isAgencyContact(contact)) continue;   // an agent brings his agency, not a club, into the meeting
     const row = contact.clubId && index.byId.get(contact.clubId);
     if (row) add(row.name, row.id);
     else if (contact.clubName) add(contact.clubName, contact.clubId);
@@ -257,9 +258,11 @@ function meetingFacts(meeting, data, now = new Date(), { role = 'admin' } = {}) 
   const people2 = contacts.map(({ contact: c }) => {
     const touch = (Array.isArray(c.touches) ? c.touches : []).filter((t) => t && timeOf(t.at)).sort((a, b) => timeOf(b.at) - timeOf(a.at))[0];
     const mail = mailRows.filter((m) => (m.contactIds || []).includes(c.id)).sort((a, b) => timeOf(b.at) - timeOf(a.at))[0];
-    const row = c.clubId && index.byId.get(c.clubId);
+    const agency = isAgencyContact(c);
+    const row = !agency && c.clubId && index.byId.get(c.clubId);
     return {
-      id: c.id, name: c.contactName || '', role: c.contactRole || '', club: (row && row.name) || c.clubName || '',
+      id: c.id, name: c.contactName || '', role: c.contactRole || '', club: agency ? '' : ((row && row.name) || c.clubName || ''),
+      ...(agency ? { agency: c.agencyName || '' } : {}),
       lastTouch: touch ? { channel: touch.channel || 'other', date: dayOf(touch.at), note: clip(touch.note, LIMIT.touchNote) } : null,
       lastMail: mail ? { date: dayOf(mail.at), direction: mail.direction === 'out' ? 'out' : 'in', subject: clip(mail.subject, LIMIT.subject) } : null,
     };
@@ -313,7 +316,7 @@ function meetingFacts(meeting, data, now = new Date(), { role = 'admin' } = {}) 
 
 // ── the automatic message (fixed Hebrew) ────────────────────────────────────
 
-const ROLE_HE = { 'Sporting Director': 'מנהל מקצועי', 'Head Coach': 'מאמן ראשי', CEO: 'מנכ"ל', President: 'נשיא', Scout: 'סקאוט', Agent: 'סוכן', 'Technical Director': 'מנהל טכני' };
+const ROLE_HE = { 'Sporting Director': 'מנהל מקצועי', 'Head Coach': 'מאמן ראשי', CEO: 'מנכ"ל', President: 'נשיא', Scout: 'סקאוט', Agent: 'סוכן', 'Agency Owner': 'בעלים של סוכנות', 'Technical Director': 'מנהל טכני' };
 const TOUCH_HE = { whatsapp: 'וואטסאפ', call: 'שיחה', meeting: 'פגישה', email: 'מייל', other: 'קשר' };
 const TALK_HE = { call: 'שיחה', meeting: 'פגישה', note: 'הערה' };
 const STATE_HE = { contacted: 'פנינו', replied: 'ענו', interested: 'מעוניינים' };
@@ -333,7 +336,7 @@ function briefLines(first, f, omit = new Set()) {
   if (contacts.length) {
     out.push('', '*עם מי:*');
     for (const c of contacts) {
-      out.push(`• ${c.name}${[ROLE_HE[c.role] || '', c.club].filter(Boolean).map((x) => ` · ${x}`).join('')}`);
+      out.push(`• ${c.name}${[ROLE_HE[c.role] || '', c.club || c.agency].filter(Boolean).map((x) => ` · ${x}`).join('')}`);
       if (c.lastTouch) out.push(`  קשר אחרון: ${TOUCH_HE[c.lastTouch.channel] || TOUCH_HE.other}, ${fmtDate(c.lastTouch.date)}${c.lastTouch.note ? ` (${c.lastTouch.note})` : ''}`);
       if (c.lastMail) out.push(`  מייל אחרון: ${fmtDate(c.lastMail.date)}, ${c.lastMail.direction === 'out' ? 'שלחנו' : 'קיבלנו'}${c.lastMail.subject ? ` "${c.lastMail.subject}"` : ''}`);
     }
@@ -598,7 +601,7 @@ async function pickMeeting(db, { meetingId, when, about }, data, now) {
   const words = (m) => {
     const s = subjectsOf(m, data);
     return ` ${norm([m.title, m.notes, ...(Array.isArray(m.guests) ? m.guests : []), ...s.players.map(playerName),
-      ...s.contacts.map(({ contact }) => `${contact.contactName || ''} ${contact.clubName || ''}`), ...s.clubs.map((c) => c.name)].join(' '))} `;
+      ...s.contacts.map(({ contact }) => `${contact.contactName || ''} ${contact.clubName || ''} ${contact.agencyName || ''}`), ...s.clubs.map((c) => c.name)].join(' '))} `;
   };
   const hits = rows.filter((m) => !forms.size || [...forms].some((f) => words(m).includes(f)))
     .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));

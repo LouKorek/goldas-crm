@@ -20,7 +20,7 @@
 const {
   can: canDo, playerName, clubKey, scoreRequirement,
   buildPlan, validateDraft, applyUpdate, openProject, needsWebPass, hasMoney, ProjectError,
-  PROJECT_LIMITS, PROJECT_CLUB_STATUSES, PROJECT_STAGE_STATUSES, EXTEND_DAYS,
+  PROJECT_LIMITS, PROJECT_CLUB_STATUSES, PROJECT_STAGE_STATUSES, EXTEND_DAYS, isClubContact,
 } = require('@goldas/domain');
 
 const COL = 'golda_projects';
@@ -111,7 +111,8 @@ async function crmClubsFor(db, { player, country, now }) {
   const [clubs, requirements, contacts] = await Promise.all(['clubs', 'club_requirements', 'contacts'].map(async (c) => rows(await db.collection(c).get())));
   const own = (c) => (player.currentClubId && c.id === player.currentClubId) || (clubKey(player.currentClub) && clubKey(player.currentClub) === clubKey(c.name || c.clubName));
   const contactOf = (clubId, name) => {
-    const at = contacts.filter((k) => (clubId && k.clubId === clubId) || (clubKey(name) && clubKey(k.clubName) === clubKey(name)));
+    // The club's own people only: an agency contact is never the club's contact.
+    const at = contacts.filter((k) => isClubContact(k) && ((clubId && k.clubId === clubId) || (clubKey(name) && clubKey(k.clubName) === clubKey(name))));
     return at.find((k) => k.contactPhone) || at[0] || null;
   };
   const inCountry = clubs.filter((c) => norm(c.country) === want && !own(c));

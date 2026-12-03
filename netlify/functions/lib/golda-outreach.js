@@ -168,7 +168,7 @@ function outreachTools({ db, admin, identity = {}, role = 'viewer', channel = 'w
     }
     const last = contact ? lastTouch(contact) : null;
     return {
-      contact: contact ? { id: contact.id, name: contact.contactName || '', role: contact.contactRole || '', club: contact.clubName || '', country: contact.leagueCountry || (club && club.country) || '', phoneKnown: Boolean(waDigits(contact.contactPhone)) } : null,
+      contact: contact ? { id: contact.id, name: contact.contactName || '', role: contact.contactRole || '', club: contact.clubName || '', ...(contact.kind === 'agency' ? { agency: contact.agencyName || '' } : {}), country: contact.leagueCountry || (club && club.country) || '', phoneKnown: Boolean(waDigits(contact.contactPhone)) } : null,
       language: draftLanguage(contact || {}, club),
       player, deal,
       lastTouch: last ? { at: last.at, channel: last.channel, note: last.note || '' } : null,
@@ -189,11 +189,11 @@ function outreachTools({ db, admin, identity = {}, role = 'viewer', channel = 'w
     const id = `o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     if (contact) {
       state.pendingOutreach = livePending([...state.pendingOutreach, {
-        id, contactId: contact.id, contactName: contact.contactName || contact.clubName || '', phone: number, playerId: playerId || '', dealId: dealId || '',
+        id, contactId: contact.id, contactName: contact.contactName || contact.clubName || contact.agencyName || '', phone: number, playerId: playerId || '', dealId: dealId || '',
         note: String(about || '').trim().slice(0, 140) || 'פנייה בוואטסאפ', text: body.slice(0, 1500), armedInTurn: turn, createdAt: Date.now(), by: identity.email || '',
       }]);
     }
-    const toName = contact ? (contact.contactName || contact.clubName) : '';
+    const toName = contact ? (contact.contactName || contact.clubName || contact.agencyName) : '';
     if (channel !== 'app') state.outLinks.push({ url, label: OPEN_LABEL, body: `${toName ? `ההודעה ל${toName} מוכנה.` : 'ההודעה מוכנה.'} לחיצה פותחת את הוואטסאפ שלך עם הטקסט, ואתה שולח.`, footer: number ? '' : 'בלי מספר: בוחרים את הצ\'אט בוואטסאפ' });
     return {
       ready: true, draftId: contact ? id : null, to: toName || null, numberKnown: Boolean(number), link: url, canLog,

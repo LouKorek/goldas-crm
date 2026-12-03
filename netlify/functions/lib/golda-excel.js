@@ -15,7 +15,7 @@
 // money fields of a deal (fee, salary, commission, payments) and any column
 // typed money. A non-admin's default columns leave them out.
 const { buildWorkbook, workbookFileName, workbookText, workbookDate, XLSX_MIME, playerName, paymentRows, israelDate, parseMoney,
-  DEAL_STAGE_LABELS, CURRENCIES, mergeDealMoney, stripDealMoney } = require('@goldas/domain');
+  DEAL_STAGE_LABELS, CURRENCIES, mergeDealMoney, stripDealMoney, normalizeContact, contactOrgName, footballSides } = require('@goldas/domain');
 const langs = require('./golda-langs.js');
 
 const { LANGS } = langs;
@@ -98,6 +98,9 @@ const FIELDS = {
   stadiumName: F('אצטדיון', 'Stadium'),
   ageMin: F('גיל מינימלי', 'Min age', 'int'), ageMax: F('גיל מקסימלי', 'Max age', 'int'), status: F('סטטוס', 'Status'), validUntil: F('בתוקף עד', 'Valid until', 'date'),
   contactName: F('איש קשר', 'Contact'), contactRole: F('תפקיד', 'Role'), contactPhone: F('טלפון', 'Phone'), contactEmail: F('אימייל', 'Email'),
+  // A contact: club or agency (kind), its club or agency (organization), men's / women's football.
+  kind: F('סוג', 'Kind'), organization: F('מועדון / סוכנות', 'Club / agency'), agencyName: F('סוכנות', 'Agency'), football: F('גברים / נשים', 'Men / women'),
+  footballMen: F('גברים', 'Men'), footballWomen: F('נשים', 'Women'),
   title: F('משימה', 'Task'), dueDate: F('תאריך יעד', 'Due date', 'date'), priority: F('עדיפות', 'Priority'), done: F('בוצעה', 'Done'),
   label: F('עבור', 'For'), amount: F('סכום', 'Amount', 'money'), paid: F(null, null, 'money', { doc: 'paid' }), outstanding: F('יתרה', 'Outstanding', 'money'),
   paidAt: F('שולם בתאריך', 'Paid on', 'date'), payer: F('משלם', 'Payer'), createdAt: F('נוצר', 'Created', 'date'), updatedAt: F('עודכן', 'Updated', 'date'),
@@ -121,7 +124,7 @@ const SOURCE = {
     columns: ['clubName', 'requiredPosition', 'gender', 'ageMin', 'ageMax', 'contactName', 'validUntil'],
   },
   tasks: { col: 'tasks', sort: 'dueDate', title: ['משימות', 'Tasks'], columns: ['title', 'dueDate', 'priority', 'done'] },
-  contacts: { col: 'contacts', sort: 'contactName', title: ['אנשי קשר', 'Contacts'], columns: ['contactName', 'clubName', 'contactRole', 'contactPhone', 'contactEmail'] },
+  contacts: { col: 'contacts', sort: 'contactName', title: ['אנשי קשר', 'Contacts'], columns: ['contactName', 'kind', 'organization', 'contactRole', 'football', 'contactPhone', 'contactEmail'] },
   payments: {
     money: true, sort: 'dueDate', title: ['תשלומים', 'Payments'],
     columns: ['player', 'club', 'label', 'dueDate', 'amount', 'paid', 'outstanding', 'status', 'paidAt'],
@@ -147,10 +150,17 @@ const ageOn = (dob, today) => {
 /** The words of a payment's status: paid, late, or still expected. */
 const statusWord = (status, L) => (status === 'paid' ? L.paid : status === 'late' ? L.late : L.expected);
 
+const CONTACT_KIND_HE = { club: 'מועדון', agency: 'סוכנות' };
+const CONTACT_KIND_EN = { club: 'Club', agency: 'Agency' };
+const FOOTBALL_HE = { men: 'גברים', women: 'נשים' };
+const FOOTBALL_EN = { men: 'Men', women: 'Women' };
+
 /** A value as the file shows it, after the filter read the stored one: a deal's stage in Hebrew, a payment's status in the file's words. */
 function shown(source, key, v, lang) {
   if (source === 'deals' && key === 'stage' && lang === 'he' && DEAL_STAGE_LABELS[v]) return DEAL_STAGE_LABELS[v];
   if (source === 'payments' && key === 'status' && v) return statusWord(v, langs.docWordsOf(lang));
+  if (source === 'contacts' && key === 'kind') return (lang === 'he' ? CONTACT_KIND_HE : CONTACT_KIND_EN)[v] || v;
+  if (source === 'contacts' && key === 'football' && v) return String(v).split('+').map((x) => (lang === 'he' ? FOOTBALL_HE : FOOTBALL_EN)[x] || x).join(' · ');
   return v;
 }
 
@@ -189,6 +199,11 @@ async function readSource(db, source, { today, now, money = false }) {
     for (const f of FILE_FIELDS) if (Array.isArray(r[f])) r[f] = r[f].map((x) => x && x.name).filter(Boolean);
     if (source === 'players') Object.assign(r, { name: playerName(d), age: ageOn(d.dob, today) });
     if (source === 'matches') r.players = (Array.isArray(d.linkedPlayers) ? d.linkedPlayers : []).map((id) => names.get(id)).filter(Boolean);
+    if (source === 'contacts') {
+      // kind club | agency (filter where kind eq agency); football 'men', 'women' or 'men+women'; the flags for a filter.
+      const c = normalizeContact(d);
+      Object.assign(r, { kind: c.kind, agencyName: c.agencyName, organization: contactOrgName(c), football: footballSides(c).join('+'), footballMen: c.football.men, footballWomen: c.football.women });
+    }
     return r;
   });
 }

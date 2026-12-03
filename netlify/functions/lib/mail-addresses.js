@@ -32,7 +32,7 @@
 // document (app_meta/gmail) gets two numbers and nothing else. Logs and job
 // notes hold counts only: never a name or an address.
 const crypto = require('crypto');
-const { clubKey, normalizeEmail, normalizeMailDomain, isFreeMailDomain, emailDomainOf, addressInDomain } = require('@goldas/domain');
+const { clubKey, normalizeEmail, normalizeMailDomain, isFreeMailDomain, emailDomainOf, addressInDomain, isAgencyContact } = require('@goldas/domain');
 const { wordVariants, nearWord } = require('./gcal-sync.js');
 const { admin } = require('./firestore.js');
 const store = require('./mail-store.js');
@@ -240,7 +240,9 @@ const clubMark = (clubId, domain) => sha(`k|${clubId}|${domain}`, 12);
 /** The contacts an address can be looked for: live, named, no address yet. */
 function fillable(contacts) {
   return contacts.filter((c) => live(c) && !normalizeEmail(c.contactEmail)).map((c) => {
-    return { ...shapeOf(c.contactName), id: c.id, clubId: c.clubId, clubName: c.clubName, mark: contactMark(c) };
+    // An agency contact belongs to no club: a club's mail domain never fits him.
+    const agency = isAgencyContact(c);
+    return { ...shapeOf(c.contactName), id: c.id, clubId: agency ? '' : c.clubId, clubName: agency ? '' : c.clubName, mark: contactMark(c) };
   }).filter((c) => c.tokens.length);
 }
 

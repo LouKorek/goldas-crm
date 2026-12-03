@@ -8,7 +8,7 @@ const { israelDate, addDays, expandTrainings, isClosedStage, categoryFromPlayer,
 
 const DAY = 86400000;
 const ms = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : typeof v === 'number' ? v : v ? Date.parse(v) || 0 : 0);
-const nameOf = (d = {}) => d.fullName || d.playerName || d.name || d.title || d.clubName || d.contactName
+const nameOf = (d = {}) => d.fullName || d.playerName || d.name || d.title || d.clubName || d.contactName || d.agencyName
   || (d.homeTeam ? `${d.homeTeam} – ${d.awayTeam || ''}` : '') || '';
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 
