@@ -894,19 +894,24 @@ export function PageHeader({ title, subtitle, action, children, stacked, tabs, b
   return (
     <div className="page-header-wrap">
       <div className="page-header">
-        <div className={`page-head-row${stacked ? ' page-head-row--stacked' : ''}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
-          <div className="page-head-text" style={brand ? { display: 'flex', alignItems: 'center', gap: 10 } : undefined}>
-            {brand && <span className="brand-tile phone-only" style={{ width: 36, height: 36, borderRadius: 9 }}><img src="/brand-mark.png" alt="" style={{ width: 28, height: 28 }} /></span>}
-            <div style={{ minWidth: 0 }}>
-              <h1 className="page-title">{title}</h1>
-              {subtitle && <p className="page-subtitle">{typeof subtitle === 'string' ? fixCounts(subtitle) : subtitle}</p>}
+        <div className="page-head-top">
+          <div className={`page-head-row${stacked ? ' page-head-row--stacked' : ''}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+            <div className="page-head-text" style={brand ? { display: 'flex', alignItems: 'center', gap: 10 } : undefined}>
+              {brand && <span className="brand-tile phone-only" style={{ width: 36, height: 36, borderRadius: 9 }}><img src="/brand-mark.png" alt="" style={{ width: 28, height: 28 }} /></span>}
+              <div style={{ minWidth: 0 }}>
+                <h1 className="page-title">{title}</h1>
+                {subtitle && <p className="page-subtitle">{typeof subtitle === 'string' ? fixCounts(subtitle) : subtitle}</p>}
+              </div>
+            </div>
+            <div className="action-bar" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              {controls}
             </div>
           </div>
-          <div className="action-bar" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            {controls}
-            {/* On the phone the search and the bell live here, in the page's own top row. */}
-            <button type="button" className="iconbtn phone-only" onClick={shell.openSearch} aria-label={t('Search')}><Icon name="search" size={18} /></button>
-            <Link to="/notifications" className="iconbtn phone-only" aria-label={shell.alertCount ? t('{n} active alerts', { n: shell.alertCount }) : t('Notifications')}>
+          {/* On the phone the search and the bell sit at the end of the title's own row, outside the
+              page's buttons: when a page has many buttons, those wrap under the title and the bell stays up. */}
+          <div className="page-head-icons phone-only">
+            <button type="button" className="iconbtn" onClick={shell.openSearch} aria-label={t('Search')}><Icon name="search" size={18} /></button>
+            <Link to="/notifications" className="iconbtn" aria-label={shell.alertCount ? t('{n} active alerts', { n: shell.alertCount }) : t('Notifications')}>
               <Icon name="bell" size={18} />
               {shell.alertCount > 0 && <span className="dot">{shell.alertCount > 99 ? '99+' : shell.alertCount}</span>}
             </Link>

@@ -14,7 +14,7 @@
 // name and the name of the admin who made it).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AGREEMENT_PLACEHOLDERS, checkTemplate, fillTemplate, agreementValues, agreementBlocks, agreementPeriod, isMinorOn, israelDate, AGREEMENT_DEFAULT_MONTHS, AGREEMENT_MAX_MONTHS, playerName } from '@goldas/domain';
-import { t, tl, fmtDateTime } from 'lib/i18n';
+import { t, tl, fmtDateTime, srcLang } from 'lib/i18n';
 import { Skeleton, Field, toast, useConfirm } from 'components/ui/UI';
 import SignaturePad from 'components/SignaturePad';
 import { listenPlayers } from 'data/players';
@@ -184,14 +184,21 @@ function AgencySignature({ signature, onChange }) {
   );
 }
 
+// The tab the screen opens on: the template in the interface's own language
+// (Hebrew on the Hebrew screen, English on any other, as srcLang() picks for
+// documents) when that template exists, else the Hebrew one when only it
+// exists. The person's own choice of tab is kept when the settings reload.
+const firstLang = (data) => (data[srcLang()] || !data.he ? srcLang() : 'he');
+
 export default function AgreementTemplates() {
   const [d, setD] = useState(null);
-  const [lang, setLang] = useState('he');
+  const [lang, setLang] = useState(null);
   const [players, setPlayers] = useState([]);
-  const load = () => loadAgreementSettings().then(setD).catch((e) => { toast.error(e.message); setD({ he: null, en: null, signature: { has: false } }); });
+  const loaded = (data) => { setD(data); setLang((l) => l || firstLang(data)); };
+  const load = () => loadAgreementSettings().then(loaded).catch((e) => { toast.error(e.message); loaded({ he: null, en: null, signature: { has: false } }); });
   useEffect(() => { load(); }, []);
   useEffect(() => listenPlayers({ notStage: 'archived' }, (rows) => setPlayers(rows.filter((p) => !p.deletedAt).sort((a, b) => playerName(a).localeCompare(playerName(b))))), []);
-  if (!d) return <Skeleton rows={4} />;
+  if (!d || !lang) return <Skeleton rows={4} />;
   return (
     <div style={{ display: 'grid', gap: 12, maxWidth: 820 }}>
       <Card>

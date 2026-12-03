@@ -31,6 +31,7 @@ const SignPage = lazy(() => import('pages/SignPage'));
 const YouTubeUpload = lazy(() => import('pages/YouTubeUpload'));
 applyTheme(new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light');
 const Finance = lazy(() => import('pages/Finance'));
+const RecycleBin = lazy(() => import('pages/RecycleBin'));
 const Notifications = lazy(() => import('pages/Notifications'));
 const Home = lazy(() => import('pages/Home'));
 const Golda = lazy(() => import('pages/Golda'));
@@ -62,6 +63,7 @@ const App = () => (
           <Route path="contacts/:tab" element={<Contacts />} />
           <Route path="clubs" element={<Clubs />} />
           <Route path="clubs/:id" element={<Clubs />} />
+          <Route path="recycle" element={<RecycleBin />} />
           {['men', 'women', 'youth', 'jewish'].map((c) => <Route key={c} path={`pipeline/${c}`} element={<Pipeline category={c} />} />)}
           <Route path="calendar" element={<Calendar />} />
           <Route path="notifications" element={<Notifications />} />

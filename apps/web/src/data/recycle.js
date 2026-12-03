@@ -3,9 +3,11 @@
 import { listenCollection, restoreDoc_, purgeDoc_, SOFT_DELETE } from 'lib/db';
 import { playerName, contactOrgName } from '@goldas/domain';
 
+// The kind of each soft-deleted collection, as an English interface key: the
+// recycle bin shows it through t(), in the interface language.
 export const RECYCLE_LABELS = {
-  players: 'שחקן', clubs: 'מועדון', deals: 'עסקה', club_requirements: 'דרישה',
-  contacts: 'איש קשר', matches: 'משחק', tasks: 'משימה', trainings: 'אימון', meetings: 'פגישה',
+  players: 'Player', clubs: 'Club', deals: 'Deal', club_requirements: 'Requirement',
+  contacts: 'Contact', matches: 'Match', tasks: 'Task', trainings: 'Training', meetings: 'Meeting',
 };
 
 export const recycleTitle = (path, r) => {

@@ -13,7 +13,7 @@ import { ClubLogoOrAvatar } from 'pages/Requirements';
 import Icon from 'components/ui/Icons';
 import { useRole, useCan } from 'lib/roleContext';
 import { fmtDate, calcAge } from 'lib/constants';
-import { t, fmtDateTime } from 'lib/i18n';
+import { t, tl, fmtDateTime } from 'lib/i18n';
 
 const EMPTY = { name: '', country: 'Israel', leagueTier: '', website: '', emailDomain: '', notes: '', logoUrl: '', trainingCategory: '' };
 // FIFA's training category of the club (Annexe 4), read by the FIFA calculator and the deal simulator; empty = unknown.
@@ -234,7 +234,7 @@ function ClubDetail({ club, world, canEdit, onEdit, modal, setModal, form, setFo
         {w.candidates.map((p, i) => <Row key={p.id + i} to={`/pipeline/${p.category || 'men'}`} main={playerName(p)} sub={[p._linked ? 'linked' : 'plays here', p.status].filter(Boolean).join(' · ')} />)}
       </Section>
       <Section title={t("Open deals")} count={openDeals.length}>
-        {openDeals.map((d) => <Row key={d.id} to={`/pipeline/${d.category || 'men'}`} main={d.playerName} sub={`${DEAL_STAGE_LABELS[d.stage] || d.stage} · since ${fmtDate((d.enteredStageAt || '').slice(0, 10))}`} />)}
+        {openDeals.map((d) => <Row key={d.id} to={`/pipeline/${d.category || 'men'}`} main={d.playerName} sub={`${DEAL_STAGE_LABELS[d.stage] ? tl({ he: DEAL_STAGE_LABELS[d.stage], en: d.stage }) : d.stage} · ${t('Since')} ${fmtDate((d.enteredStageAt || '').slice(0, 10))}`} />)}
       </Section>
       <Section title={t("Requirements")} count={w.reqs.length}>
         {w.reqs.map((r) => <Row key={r.id} to={`/market/requirements?req=${r.id}`} main={r.requiredPosition || 'Position?'} sub={[r.gender, r.ageMin || r.ageMax ? `${r.ageMin || '?'}–${r.ageMax || '?'}` : '', r.salary].filter(Boolean).join(' · ')} />)}
