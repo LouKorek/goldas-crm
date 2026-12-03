@@ -40,6 +40,7 @@
 // call to the director himself: 1 + 1 + 0.25 against 1 + 3 + 0.25.
 import { toDateStr, daysBetween, israelDate } from './dates.js';
 import { clubKey } from '../clubs.js';
+import { isAgencyContact, contactOrgName } from '../contacts.js';
 
 export type NetNodeType = 'agency' | 'contact' | 'club' | 'deal' | 'player';
 export type NetLinkKind = 'talked' | 'works_at' | 'knows' | 'introduced' | 'meeting' | 'requirement' | 'deal' | 'represents' | 'plays_at';
@@ -56,6 +57,8 @@ export interface NetNode {
   role?: string;
   phone?: string;
   stage?: string;
+  /** An agency contact (contacts.ts): the agency's name. Such a contact works at no club on the map. */
+  agency?: string;
 }
 
 export interface NetLink {
@@ -254,8 +257,10 @@ export function buildNetwork(input: NetworkInput): Network {
   const phoneOwners = new Map<string, string[]>();
   for (const c of contacts) {
     const id = ID.contact(c.id as string);
-    const club = clubNode(c.clubId, c.clubName);
-    add({ id, type: 'contact', name: s(c.contactName) || s(c.clubName), ref: c.id as string, club, role: s(c.contactRole), phone: s(c.contactPhone) });
+    const agency = isAgencyContact(c);
+    const club = agency ? '' : clubNode(c.clubId, c.clubName);
+    add({ id, type: 'contact', name: s(c.contactName) || contactOrgName(c), ref: c.id as string, club, role: s(c.contactRole), phone: s(c.contactPhone),
+      ...(agency ? { agency: s(c.agencyName) } : {}) });
     const pk = phoneKey(c.contactPhone);
     if (pk) phoneOwners.set(pk, [...(phoneOwners.get(pk) || []), id]);
     if (club) link(id, club, 'works_at', '');
