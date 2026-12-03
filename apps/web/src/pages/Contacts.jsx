@@ -342,7 +342,8 @@ export default function Contacts() {
           <Field label={t("Role")}>
             <select value={f('contactRole')} onChange={e => s('contactRole')(e.target.value)}>
               <option value="">{t("Select role...")}</option>
-              {contactRolesFor(form.kind).map(r => <option key={r} value={r}>{t(r)}</option>)}
+              {/* An agent belongs on the agencies tab: the club form offers 'Agent' only to a contact that already has it. */}
+              {contactRolesFor(form.kind).filter(r => form.kind === 'agency' || r !== 'Agent' || form.contactRole === 'Agent').map(r => <option key={r} value={r}>{t(r)}</option>)}
             </select>
           </Field>
           <Field label={t('Men / Women')} hint={t('Mark either, both or none.')}>
