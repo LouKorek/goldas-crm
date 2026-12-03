@@ -137,7 +137,7 @@ test('writeDealMoney: money to deal_money only, legacy money moves with it, the 
   assert.equal(hasDealMoney(db.read('deals', 'd')), false);
   assert.equal(db.read('deals', 'd').stage, 'Negotiation', 'a key that is not money is not written');
   const m = db.read('deal_money', 'd');
-  assert.deepEqual([m.transferFee, m.salary, m.commission, m.payments], ['€300k', '€5,000', '8%', { 0: PAY }]);
+  assert.deepEqual([m.transferFee, m.salary, m.commission, m.payments], ['€300k', '€5,000', '8%', [PAY]], '"payments.0" with no payments makes a list');
   assert.deepEqual(r.before, { transferFee: null, payments: null });
   assert.deepEqual([rows[0].collection, rows[0].fields.sort(), rows[0].before, rows[0].after, rows[0].moneyRedacted, rows[0].batch, rows[0].name], ['deal_money', ['payments', 'transferFee'], null, null, true, 'b1', 'Avi']);
   assert.deepEqual(db.read('deal_money_audit', 'row1').after.transferFee, '€300k');
@@ -164,16 +164,19 @@ test('withMoney: a manager never reads deal_money; an admin gets the money docum
   assert.ok(a.seen.includes('deal_money'));
 });
 
-test('sweep: money left on a deal moves (the money document wins); the money of a deal that is gone is deleted', async () => {
+test('sweep: money left on a deal moves (no times: the money document wins, the deal\'s value is kept); the money of a deal that is gone is deleted', async () => {
   const db = fakeDb({
     deals: { d: { stage: 'x', salary: 'legacy', commission: '5%' }, e: { stage: 'y' } },
     deal_money: { d: { dealId: 'd', salary: 'stored' }, gone: { dealId: 'gone', salary: '1' } },
   });
-  assert.deepEqual(await dm.sweep(db, { admin }), { moved: 1, orphans: 1 });
+  assert.deepEqual(await dm.sweep(db, { admin }), { moved: 1, orphans: 1, conflicts: 1 });
   assert.equal(hasDealMoney(db.read('deals', 'd')), false);
   assert.deepEqual(pickDealMoney(db.read('deal_money', 'd')), { salary: 'stored', commission: '5%' });
   assert.equal(db.read('deal_money', 'gone'), undefined);
-  assert.deepEqual(await dm.sweep(db, { admin }), { moved: 0, orphans: 0 }, 'nothing left the second night');
+  const kept = db.all('deal_money_audit').filter((r) => r.kind === 'conflict');
+  assert.deepEqual(kept.map((r) => [r.dealId, r.key, r.value, r.source, r.kept]), [['d', 'salary', 'legacy', 'deals', 'deal_money']]);
+  assert.ok(kept[0].at, 'the conflict record says when');
+  assert.deepEqual(await dm.sweep(db, { admin }), { moved: 0, orphans: 0, conflicts: 0 }, 'nothing left the second night');
 });
 
 test('backup rows: a deal row\'s money goes to its deal_money row, whose own key wins', () => {
@@ -268,4 +271,259 @@ test('a manager cannot undo a change of money, and nothing is undone', async () 
 
 test('every money field is in DEAL_MONEY_FIELDS, the one list the split, the migration and the sweep use', () => {
   assert.deepEqual([...DEAL_MONEY_FIELDS].sort(), ['commission', 'commissionTerms', 'payments', 'salary', 'transferFee']);
+});
+
+// ── review fixes: stale tabs, the night's checks, the way back and forward again ──
+
+/** firestoreStore's flush on a fakeDb: batches that merge maps key by key, as Firestore does (undefined is the stub's delete). */
+function withBatches(db) {
+  const commits = [];
+  const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const merge = (base, patch) => {
+    const out = isMap(base) ? { ...base } : {};
+    for (const [k, v] of Object.entries(patch || {})) {
+      if (v === undefined) delete out[k];
+      else if (isMap(v)) out[k] = merge(out[k], v);
+      else out[k] = v;
+    }
+    return out;
+  };
+  db.batch = () => {
+    const ops = [];
+    return {
+      set: (ref, data, o) => { ops.push([ref, data, o]); },
+      commit: async () => {
+        commits.push(ops.length);
+        for (const [ref, data, o] of ops) {
+          const cur = (await ref.get()).data();
+          await ref.set(o && o.merge ? merge(cur, data) : data);
+        }
+      },
+    };
+  };
+  return commits;
+}
+
+const OLD = '2026-12-01T00:00:00.000Z';
+const NEW = '2026-12-03T10:00:00.000Z';
+
+test('msOf and newerSide: the side written last wins; an unknown time keeps deal_money', () => {
+  assert.equal(dm.msOf(NEW), Date.parse(NEW));
+  assert.equal(dm.msOf({ toMillis: () => 5 }), 5);
+  assert.equal(dm.msOf({ _seconds: 2, _nanoseconds: 3e6 }), 2003);
+  assert.equal(dm.msOf('now'), null);
+  assert.equal(dm.newerSide({ updatedAt: NEW }, { updatedAt: OLD }), 'deals');
+  assert.equal(dm.newerSide({ updatedAt: OLD }, { updatedAt: NEW }), 'deal_money');
+  assert.equal(dm.newerSide({ updatedAt: NEW }, { updatedAt: 'now' }), 'deal_money', 'a time that cannot be read: deal_money');
+  assert.equal(dm.newerSide({}, { updatedAt: OLD }), 'deal_money');
+});
+
+test('applyKey: a dotted key under a missing list makes a list, under a missing map a map', () => {
+  assert.deepEqual(dm.applyKey({}, 'payments.0', PAY), ['payments', [PAY]]);
+  assert.deepEqual(dm.applyKey({}, 'payments.0.paidAt', 'x'), ['payments', [{ paidAt: 'x' }]]);
+  assert.deepEqual(dm.applyKey({ payments: [PAY] }, 'payments.1', PAY), ['payments', [PAY, PAY]]);
+  assert.deepEqual(dm.applyKey({}, 'commissionTerms.percent', 12), ['commissionTerms', { percent: 12 }]);
+  const [, list] = dm.applyKey({ payments: [PAY] }, 'payments.0.paidAt', '2027-01-01');
+  assert.equal(list[0].paidAt, '2027-01-01');
+  assert.equal(list[0].amount, 5000, 'the rest of the entry stays');
+  assert.ok(Array.isArray(list));
+});
+
+test('sweep after a stale tab wrote payments on the deal: the newer deal wins, the older money is kept as a conflict record', async () => {
+  const late = { ...PAY, paidAt: '2026-12-02', paidAmount: 5000 };
+  const db = fakeDb({
+    deals: {
+      newer: { stage: 'x', updatedAt: NEW, payments: [late] },
+      older: { stage: 'y', updatedAt: OLD, salary: 'deal salary' },
+    },
+    deal_money: {
+      newer: { dealId: 'newer', updatedAt: OLD, payments: [PAY], salary: 's' },
+      older: { dealId: 'older', updatedAt: NEW, salary: 'money salary' },
+    },
+  });
+  assert.deepEqual(await dm.sweep(db, { admin }), { moved: 2, orphans: 0, conflicts: 2 });
+  assert.deepEqual(db.read('deal_money', 'newer').payments, [late], 'the payment marked paid in the old tab is not lost');
+  assert.equal(db.read('deal_money', 'newer').salary, 's');
+  assert.equal(db.read('deal_money', 'older').salary, 'money salary', 'deal_money written last wins');
+  assert.equal(hasDealMoney(db.read('deals', 'newer')), false);
+  assert.equal(hasDealMoney(db.read('deals', 'older')), false);
+  const kept = Object.fromEntries(db.all('deal_money_audit').map((r) => [r.dealId, r]));
+  assert.deepEqual([kept.newer.key, kept.newer.value, kept.newer.source], ['payments', [PAY], 'deal_money']);
+  assert.deepEqual([kept.older.key, kept.older.value, kept.older.source], ['salary', 'deal salary', 'deals']);
+  await dm.sweep(db, { admin });
+  assert.equal(db.all('deal_money_audit').length, 2, 'the same lost value keeps one record');
+});
+
+test('writeDealMoney after a stale tab: the newer deal payments are the base of the change, the older list is kept, in one transaction', async () => {
+  const late = { ...PAY, paidAt: '2026-12-02', paidAmount: 5000 };
+  const db = fakeDb({
+    deals: { d: { stage: 'x', updatedAt: NEW, payments: [late], commission: '9%' } },
+    deal_money: { d: { dealId: 'd', updatedAt: OLD, payments: [PAY], commission: '9%' } },
+  });
+  let tx = 0;
+  const run = db.runTransaction;
+  db.runTransaction = (fn) => { tx += 1; return run(fn); };
+  const second = { ...PAY, id: 'p2', amount: 1000 };
+  const r = await dm.writeDealMoney(db, 'd', { 'payments.1': second }, { admin, by: 'owner@example.com' });
+  assert.equal(tx, 1, 'read, merge and write in one transaction');
+  assert.deepEqual(db.read('deal_money', 'd').payments, [late, second]);
+  assert.deepEqual(r.before.payments, [late]);
+  assert.equal(r.conflicts, 1);
+  assert.equal(hasDealMoney(db.read('deals', 'd')), false);
+  const [kept] = db.all('deal_money_audit');
+  assert.deepEqual([kept.kind, kept.key, kept.value, kept.source, kept.by], ['conflict', 'payments', [PAY], 'deal_money', 'owner@example.com']);
+
+  // The deal written before its money document: deal_money's list is the base, the deal's is kept.
+  const db2 = fakeDb({
+    deals: { d: { stage: 'x', updatedAt: OLD, payments: [late] } },
+    deal_money: { d: { dealId: 'd', updatedAt: NEW, payments: [PAY] } },
+  });
+  delete db2.runTransaction;   // a db without transactions: the same writes, one after the other
+  await dm.writeDealMoney(db2, 'd', { 'payments.1': second }, { admin });
+  assert.deepEqual(db2.read('deal_money', 'd').payments, [PAY, second]);
+  assert.deepEqual(db2.all('deal_money_audit').map((x) => [x.value, x.source]), [[[late], 'deals']]);
+});
+
+/** Production after 011 and a deploy: a stale admin tab wrote money on a deal and an audit row with values; a manager opened a deal. */
+const afterDeploy = (status) => ({
+  migrations: status ? { '011-deal-money': { id: '011-deal-money', status } } : {},
+  players: { p: { fullName: 'Avi Example', transferFee: '€500k', salary: '€6,000' }, q: { fullName: 'Ben Example' } },
+  deals: {
+    stale: { playerId: 'p', playerName: 'Avi Example', clubName: 'FC One', stage: 'Negotiation', source: 'manual', updatedAt: NEW, salary: '€7,000', transferFee: '€1M' },
+    byManager: { playerId: 'p', playerName: 'Avi Example', clubName: 'FC Two', stage: 'Initial Talks', source: 'manual', updatedAt: NEW },
+    noPlayerMoney: { playerId: 'q', playerName: 'Ben Example', clubName: 'FC Three', stage: 'Initial Talks', source: 'manual' },
+    byGolda: { playerId: 'p', playerName: 'Avi Example', clubName: 'FC Four', stage: 'Initial Talks', source: 'golda' },
+    binned: { playerId: 'p', playerName: 'Avi Example', clubName: 'FC Five', stage: 'Initial Talks', source: 'manual', deletedAt: OLD },
+  },
+  deal_money: { stale: { dealId: 'stale', updatedAt: OLD, salary: '€6,500', transferFee: '€1M' } },
+  audit: {
+    s1: { action: 'update', collection: 'deals', docId: 'stale', at: NEW, fields: ['notes', 'salary'], before: { notes: 'a', salary: '€6,500' }, after: { notes: 'b', salary: '€7,000' } },
+  },
+});
+
+test('the night, before 011 is done (missing, failed, reverted): nothing of the money step runs', async () => {
+  const { runMoneySweep } = require('../../nightly-engines.js')._internal;
+  for (const status of [null, 'error', 'reverted', 'running']) {
+    const db = fakeDb(afterDeploy(status));
+    withBatches(db);
+    const dump = () => JSON.stringify([...db.data].filter(([, v]) => v.size).map(([k, v]) => [k, [...v]]));
+    const snap = dump();
+    const notes = [];
+    const r = await runMoneySweep(db, { note: (s) => notes.push(s) });
+    assert.deepEqual(r, { skipped: status || 'missing' });
+    assert.ok(/skipped/.test(notes[0]));
+    assert.equal(dump(), snap, `status ${status}: nothing written`);
+  }
+});
+
+test('the night, once 011 is done: the stale write is resolved, its audit row redacted, and a manager-opened deal gets its player\'s fee and salary', async () => {
+  const { runMoneySweep } = require('../../nightly-engines.js')._internal;
+  const db = fakeDb(afterDeploy('done'));
+  withBatches(db);
+  const r = await runMoneySweep(db, { note: () => {} });
+  assert.deepEqual([r.moved, r.conflicts, r.redacted, r.filled], [1, 1, 1, 2]);
+
+  // The stale write: the deal (written last) wins; the replaced value is kept.
+  assert.equal(hasDealMoney(db.read('deals', 'stale')), false);
+  assert.equal(db.read('deal_money', 'stale').salary, '€7,000');
+  const conflict = db.all('deal_money_audit').find((x) => x.kind === 'conflict');
+  assert.deepEqual([conflict.dealId, conflict.key, conflict.value, conflict.source], ['stale', 'salary', '€6,500', 'deal_money']);
+
+  // Its audit row: field names only, the values in the sidecar.
+  const s1 = db.read('audit', 's1');
+  assert.deepEqual([s1.before, s1.after, s1.moneyRedacted, s1.moneyFields], [{ notes: 'a' }, { notes: 'b' }, true, ['salary']]);
+  assert.deepEqual([db.read('deal_money_audit', 's1').before, db.read('deal_money_audit', 's1').after], [{ salary: '€6,500' }, { salary: '€7,000' }]);
+
+  // The deal a manager opened (no money anywhere): the player's fee and salary, as openDeal on main copied them.
+  assert.deepEqual(pickDealMoney(db.read('deal_money', 'byManager')), { transferFee: '€500k', salary: '€6,000' });
+  assert.equal(hasDealMoney(db.read('deals', 'byManager')), false);
+  assert.deepEqual(pickDealMoney(db.read('deal_money', 'noPlayerMoney')), { transferFee: '', salary: '' }, 'the empty string, as openDeal wrote it');
+  assert.equal(db.read('deal_money', 'byGolda'), undefined, 'a deal Golda opened was never filled from the player');
+  assert.equal(db.read('deal_money', 'binned'), undefined, 'a deal in the recycle bin is left alone');
+  const rows = db.all('audit').filter((x) => x.collection === 'deal_money');
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((x) => x.moneyRedacted && x.before === null && x.after === null && x.via === 'nightly-engines'));
+  assert.ok(!JSON.stringify(db.all('audit')).includes('€'), 'no amount in any audit row');
+  const side = db.read('deal_money_audit', rows.find((x) => x.docId === 'byManager').id);
+  assert.deepEqual(side.after, { transferFee: '€500k', salary: '€6,000' });
+
+  // The next night: nothing to do.
+  const again = await runMoneySweep(db, { note: () => {} });
+  assert.deepEqual([again.moved, again.conflicts, again.redacted, again.filled], [0, 0, 0, 0]);
+});
+
+test('011 reverse, an edit under the old code, then 011 again: the edit is kept, the old deal_money value is saved', async () => {
+  const store = memoryStore(before011());
+  await migrations.run(store, { only: [m011.id] });
+  // The way back, as scripts/reverse-deal-money.mjs does it.
+  const back = await m011.reverse(store);
+  for (const [col, docId, data, merge] of back.writes) store.set(col, docId, data, merge);
+  store.set('migrations', m011.id, { status: 'reverted', reverted: true, revertedAt: store.now(), error: null });
+  await store.flush();
+  // The old code runs: it edits the money on the deal, and removes a key.
+  store.db.deals.a.salary = '€9,500 a month';
+  delete store.db.deals.a.commission;
+  store.db.deals.c.transferFee = '€50k';
+  // The old code's audit row of that edit, with values.
+  store.db.audit.r2 = { action: 'update', collection: 'deals', docId: 'a', at: '2026-12-01T00:00:00Z', before: { salary: '€9,000 a month' }, after: { salary: '€9,500 a month' } };
+
+  const dry = await migrations.dryRun(store);
+  const planned = dry.find((r) => r.id === m011.id).report;
+  assert.equal(planned.counts.reverted, true);
+  assert.equal(planned.counts.conflicts, 2);
+
+  const { ran } = await migrations.run(store, { only: [m011.id] });
+  assert.equal(ran.length, 1);
+  const db = store.db;
+  assert.equal(db.deal_money.a.salary, '€9,500 a month', 'the edit made during the rollback wins');
+  assert.equal('commission' in db.deal_money.a, false, 'a key removed during the rollback leaves deal_money too');
+  assert.equal(db.deal_money.a.transferFee, '€1M', 'an unchanged key stays');
+  assert.equal(db.deal_money.c.transferFee, '€50k', 'money added during the rollback moves');
+  for (const [id, d] of Object.entries(db.deals)) assert.equal(hasDealMoney(d), false, `no money left on deals/${id}`);
+  const kept = Object.values(db.deal_money_audit).filter((x) => x.kind === 'conflict');
+  assert.deepEqual(kept.map((x) => [x.dealId, x.key, x.value, x.source]).sort(), [
+    ['a', 'commission', '10%', 'deal_money'], ['a', 'salary', '€9,000 a month', 'deal_money'],
+    ['b', 'commission', '8%', 'deals'],   // from the first run: deal_money won then, the deal's value was kept
+  ]);
+  assert.deepEqual([db.audit.r2.moneyRedacted, db.deal_money_audit.r2.after], [true, { salary: '€9,500 a month' }]);
+  assert.equal(db.migrations[m011.id].status, 'done');
+  assert.equal('reverted' in db.migrations[m011.id], false, 'the flag is cleared: the way forward is taken again');
+  assert.equal((await m011.plan(store)).writes.length, 0, 'and a further plan writes nothing');
+});
+
+test('011 with its record \'reverted\' (planned directly) prefers the deal; without it deal_money wins and the deal\'s value is kept', async () => {
+  const seed = { deals: { a: { playerName: 'A', salary: 'deal' } }, deal_money: { a: { dealId: 'a', salary: 'money' } } };
+  const forward = await m011.plan(memoryStore(seed));
+  assert.ok(!forward.writes.some((w) => w[0] === 'deal_money' && w[1] === 'a' && 'salary' in w[2]), 'deal_money keeps its value');
+  assert.deepEqual(forward.writes.filter((w) => w[0] === 'deal_money_audit').map((w) => [w[2].value, w[2].source]), [['deal', 'deals']]);
+  const back = await m011.plan(memoryStore({ ...seed, migrations: { [m011.id]: { status: 'reverted' } } }));
+  assert.equal(back.writes.find((w) => w[0] === 'deal_money' && w[1] === 'a')[2].salary, 'deal');
+  assert.deepEqual(back.writes.filter((w) => w[0] === 'deal_money_audit').map((w) => [w[2].value, w[2].source]), [['money', 'deal_money']]);
+});
+
+test('a migration whose record is \'running\' and fresh is not started again; a stale one is taken over', async () => {
+  const fresh = memoryStore({ ...before011(), migrations: { [m011.id]: { id: m011.id, status: 'running', startedAt: '2026-10-12T11:50:00.000Z' } } });
+  const snap = JSON.stringify(fresh.db);
+  await assert.rejects(migrations.run(fresh, { only: [m011.id] }), /already running/);
+  assert.equal(JSON.stringify(fresh.db), snap, 'nothing written, the record untouched');
+  const updated = memoryStore({ ...before011(), migrations: { [m011.id]: { id: m011.id, status: 'running', startedAt: '2026-10-12T10:00:00.000Z', updatedAt: '2026-10-12T11:58:00.000Z' } } });
+  await assert.rejects(migrations.run(updated, { only: [m011.id] }), /already running/);
+  const stale = memoryStore({ ...before011(), migrations: { [m011.id]: { id: m011.id, status: 'running', startedAt: '2026-10-12T11:00:00.000Z' } } });
+  const { ran } = await migrations.run(stale, { only: [m011.id] });
+  assert.equal(ran.length, 1);
+  assert.equal(stale.db.migrations[m011.id].status, 'done');
+});
+
+test('firestoreStore flushes more than 400 writes in batches of 400', async () => {
+  const { firestoreStore, BATCH } = require('../migrations/store.js');
+  const db = fakeDb({});
+  const commits = withBatches(db);
+  const store = firestoreStore(db, null);
+  for (let i = 0; i < 950; i++) store.set('things', `t${i}`, { i }, false);
+  assert.equal(store.pending(), 950);
+  assert.equal(await store.flush(), 950);
+  assert.equal(BATCH, 400);
+  assert.deepEqual(commits, [400, 400, 150]);
+  assert.equal(db.all('things').length, 950);
+  assert.equal(store.pending(), 0);
 });

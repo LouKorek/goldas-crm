@@ -4,9 +4,17 @@
 //   2. alerts    — the full alert set, saved to app_meta/alertsSnapshot so
 //                  Golda's morning briefing and the email read one list;
 //   3. cleanup   — stored files no player references any more are removed;
-//   4. money     — a deal's money left on deals/{id} moves to deal_money/{id},
-//                  and the money of a deal that no longer exists is deleted
-//                  (lib/deal-money.js sweep; migration 011 moved it all once).
+//   4. money     — only once migrations/011-deal-money is 'done' (not while it
+//                  is pending, failed or reverted): a deal's money left on
+//                  deals/{id} moves to deal_money/{id} (the side written last
+//                  wins a conflict, the other value is kept in deal_money_audit),
+//                  the money of a deal that no longer exists is deleted
+//                  (lib/deal-money.js sweep); audit rows that still hold money
+//                  values are redacted as 011 did (011 redactAudit: an app tab
+//                  still on the old code wrote them); and a deal opened in the
+//                  app with no transfer fee or salary anywhere gets its player's
+//                  (fillFromPlayers: openDeal copies them only in an admin's
+//                  browser now).
 // Age groups need no job: they follow the IFA cohort rule from the season
 // (July 1), so the rollover happens on its own (ageGroups.ts).
 //
@@ -16,6 +24,8 @@ const { admin, getDb, isLive } = require('./lib/firestore.js');
 const { runJob } = require('./lib/jobs.js');
 const { computeAlerts, topMatches, mergeSettings, stageOfPlayer } = require('@goldas/domain');
 const dealMoney = require('./lib/deal-money.js');
+const m011 = require('./lib/migrations/011-deal-money.js');
+const { firestoreStore } = require('./lib/migrations/store.js');
 
 const FILE_FIELDS = ['contractFiles', 'passportFiles', 'reprFiles', 'photoFiles', 'mandateFiles', 'files'];
 const ORPHAN_MIN_AGE_MS = 7 * 86400000;
@@ -74,11 +84,39 @@ async function runAlerts(db, data, job) {
   return r.total;
 }
 
-/** deal_money ← money still on a deal (the money document's own key wins); a deal that is gone loses its money document. */
+/** The status of migrations/011-deal-money ('done', 'error', 'reverted', 'running', or null when it never ran). */
+async function moneyMigrationStatus(db) {
+  const s = await db.collection('migrations').doc(m011.id).get();
+  return s.exists ? (s.data().status || null) : null;
+}
+
+// The audit row of a change the night makes to a deal's money: field names only (the values are in the sidecar).
+const nightAudit = (db) => (entry, batch) => db.collection('audit').add({
+  ...entry, by: 'system', byName: 'nightly', actor: 'system', via: 'nightly-engines', at: admin.firestore.FieldValue.serverTimestamp(), undone: false,
+  ...(batch ? { batch } : {}),
+});
+
+/**
+ * Once migration 011 is done: deal_money ← money still on a deal (the side written last wins, the loser is kept);
+ * a deal that is gone loses its money document; audit rows still holding money values are redacted (011's step 2);
+ * an app-opened deal without a transfer fee or salary gets its player's.
+ */
 async function runMoneySweep(db, job) {
+  const status = await moneyMigrationStatus(db);
+  if (status !== 'done') {
+    job.note(`money: skipped, migration ${m011.id} is ${status || 'not run'}`);
+    return { skipped: status || 'missing' };
+  }
   const r = await dealMoney.sweep(db, { admin });
-  job.note(`money: ${r.moved} deals had money moved to deal_money, ${r.orphans} money documents of deleted deals removed`);
-  return r;
+  job.note(`money: ${r.moved} deals had money moved to deal_money (${r.conflicts} conflicting values kept in deal_money_audit), ${r.orphans} money documents of deleted deals removed`);
+  const store = firestoreStore(db, admin);
+  const red = await m011.redactAudit(store);
+  for (const [col, docId, data, merge] of red.writes) store.set(col, docId, data, merge !== false);
+  await store.flush();
+  job.note(`money: ${red.report.counts.auditRows} audit rows redacted (${red.report.counts.sidecars} sidecars written)`);
+  const fill = await dealMoney.fillFromPlayers(db, { admin, audit: nightAudit(db) });
+  job.note(`money: ${fill.filled} deals got the transfer fee and salary of their player`);
+  return { ...r, redacted: red.report.counts.auditRows, filled: fill.filled };
 }
 
 /** Remove stored files no record points to any more (older than a week). */
@@ -131,4 +169,4 @@ exports.handler = schedule('0 3 * * *', async () => {
   try { const r = await runJob('nightly-engines', nightly); return { statusCode: 200, body: JSON.stringify(r) }; }
   catch (e) { console.error('nightly-engines failed:', e); return { statusCode: 500, body: String(e) }; }
 });
-exports._internal = { runMatching, runAlerts, runOrphanCleanup, runMoneySweep, nightly };
+exports._internal = { runMatching, runAlerts, runOrphanCleanup, runMoneySweep, moneyMigrationStatus, nightly };

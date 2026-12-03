@@ -7,11 +7,21 @@
 // only (moneyRedacted: true); the values go to deal_money_audit/{auditId}, read
 // by an admin's undo only. A deleted deal (in the recycle bin) moves too.
 //
-// When both hold a key, the money document's wins (it was written later, by
-// the new code) and the conflict is listed in the report. Idempotent: a second
-// plan finds no money on the deals and no money in the audit rows, and writes
-// nothing. reverse(store) is the way back (docs/runbooks.md).
+// When both hold a key with different values, the money document's wins (it
+// was written later, by the new code), except after a reverse: while the
+// record migrations/011-deal-money is 'reverted' the old code wrote money on
+// the deals only, so the deal's value wins and a key the deal no longer has
+// leaves deal_money too. Either way the value that lost is kept as a conflict
+// record in deal_money_audit (lib/deal-money.js conflictDoc) and listed in the
+// report. Idempotent: a second plan finds no money on the deals and no money in
+// the audit rows, and writes nothing. reverse(store) is the way back
+// (docs/runbooks.md).
+//
+// redactAudit(store) is step 2 alone, run every night once 011 is done
+// (nightly-engines.js), for audit rows an app tab still on the old code wrote
+// after the migration.
 const { splitDealMoney, pickDealMoney, DEAL_MONEY_FIELDS } = require('@goldas/domain');
+const { conflictId, conflictDoc } = require('../deal-money.js');
 
 const id = '011-deal-money';
 const title = 'הכסף של כל עסקה עובר למסמך משלו (deal_money)';
@@ -25,35 +35,10 @@ const moneyKeysOf = (o) => (o && typeof o === 'object' ? Object.keys(splitDealMo
 const removing = (store, keys) => Object.fromEntries(keys.map((k) => [k, store.deleteField()]));
 const label = (d) => [d.playerName, d.clubName].filter(Boolean).join(' ↔ ') || d.id;
 
-async function plan(store) {
-  const [deals, money, audit, sidecars] = await Promise.all([store.load('deals'), store.load(DEAL_MONEY), store.load('audit'), store.load(DEAL_MONEY_AUDIT)]);
-  const moneyById = new Map(money.map((m) => [m.id, m]));
-  const dealIds = new Set(deals.map((d) => d.id));
+/** Step 2: each audit row of a deal with money in before/after keeps the field names; the values go to the sidecar. */
+function auditWrites(store, audit, sidecars, counts) {
   const haveSidecar = new Set(sidecars.map((s) => s.id));
   const writes = [];
-  const notes = [];
-  const counts = { deals: deals.length, dealsWithMoney: 0, keysMoved: 0, conflicts: 0, auditRows: 0, sidecars: 0, byField: Object.fromEntries(DEAL_MONEY_FIELDS.map((k) => [k, 0])), orphanMoney: 0 };
-
-  // 1. The deals: their money moves to deal_money/{id} and leaves the deal.
-  for (const d of deals) {
-    const legacy = pickDealMoney(d);
-    const keys = Object.keys(legacy);
-    if (!keys.length) continue;
-    counts.dealsWithMoney += 1;
-    const stored = pickDealMoney(moneyById.get(d.id) || {});
-    const add = Object.fromEntries(keys.filter((k) => !(k in stored)).map((k) => [k, legacy[k]]));
-    const clash = keys.filter((k) => k in stored && !same(stored[k], legacy[k]));
-    for (const k of keys) counts.byField[k] += 1;
-    counts.keysMoved += Object.keys(add).length;
-    if (clash.length) {
-      counts.conflicts += clash.length;
-      if (notes.length < NOTES_MAX) notes.push(`${label(d)}: ${clash.join(', ')} שונה בשני המקומות — נשאר הערך של deal_money`);
-    }
-    if (Object.keys(add).length || !moneyById.has(d.id)) writes.push([DEAL_MONEY, d.id, { dealId: d.id, ...add, migratedAt: store.now(), migratedBy: id }, true]);
-    writes.push(['deals', d.id, removing(store, keys), true]);
-  }
-
-  // 2. The audit rows of a deal: the values go to the sidecar, the row keeps the field names.
   for (const r of audit) {
     if (r.collection !== 'deals' || r.moneyRedacted) continue;
     const before = moneyKeysOf(r.before);
@@ -75,15 +60,84 @@ async function plan(store) {
       moneyRedacted: true, moneyFields: [...new Set([...before, ...after])],
     }, true]);
   }
+  return writes;
+}
+
+async function plan(store) {
+  const [deals, money, audit, sidecars, records] = await Promise.all([store.load('deals'), store.load(DEAL_MONEY), store.load('audit'), store.load(DEAL_MONEY_AUDIT), store.load('migrations')]);
+  const rec = records.find((r) => r.id === id);
+  // After a reverse the old code wrote money on the deals only: the deal's value is the newer one. The reverse
+  // sets status 'reverted' and reverted: true; run() turns the status into 'running' before it plans, so the flag
+  // is what it sees, and this plan clears it as its last write.
+  const reverted = !!rec && (rec.status === 'reverted' || rec.reverted === true);
+  const moneyById = new Map(money.map((m) => [m.id, m]));
+  const dealIds = new Set(deals.map((d) => d.id));
+  const writes = [];
+  const notes = [];
+  const counts = { deals: deals.length, dealsWithMoney: 0, keysMoved: 0, conflicts: 0, conflictRecords: 0, auditRows: 0, sidecars: 0, byField: Object.fromEntries(DEAL_MONEY_FIELDS.map((k) => [k, 0])), orphanMoney: 0, reverted };
+  const conflictIds = new Set();
+  const keepLoser = (dealId, key, value, source) => {
+    const cid = conflictId(dealId, key, value);
+    if (conflictIds.has(cid)) return;
+    conflictIds.add(cid);
+    counts.conflictRecords += 1;
+    writes.push([DEAL_MONEY_AUDIT, cid, { ...conflictDoc(dealId, { key, value, source }, store.now(), id), migratedBy: id }, false]);
+  };
+
+  // 1. The deals: their money moves to deal_money/{id} and leaves the deal.
+  for (const d of deals) {
+    const legacy = pickDealMoney(d);
+    const keys = Object.keys(legacy);
+    const stored = pickDealMoney(moneyById.get(d.id) || {});
+    // After a reverse, a key deal_money still has that the deal no longer has was removed under the old code.
+    const dropped = reverted ? Object.keys(stored).filter((k) => !(k in legacy)) : [];
+    if (!keys.length && !dropped.length) continue;
+    if (keys.length) counts.dealsWithMoney += 1;
+    const add = Object.fromEntries(keys.filter((k) => !(k in stored)).map((k) => [k, legacy[k]]));
+    const clash = keys.filter((k) => k in stored && !same(stored[k], legacy[k]));
+    for (const k of keys) counts.byField[k] += 1;
+    counts.keysMoved += Object.keys(add).length;
+    for (const k of clash) {
+      if (reverted) { add[k] = legacy[k]; keepLoser(d.id, k, stored[k], DEAL_MONEY); } else keepLoser(d.id, k, legacy[k], 'deals');
+    }
+    for (const k of dropped) { add[k] = store.deleteField(); keepLoser(d.id, k, stored[k], DEAL_MONEY); }
+    if (clash.length || dropped.length) {
+      counts.conflicts += clash.length + dropped.length;
+      if (notes.length < NOTES_MAX) {
+        notes.push(reverted
+          ? `${label(d)}: ${[...clash, ...dropped].join(', ')} שונה אחרי החזרה לאחור — נשאר הערך של העסקה (הערך הקודם נשמר בצד)`
+          : `${label(d)}: ${clash.join(', ')} שונה בשני המקומות — נשאר הערך של deal_money (הערך של העסקה נשמר בצד)`);
+      }
+    }
+    if (Object.keys(add).length || !moneyById.has(d.id)) writes.push([DEAL_MONEY, d.id, { dealId: d.id, ...add, migratedAt: store.now(), migratedBy: id }, true]);
+    if (keys.length) writes.push(['deals', d.id, removing(store, keys), true]);
+  }
+
+  // 2. The audit rows of a deal: the values go to the sidecar, the row keeps the field names.
+  writes.push(...auditWrites(store, audit, sidecars, counts));
+  // Last, so it is written only when everything before it was: the way forward is taken again.
+  if (rec && rec.reverted === true) writes.push(['migrations', id, { reverted: store.deleteField() }, true]);
 
   counts.orphanMoney = money.filter((m) => !dealIds.has(m.id)).length;
   if (counts.orphanMoney) notes.push(`${counts.orphanMoney} מסמכי כסף בלי עסקה (יימחקו בניקוי הלילי)`);
+  const winner = reverted ? 'העסקה' : 'deal_money';
   const report = {
-    summary: `${counts.dealsWithMoney} עסקאות: הכסף עובר ל-deal_money (${counts.keysMoved} שדות${counts.conflicts ? `, ${counts.conflicts} סתירות — נשאר הערך של deal_money` : ''}); ${counts.auditRows} שורות ביומן מוסתרות (${counts.sidecars} ערכים נשמרים בצד).`,
+    summary: `${counts.dealsWithMoney} עסקאות: הכסף עובר ל-deal_money (${counts.keysMoved} שדות${counts.conflicts ? `, ${counts.conflicts} סתירות — נשאר הערך של ${winner}, השני נשמר בצד` : ''}); ${counts.auditRows} שורות ביומן מוסתרות (${counts.sidecars} ערכים נשמרים בצד).`,
     counts,
     notes,
   };
   return { report, writes };
+}
+
+/**
+ * Step 2 alone (nightly-engines.js, once 011 is 'done'): audit rows of a deal that still hold money values,
+ * written by an app tab on the code before the move, are redacted the same way. → { report, writes }
+ */
+async function redactAudit(store) {
+  const [audit, sidecars] = await Promise.all([store.load('audit'), store.load(DEAL_MONEY_AUDIT)]);
+  const counts = { auditRows: 0, sidecars: 0 };
+  const writes = auditWrites(store, audit, sidecars, counts);
+  return { report: { summary: `${counts.auditRows} שורות ביומן מוסתרות (${counts.sidecars} ערכים נשמרים בצד).`, counts, notes: [] }, writes };
 }
 
 /**
@@ -117,4 +171,4 @@ async function reverse(store) {
   return { report: { summary: `${dealsBack} עסקאות מקבלות את הכסף בחזרה; ${rowsBack} שורות ביומן מקבלות את הערכים בחזרה.`, counts: { dealsBack, rowsBack }, notes: [] }, writes };
 }
 
-module.exports = { id, title, plan, reverse };
+module.exports = { id, title, plan, reverse, redactAudit };

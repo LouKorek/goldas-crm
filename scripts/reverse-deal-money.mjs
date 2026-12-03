@@ -4,8 +4,10 @@
 //
 // It puts each deal_money document's money back on its deal and each audit
 // row's values back from deal_money_audit, and marks migrations/011-deal-money
-// 'reverted' so the next deploy of the new code runs the migration again.
-// deal_money and deal_money_audit are left as they are.
+// 'reverted' (and reverted: true) so the next deploy of the new code runs the
+// migration again, with the deal's value winning over the deal_money left in
+// place (what was edited during the rollback is kept; the old value is saved
+// in deal_money_audit). deal_money and deal_money_audit are left as they are.
 //
 // Usage:
 //   FIREBASE_SERVICE_ACCOUNT_KEY='<json>' node scripts/reverse-deal-money.mjs [--apply]
@@ -28,6 +30,6 @@ console.log(`${writes.length} writes (${writes.filter((w) => w[0] === 'deals').l
 if (!apply) { console.log('\nDry run. Add --apply to write them.'); process.exit(0); }
 
 for (const [col, docId, data, merge] of writes) store.set(col, docId, data, merge !== false);
-store.set('migrations', migration.id, { status: 'reverted', revertedAt: store.now(), error: null });
+store.set('migrations', migration.id, { status: 'reverted', reverted: true, revertedAt: store.now(), error: null });
 const n = await store.flush();
 console.log(`Done: ${n} writes. migrations/${migration.id} is 'reverted'.`);
