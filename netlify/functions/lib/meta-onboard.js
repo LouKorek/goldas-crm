@@ -58,7 +58,30 @@ const { hasPhoto } = require('./golda-photo.js');
  *   setPhoto(token, phoneId) → Promise<{ ok, url, ... }>, currentPhoneId (the number Golda talks from today) }
  * Returns the summary it stored.
  */
-async function run(db, { fetchImpl = fetch, now = Date.now(), notify = null, ensureTemplates = null, log = console.log, setPhoto = null, currentPhoneId = null } = {}) {
+/** The state of the number Golda talks from today, and a fresh registration
+ *  when Meta lists it but not as connected to the Cloud API. Stores codes and
+ *  Meta's own fixed words only. */
+async function checkCurrent(db, phoneId, token, { fetchImpl = fetch, now = Date.now(), log = console.log, prev = null } = {}) {
+  const r = await call(token, `${phoneId}?fields=status,platform_type,code_verification_status,quality_rating,name_status`, { fetchImpl });
+  if (!r.ok) {
+    log(`[meta-onboard] cannot read Golda's current number: ${r.error?.code} ${r.error?.message}`);
+    return { at: now, readable: false, errorCode: Number(r.error?.code) || 0, register: prev?.register || null };
+  }
+  const cur = {
+    at: now, readable: true, status: r.body.status || null, platform: r.body.platform_type || null,
+    verification: r.body.code_verification_status || null, quality: r.body.quality_rating || null, register: prev?.register || null,
+  };
+  if (r.body.status !== 'CONNECTED' || r.body.platform_type !== 'CLOUD_API') {
+    let pin = await auth.getSecret(db, 'pinCurrent');
+    if (!pin) { pin = String(crypto.randomInt(0, 1e6)).padStart(6, '0'); await auth.setSecret(db, 'pinCurrent', pin); }
+    const reg = await call(token, `${phoneId}/register`, { method: 'POST', body: { messaging_product: 'whatsapp', pin }, fetchImpl });
+    cur.register = reg.ok ? { ok: true, at: now } : { ok: false, at: now, errorCode: Number(reg.error?.code) || 0 };
+    log(`[meta-onboard] Golda's current number was ${cur.status}/${cur.platform}; register ${reg.ok ? 'done' : `refused ${reg.error?.code} ${reg.error?.message}`}`);
+  }
+  return cur;
+}
+
+async function run(db, { fetchImpl = fetch, now = Date.now(), notify = null, ensureTemplates = null, log = console.log, setPhoto = null, currentPhoneId = null, currentToken = null } = {}) {
   const pubRef = db.collection('app_meta').doc('metaConnect');
   const prev = ((await pubRef.get()).data() || {}).onboard || {};
   const token = await auth.getToken(db);
@@ -77,6 +100,15 @@ async function run(db, { fetchImpl = fetch, now = Date.now(), notify = null, ens
     log(`[meta-onboard] profile photo on ${phoneId}: ${out.photo[phoneId].ok ? 'set' : out.photo[phoneId].error?.message}`);
   };
   if (currentPhoneId && currentPhoneId !== auth.REAL_PHONE) await ensurePhoto(currentPhoneId);
+
+  // The number Golda talks from today (the test number until she moves):
+  // is it still on WhatsApp? On 2026-12-15 it silently dropped off (Lou saw
+  // one grey tick and "Invite Golda back to WhatsApp"; nothing reached the
+  // webhook), so every pass reads its state and, when Meta lists it but not
+  // as a live Cloud API number, registers it again with a sealed PIN.
+  if (currentPhoneId && currentPhoneId !== auth.REAL_PHONE) {
+    out.current = await checkCurrent(db, currentPhoneId, currentToken || token, { fetchImpl, now, log, prev: prev.current });
+  }
 
   const waba = await call(token, `${auth.REAL_WABA}?fields=name,account_review_status,business_verification_status`, { fetchImpl });
   out.account = waba.ok ? { review: waba.body.account_review_status || null, businessVerification: waba.body.business_verification_status || null } : { error: waba.error };
@@ -182,6 +214,7 @@ async function runWithDeps({ db = require('./firestore.js').getDb(), force = fal
   return run(db, {
     setPhoto: (token, phoneId) => photo.setPhoto(token, phoneId, { appId: auth.APP_ID }),
     currentPhoneId: process.env.WA_PHONE_ID || null,
+    currentToken: process.env.WA_TOKEN || null,
     ensureTemplates: async (token) => {
       const t = await ensureTemplate(db, { metaToken: token });
       return Object.fromEntries(Object.entries(t.templates || {}).map(([n, x]) => [n, x.accounts?.[auth.REAL_WABA]?.status || 'unknown']));
@@ -190,4 +223,4 @@ async function runWithDeps({ db = require('./firestore.js').getDb(), force = fal
   });
 }
 
-module.exports = { run, runWithDeps, shouldRun, registered, PROFILE, _internal: { call } };
+module.exports = { run, runWithDeps, shouldRun, registered, checkCurrent, PROFILE, _internal: { call } };

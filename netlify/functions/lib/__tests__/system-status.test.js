@@ -130,11 +130,23 @@ test("Golda's own number: done or not and Meta's two words, never the number or 
   full.app_meta.metaConnect = { token: 'refresh-token-value', onboard: { done: false, checkedAt: NOW - 900000, phoneId: 'p_secret_id', waba: 'p_secret_id',
     account: { review: 'APPROVED', businessVerification: 'pending' }, phone: { number: '+972 55-000-0000', name: 'Dana Levi' }, notifyError: 'Permission denied for dana' } };
   const s = await readStatus(fakeDb(full), NOW);
-  assert.deepEqual(s.whatsapp, { ownNumber: false, ownNumberAt: null, checkedAt: new Date(NOW - 900000).toISOString(), businessVerification: 'pending', accountReview: 'approved' });
+  assert.deepEqual(s.whatsapp, { ownNumber: false, ownNumberAt: null, checkedAt: new Date(NOW - 900000).toISOString(), businessVerification: 'pending', accountReview: 'approved', currentNumber: null });
   const text = JSON.stringify(s);
   for (const p of [...PRIVATE, '972', '55-000']) assert.ok(!text.includes(p), `${p} must not come out`);
 
   full.app_meta.metaConnect.onboard = { done: true, doneAt: NOW - 3600000, checkedAt: NOW, account: { review: 'weird free text', businessVerification: 'verified' } };
-  assert.deepEqual((await readStatus(fakeDb(full), NOW)).whatsapp, { ownNumber: true, ownNumberAt: new Date(NOW - 3600000).toISOString(), checkedAt: new Date(NOW).toISOString(), businessVerification: 'verified', accountReview: 'unknown' });
+  assert.deepEqual((await readStatus(fakeDb(full), NOW)).whatsapp, { ownNumber: true, ownNumberAt: new Date(NOW - 3600000).toISOString(), checkedAt: new Date(NOW).toISOString(), businessVerification: 'verified', accountReview: 'unknown', currentNumber: null });
   assert.equal((await readStatus(fakeDb({}), NOW)).whatsapp, null, 'never checked: no section');
+});
+
+test('whatsapp.currentNumber: Meta\'s words and codes only, never the number or Meta\'s text', async () => {
+  const { currentOf } = require('../system-status.js');
+  const off = currentOf({ at: NOW, readable: true, status: 'DISCONNECTED', platform: 'NOT_APPLICABLE', quality: 'GREEN', register: { ok: false, at: NOW, errorCode: 133005, error: { message: '+1 555 184 8107 weird free text' } } });
+  assert.deepEqual(off, { checkedAt: new Date(NOW).toISOString(), readable: true, errorCode: null, state: 'disconnected', platform: 'not_applicable', quality: 'green', register: { ok: false, at: new Date(NOW).toISOString(), errorCode: 133005 } });
+  const gone = currentOf({ at: NOW, readable: false, errorCode: 100, status: 'weird free text' });
+  assert.equal(gone.readable, false);
+  assert.equal(gone.errorCode, 100);
+  assert.equal(gone.state, null);
+  assert.equal(currentOf({ at: NOW, readable: true, status: 'Something New' }).state, 'unknown');
+  assert.ok(!JSON.stringify(off).includes('555'));
 });
