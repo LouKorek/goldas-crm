@@ -61,14 +61,22 @@ const { hasPhoto } = require('./golda-photo.js');
 /** The state of the number Golda talks from today, and a fresh registration
  *  when Meta lists it but not as connected to the Cloud API. Stores codes and
  *  Meta's own fixed words only. */
-async function checkCurrent(db, phoneId, token, { fetchImpl = fetch, now = Date.now(), log = console.log, prev = null } = {}) {
-  const r = await call(token, `${phoneId}?fields=status,platform_type,code_verification_status,quality_rating,name_status`, { fetchImpl });
-  if (!r.ok) {
-    log(`[meta-onboard] cannot read Golda's current number: ${r.error?.code} ${r.error?.message}`);
-    return { at: now, readable: false, errorCode: Number(r.error?.code) || 0, register: prev?.register || null };
+async function checkCurrent(db, phoneId, tokens, { fetchImpl = fetch, now = Date.now(), log = console.log, prev = null } = {}) {
+  // Read with Golda's own key first (WA_TOKEN), then with Lou's Facebook key:
+  // on 2026-12-15 Golda's key could not read the number at all (#100), and
+  // Lou's key may be the one allowed to see and register it.
+  const keys = (Array.isArray(tokens) ? tokens : [tokens]).filter(Boolean).filter((k, i, a) => a.indexOf(k) === i);
+  let r = null; let token = null; let via = 0;
+  for (let i = 0; i < keys.length; i += 1) {
+    r = await call(keys[i], `${phoneId}?fields=status,platform_type,code_verification_status,quality_rating,name_status`, { fetchImpl });
+    if (r.ok) { token = keys[i]; via = i + 1; break; }
+    log(`[meta-onboard] key ${i + 1} cannot read Golda's current number: ${r.error?.code}/${r.error?.subcode} ${r.error?.message}`);
+  }
+  if (!r || !r.ok) {
+    return { at: now, readable: false, errorCode: Number(r?.error?.code) || 0, errorSubcode: Number(r?.error?.subcode) || null, keysTried: keys.length, register: prev?.register || null };
   }
   const cur = {
-    at: now, readable: true, status: r.body.status || null, platform: r.body.platform_type || null,
+    at: now, readable: true, via, status: r.body.status || null, platform: r.body.platform_type || null,
     verification: r.body.code_verification_status || null, quality: r.body.quality_rating || null, register: prev?.register || null,
   };
   if (r.body.status !== 'CONNECTED' || r.body.platform_type !== 'CLOUD_API') {
@@ -107,7 +115,7 @@ async function run(db, { fetchImpl = fetch, now = Date.now(), notify = null, ens
   // webhook), so every pass reads its state and, when Meta lists it but not
   // as a live Cloud API number, registers it again with a sealed PIN.
   if (currentPhoneId && currentPhoneId !== auth.REAL_PHONE) {
-    out.current = await checkCurrent(db, currentPhoneId, currentToken || token, { fetchImpl, now, log, prev: prev.current });
+    out.current = await checkCurrent(db, currentPhoneId, [currentToken, token], { fetchImpl, now, log, prev: prev.current });
   }
 
   const waba = await call(token, `${auth.REAL_WABA}?fields=name,account_review_status,business_verification_status`, { fetchImpl });

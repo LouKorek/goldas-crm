@@ -142,11 +142,15 @@ test("Golda's own number: done or not and Meta's two words, never the number or 
 test('whatsapp.currentNumber: Meta\'s words and codes only, never the number or Meta\'s text', async () => {
   const { currentOf } = require('../system-status.js');
   const off = currentOf({ at: NOW, readable: true, status: 'DISCONNECTED', platform: 'NOT_APPLICABLE', quality: 'GREEN', register: { ok: false, at: NOW, errorCode: 133005, error: { message: '+1 555 184 8107 weird free text' } } });
-  assert.deepEqual(off, { checkedAt: new Date(NOW).toISOString(), readable: true, errorCode: null, state: 'disconnected', platform: 'not_applicable', quality: 'green', register: { ok: false, at: new Date(NOW).toISOString(), errorCode: 133005 } });
+  assert.deepEqual(off, { checkedAt: new Date(NOW).toISOString(), readable: true, errorCode: null, errorSubcode: null, keysTried: null, via: null, state: 'disconnected', platform: 'not_applicable', quality: 'green', register: { ok: false, at: new Date(NOW).toISOString(), errorCode: 133005 } });
   const gone = currentOf({ at: NOW, readable: false, errorCode: 100, status: 'weird free text' });
   assert.equal(gone.readable, false);
   assert.equal(gone.errorCode, 100);
   assert.equal(gone.state, null);
+  const tried = currentOf({ at: NOW, readable: false, errorCode: 100, errorSubcode: 33, keysTried: 2 });
+  assert.equal(tried.errorSubcode, 33);
+  assert.equal(tried.keysTried, 2);
+  assert.equal(currentOf({ at: NOW, readable: true, via: 2, status: 'CONNECTED' }).via, 'lou');
   assert.equal(currentOf({ at: NOW, readable: true, status: 'Something New' }).state, 'unknown');
   assert.ok(!JSON.stringify(off).includes('555'));
 });
