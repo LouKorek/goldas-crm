@@ -201,7 +201,7 @@ test('every template is created where missing and re-checked while pending', asy
     const acc = r.templates[t.name].accounts;
     assert.equal(acc['111'].status, 'APPROVED');
     assert.equal(acc['222'].status, 'PENDING'); assert.equal(acc['222'].created, true);
-    assert.equal(acc['1394027662708325'].status, 'error');
+    assert.equal(acc['1832860131306016'].status, 'error');
   }
   assert.equal(seen.filter((s) => s.startsWith('POST 222/message_templates')).length, TEMPLATES.length);
   // golda_board is created with its example picture: one upload session, one handle, reused for every account.
@@ -481,17 +481,17 @@ test('the Meta token is tried before WA_TOKEN on every account, and no token is 
   const lines = [];
   const fetchImpl = async (url, opts = {}) => {
     const auth = (opts.headers || {}).authorization || '';
-    tried.push(`${auth.split(' ')[1]} ${url.includes('/1394027662708325/') ? 'test' : 'other'}`);
+    tried.push(`${auth.split(' ')[1]} ${url.includes('/1832860131306016/') ? 'test' : 'other'}`);
     if (auth.endsWith('META-SECRET')) return { json: async () => ({ data: [{ id: 't', name: url.match(/name=(\w+)/)[1], language: 'he', status: 'APPROVED' }] }) };
     return { json: async () => ({ error: { code: 200, message: 'no permission' } }) };
   };
   const r = await ensureTemplate(fakeDb(), { fetchImpl, env: { WA_TOKEN: 'WA-SECRET' }, metaToken: 'META-SECRET', now: 5, picture: fakeDraw, log: (l) => lines.push(l) });
-  for (const t of TEMPLATES) assert.deepEqual(r.templates[t.name].accounts['1394027662708325'], { status: 'APPROVED', id: 't', by: 'meta' });
+  for (const t of TEMPLATES) assert.deepEqual(r.templates[t.name].accounts['1832860131306016'], { status: 'APPROVED', id: 't', by: 'meta' });
   assert.ok(tried.every((t) => t.startsWith('META-SECRET')), 'WA_TOKEN not needed once the Meta token manages the account');
   assert.ok(!lines.join('\n').includes('SECRET'));
   // The Meta token refused: WA_TOKEN second, both errors kept without the keys.
   const refuse = async () => ({ json: async () => ({ error: { code: 200, message: 'no permission' } }) });
   const r2 = await ensureTemplate(fakeDb(), { fetchImpl: refuse, env: { WA_TOKEN: 'WA-SECRET' }, metaToken: 'META-SECRET', now: 5, picture: fakeDraw, ...quiet });
-  assert.equal(r2.templates.golda_digest.accounts['1394027662708325'].error, 'meta: 200: no permission | wa: 200: no permission');
+  assert.equal(r2.templates.golda_digest.accounts['1832860131306016'].error, 'meta: 200: no permission | wa: 200: no permission');
   assert.ok(!JSON.stringify(r2).includes('SECRET'));
 });

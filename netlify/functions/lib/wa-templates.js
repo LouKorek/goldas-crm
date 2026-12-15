@@ -35,7 +35,7 @@
 // /uploads, then the bytes) for a header_handle; a token that may not upload
 // leaves golda_board at 'error', the others are unaffected. Never logs a token.
 const GRAPH = 'https://graph.facebook.com/v21.0';
-const TEST_WABA = '1394027662708325';   // Meta's test number lives here
+const TEST_WABA = '1832860131306016';   // Meta's test number lives here (since 15.12.2026; the first one, 1394027662708325, was removed by Meta)
 
 const DIGEST = {
   name: 'golda_digest',
