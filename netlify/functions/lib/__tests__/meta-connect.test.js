@@ -232,8 +232,28 @@ test('onboard: a current number Meta no longer knows is recorded with its code, 
   metaAuth._resetCacheForTests();
   const db = fakeDb({ app_secrets: { meta: { token: require('../seal.js').seal('TOKEN') } } });
   const base = metaFake({ registerError: { code: 100, message: 'not verified' } });
-  const fetchImpl = async (url, opts = {}) => (url.includes('TESTPHONE') ? (url.endsWith('/register') ? assert.fail('no register') : reply({ error: { code: 100, message: 'Object does not exist' } }, 400)) : base.fetchImpl(url, opts));
+  const fetchImpl = async (url, opts = {}) => (url.includes('TESTPHONE') ? (url.endsWith('/register') ? assert.fail('no register') : reply({ error: { code: 100, error_subcode: 33, message: 'Object does not exist' } }, 400)) : base.fetchImpl(url, opts));
   const r = await onboard.run(db, { fetchImpl, now: 12, log: () => {}, currentPhoneId: 'TESTPHONE', currentToken: 'WA-TOKEN' });
   assert.equal(r.current.readable, false);
   assert.equal(r.current.errorCode, 100);
+  assert.equal(r.current.errorSubcode, 33);
+  assert.equal(r.current.keysTried, 2, 'Golda\'s key and Lou\'s key both tried');
+});
+
+test('onboard: when Golda\'s key cannot read her current number, Lou\'s key reads it and registers it', async () => {
+  metaAuth._resetCacheForTests();
+  const db = fakeDb({ app_secrets: { meta: { token: require('../seal.js').seal('TOKEN') } } });
+  const base = metaFake({ registerError: { code: 100, message: 'not verified' } });
+  const regAuth = [];
+  const fetchImpl = async (url, opts = {}) => {
+    if (!url.includes('TESTPHONE') || url.includes('profile') || url.includes('uploads')) return base.fetchImpl(url, opts);
+    if (opts.headers.authorization === 'Bearer WA-TOKEN') return reply({ error: { code: 100, error_subcode: 33, message: 'no permission' } }, 400);
+    if (url.endsWith('/register')) { regAuth.push(opts.headers.authorization); return reply({ success: true }); }
+    return reply({ status: 'DISCONNECTED', platform_type: 'NOT_APPLICABLE' });
+  };
+  const r = await onboard.run(db, { fetchImpl, now: 13, log: () => {}, currentPhoneId: 'TESTPHONE', currentToken: 'WA-TOKEN' });
+  assert.equal(r.current.readable, true);
+  assert.equal(r.current.via, 2);
+  assert.deepEqual(r.current.register, { ok: true, at: 13 });
+  assert.deepEqual(regAuth, ['Bearer TOKEN'], 'registered with the key that could read it');
 });

@@ -117,6 +117,8 @@ function currentOf(c) {
   const reg = c.register || null;
   return {
     checkedAt: when(c.at), readable: c.readable === true, errorCode: c.readable === false ? code(c.errorCode) : null,
+    errorSubcode: c.readable === false ? code(c.errorSubcode) : null, keysTried: c.readable === false ? code(c.keysTried) : null,
+    via: c.readable ? ({ 1: 'golda', 2: 'lou' })[c.via] || null : null,
     state: c.readable ? word(low(c.status), PHONE_STATES) : null, platform: c.readable ? word(low(c.platform), PLATFORMS) : null,
     quality: c.readable ? word(low(c.quality), QUALITY) : null,
     register: reg ? { ok: reg.ok === true, at: when(reg.at), errorCode: reg.ok ? null : code(reg.errorCode) } : null,
