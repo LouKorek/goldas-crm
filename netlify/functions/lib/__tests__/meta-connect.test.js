@@ -194,3 +194,46 @@ test('onboard fills the business profile on her number: once, again only when th
   await onboard.run(db, { ...deps, fetchImpl: c.fetchImpl, now: 3 });
   assert.equal(c.profiles.length, 0, 'already set: not sent again');
 });
+
+test('onboard checks the number Golda talks from today and registers it again when it dropped off WhatsApp', async () => {
+  metaAuth._resetCacheForTests();
+  const db = fakeDb({ app_secrets: { meta: { token: require('../seal.js').seal('TOKEN') } } });
+  const base = metaFake({ registerError: { code: 100, message: 'WhatsApp Business account not verified' } });
+  const seen = [];
+  const auths = [];
+  let currentState = { status: 'DISCONNECTED', platform_type: 'NOT_APPLICABLE' };
+  const fetchImpl = async (url, opts = {}) => {
+    if (url.includes('TESTPHONE')) {
+      seen.push(`${opts.method || 'GET'} ${url.replace('https://graph.facebook.com/v21.0/', '')}`);
+      auths.push(opts.headers.authorization);
+      if (url.endsWith('/register')) { currentState = { status: 'CONNECTED', platform_type: 'CLOUD_API' }; return reply({ success: true }); }
+      return reply({ ...currentState, code_verification_status: 'VERIFIED', quality_rating: 'GREEN' });
+    }
+    return base.fetchImpl(url, opts);
+  };
+  const r = await onboard.run(db, { fetchImpl, now: 10, log: () => {}, currentPhoneId: 'TESTPHONE', currentToken: 'WA-TOKEN' });
+  assert.equal(r.stage, 'waiting_for_meta', 'her own number still waits for Meta');
+  assert.equal(r.current.status, 'DISCONNECTED');
+  assert.deepEqual(r.current.register, { ok: true, at: 10 });
+  assert.ok(seen.some((s) => s === 'POST TESTPHONE/register'));
+  assert.ok(auths.every((a) => a === 'Bearer WA-TOKEN'), 'uses the key that sends from that number');
+  const pin = await metaAuth.getSecret(db, 'pinCurrent');
+  assert.match(pin, /^\d{6}$/);
+  assert.ok(!JSON.stringify(db._data).includes(`"${pin}"`), 'PIN never in the clear');
+  // next pass: connected again, nothing to do
+  seen.length = 0;
+  const r2 = await onboard.run(db, { fetchImpl, now: 11, log: () => {}, currentPhoneId: 'TESTPHONE', currentToken: 'WA-TOKEN' });
+  assert.equal(r2.current.status, 'CONNECTED');
+  assert.ok(!seen.some((s) => s.endsWith('/register')));
+  assert.deepEqual(r2.current.register, { ok: true, at: 10 }, 'last registration kept');
+});
+
+test('onboard: a current number Meta no longer knows is recorded with its code, no register', async () => {
+  metaAuth._resetCacheForTests();
+  const db = fakeDb({ app_secrets: { meta: { token: require('../seal.js').seal('TOKEN') } } });
+  const base = metaFake({ registerError: { code: 100, message: 'not verified' } });
+  const fetchImpl = async (url, opts = {}) => (url.includes('TESTPHONE') ? (url.endsWith('/register') ? assert.fail('no register') : reply({ error: { code: 100, message: 'Object does not exist' } }, 400)) : base.fetchImpl(url, opts));
+  const r = await onboard.run(db, { fetchImpl, now: 12, log: () => {}, currentPhoneId: 'TESTPHONE', currentToken: 'WA-TOKEN' });
+  assert.equal(r.current.readable, false);
+  assert.equal(r.current.errorCode, 100);
+});

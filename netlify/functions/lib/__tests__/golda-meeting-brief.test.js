@@ -314,8 +314,8 @@ test('the run reads the guests\' mail, the media and the offers through their co
   const { out, send } = recorder();
   const r = await runMeetingBriefs(db, NOW, { send, libs, job: { note: () => {} } });
   assert.equal(r.sent, 1);
-  assert.deepEqual(libs.calls.media, [[['p1'], { days: 14, n: 2 }]]);
-  assert.deepEqual(libs.calls.offers, [{ playerIds: ['p1'], clubIds: ['k1'], role: 'admin' }]);
+  assert.deepEqual(libs.calls.media, [[['p1'], { days: 14, n: 2, now: NOW }]]);
+  assert.deepEqual(libs.calls.offers, [{ playerIds: ['p1'], clubIds: ['k1'], role: 'admin', now: NOW }]);
   const body = out[0].body;
   for (const s of ['*עם מי:*', 'מייל אחרון: 24/11, קיבלנו "Offer – D. Cohen"', '*הצעות ממייל שמחכות לך:*', '*שיחות אחרונות:*', '*פרויקט:*', '*בתקשורת:*', 'שמועה: ']) assert.ok(body.includes(s), s);
   assert.ok(!body.includes('ישן'), 'a project that is done is not listed');

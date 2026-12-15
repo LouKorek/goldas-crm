@@ -23,6 +23,10 @@ const BACKUP_STATES = new Set(['ok', 'partial', 'error', 'running']);
 // What Meta answers about the WhatsApp account (lib/meta-onboard.js), in lower case.
 const VERIFICATION_STATES = new Set(['verified', 'not_verified', 'pending', 'pending_need_more_info', 'pending_submission', 'rejected', 'failed', 'expired', 'revoked', 'ineligible']);
 const REVIEW_STATES = new Set(['approved', 'pending', 'rejected']);
+// Meta's words for one phone number (GET /{phone-id}?fields=status,platform_type,quality_rating).
+const PHONE_STATES = new Set(['connected', 'disconnected', 'pending', 'offline', 'unverified', 'flagged', 'restricted', 'rate_limited', 'banned', 'migrated', 'deleted', 'unknown']);
+const PLATFORMS = new Set(['cloud_api', 'on_premise', 'not_applicable']);
+const QUALITY = new Set(['green', 'yellow', 'red', 'unknown', 'na']);
 // The nightly quality test (lib/golda-eval.js): how its last run ended and why it stopped early.
 const EVAL_STATES = new Set(['done', 'partial', 'skipped']);
 const EVAL_REASONS = new Set(['cap', 'budget', 'time', 'errors']);
@@ -102,6 +106,20 @@ function whatsappOf(o) {
   return {
     ownNumber: o.done === true, ownNumberAt: when(o.doneAt), checkedAt: when(o.checkedAt),
     businessVerification: word(low(account.businessVerification), VERIFICATION_STATES), accountReview: word(low(account.review), REVIEW_STATES),
+    currentNumber: o.current ? currentOf(o.current) : null,
+  };
+}
+
+/** The number Golda talks from today: Meta's words, an error code and the last re-registration. Never the number or Meta's text. */
+function currentOf(c) {
+  const low = (v) => (typeof v === 'string' ? v.toLowerCase() : v);
+  const code = (v) => (Number.isInteger(v) && v >= 0 && v < 1e7 ? v : null);
+  const reg = c.register || null;
+  return {
+    checkedAt: when(c.at), readable: c.readable === true, errorCode: c.readable === false ? code(c.errorCode) : null,
+    state: c.readable ? word(low(c.status), PHONE_STATES) : null, platform: c.readable ? word(low(c.platform), PLATFORMS) : null,
+    quality: c.readable ? word(low(c.quality), QUALITY) : null,
+    register: reg ? { ok: reg.ok === true, at: when(reg.at), errorCode: reg.ok ? null : code(reg.errorCode) } : null,
   };
 }
 
@@ -130,4 +148,4 @@ async function readStatus(db, now = Date.now()) {
   };
 }
 
-module.exports = { readStatus, jobsOf, mailOf, backupOf, whatsappOf, qualityOf, when };
+module.exports = { readStatus, jobsOf, mailOf, backupOf, whatsappOf, currentOf, qualityOf, when };
