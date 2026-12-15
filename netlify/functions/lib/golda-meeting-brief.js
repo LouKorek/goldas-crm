@@ -456,7 +456,7 @@ const libsOf = (libs = {}) => ({
  * The guests' mail, the players' media and the mail offers waiting, for one
  * meeting. Each is caught: a failure is an empty section and a job note with a code.
  */
-async function loadExtras(db, meeting, data, role, { libs = {}, job = null } = {}) {
+async function loadExtras(db, meeting, data, role, { libs = {}, job = null, now = new Date() } = {}) {
   const L = libsOf(libs);
   const s = subjectsOf(meeting, data);
   const playerIds = s.players.map((p) => p.id);
@@ -467,8 +467,8 @@ async function loadExtras(db, meeting, data, role, { libs = {}, job = null } = {
     can(role, 'edit') && s.contacts.length
       ? Promise.all(s.contacts.map(({ contact }) => L.mail.messagesFor(db, 'contact', contact.id, { money }))).then((l) => l.flat()).catch(caught('mail', []))
       : [],
-    playerIds.length ? Promise.resolve().then(() => L.media.forPlayers(db, playerIds, { days: LIMIT.mediaDays, n: LIMIT.mediaPerPlayer })).catch(caught('media', {})) : {},
-    money && (playerIds.length || clubIds.length) ? Promise.resolve().then(() => L.offers.waitingFor(db, { playerIds, clubIds, role })).catch(caught('offers', [])) : [],
+    playerIds.length ? Promise.resolve().then(() => L.media.forPlayers(db, playerIds, { days: LIMIT.mediaDays, n: LIMIT.mediaPerPlayer, now })).catch(caught('media', {})) : {},
+    money && (playerIds.length || clubIds.length) ? Promise.resolve().then(() => L.offers.waitingFor(db, { playerIds, clubIds, role, now })).catch(caught('offers', [])) : [],
   ]);
   return {
     mail: Array.isArray(mail) ? mail : [],
@@ -503,7 +503,7 @@ async function runMeetingBriefs(db, now = new Date(), { send = null, job = { not
   let failed = 0;
   for (const m of due) {
     try {
-      const extras = await loadExtras(db, m, data, role, { libs, job });
+      const extras = await loadExtras(db, m, data, role, { libs, job, now });
       const facts = meetingFacts(m, { ...data, ...extras }, now, { role });
       await nudge(db, owner, { body: buildMeetingBrief(first, facts), kind: 'meeting', remember: true, expiresAt: startMs(m, now), preview: previewOf(facts) }, { now: now.getTime(), send, job });
       keys[m.key] = { at: now.getTime(), start: m.time };
@@ -634,7 +634,7 @@ function briefTools(ctx) {
       const days = /^\d{4}-\d{2}-\d{2}$/.test(String(m.date || '')) ? daysBetween(today, m.date) : null;
       const inMinutes = !m.allDay && start !== null && days !== null && days >= 0 && days <= 1 ? days * 1440 + start - israelMinutes(now) : undefined;
       const meeting = { ...m, ...(inMinutes !== undefined && inMinutes >= 0 ? { inMinutes } : { inMinutes: undefined }) };
-      const extras = await loadExtras(db, meeting, data, role, { libs: ctx.libs });
+      const extras = await loadExtras(db, meeting, data, role, { libs: ctx.libs, now });
       return toolView(meetingFacts(meeting, { ...data, ...extras }, now, { role }), role);
     },
   };

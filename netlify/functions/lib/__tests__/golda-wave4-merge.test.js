@@ -107,7 +107,7 @@ async function hour(when, { write = template } = {}) {
 }
 const MONEY = /€|\d{3},\d{3}|10%|transferFee|commission|salary/;
 
-test('wave 4 end to end: the sync, the briefing, the meeting brief, the owner card and the app, with the money rule', async () => {
+test('wave 4 end to end: the sync, the briefing, the meeting brief, the owner card and the app, with the money rule', async (t) => {
   DB = world();
   const db = DB;
 
@@ -196,6 +196,10 @@ test('wave 4 end to end: the sync, the briefing, the meeting brief, the owner ca
   assert.equal(db.read('app_meta', 'goldaOffers').sentToday, 1);
 
   // 5. The app, through golda-feed: the offers strip for the admin only; the media card for everyone, the hidden page never.
+  // The feed reads the clock (Date.now): hold it on the test's day, so the offer is still waiting whatever day the suite runs.
+  const realNow = Date.now;
+  Date.now = () => at('14:40').getTime();
+  t.after(() => { Date.now = realNow; });
   const get = (user, q) => feed._handle({ httpMethod: 'GET', queryStringParameters: q }, { auth: { user } });
   const forAdmin = JSON.parse((await get(OWNER, { kind: 'offers' })).body);
   assert.equal(forAdmin.address, OWN);
