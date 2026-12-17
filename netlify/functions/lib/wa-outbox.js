@@ -61,6 +61,8 @@ const { isolateLine, isolateText } = require('./golda-graphic.js');
 const WINDOW_MS = 24 * 3600000;
 const SAFE_MS = WINDOW_MS - 10 * 60000;  // a few minutes' margin; a late 131047 still re-queues (onStatuses)
 const TEASER_TTL_MS = 20 * 3600000;      // a brief's full text waits for its button this long
+const STALE_MS = 48 * 3600000;          // a queued text with no date of its own is dropped after this long
+const FLUSH_MAX = 5;                     // texts sent per incoming message; the rest wait for the next one
 const RE_ENGAGE_GAP_MS = 12 * 3600000;   // one template per person per half day
 const WINDOW_ERRORS = new Set([131047]); // "Re-engagement message": outside the window
 const TEMPLATE_MISSING = new Set([132001, 132000, 132012, 132015, 132016]); // template not found / not approved / wrong parameters / paused / disabled
@@ -412,7 +414,7 @@ async function deliver(db, { to, body, via = null, kind = 'text', buttons = [], 
   const ref = db.collection('wa_outbox').doc();
   await ref.set({ to: phone, via, body, kind, ...extra, state: 'queued', queuedAt: now, reason: 'window closed' });
   const re = await reengage(db, phone, via, contact, { now, api, log, body, carryOnly, preview: line, lang, draw });
-  if (re.carried) await ref.set({ teaser: re.template, teasedAt: now }, { merge: true });
+  if (re.carried) await ref.set({ teaser: re.template, teasedAt: now, ...(re.id ? { teaserId: re.id } : {}) }, { merge: true });
   return { state: 'queued', id: ref.id, reengage: re };
 }
 
@@ -435,7 +437,7 @@ async function onStatuses(db, statuses, { now = Date.now(), api = wa, log = cons
       await cref.set({ lastFailure: { at: now, code: err.code || 0, message: (err.message || err.title || '').slice(0, 200) } }, { merge: true });
       if (closed) {
         const re = await reengage(db, row.to, row.via || s.phoneId, contact, { now, api, log, body: row.body, carryOnly: !!row.carryOnly, preview: row.preview || '', lang: row.lang || '', draw });
-        if (re.carried) await ref.set({ teaser: re.template, teasedAt: now }, { merge: true });
+        if (re.carried) await ref.set({ teaser: re.template, teasedAt: now, ...(re.id ? { teaserId: re.id } : {}) }, { merge: true });
       }
       continue;
     }
@@ -450,28 +452,41 @@ async function onStatuses(db, statuses, { now = Date.now(), api = wa, log = cons
 /**
  * Webhook: the person wrote; the window is open, so release what waited.
  * `release` is true for a tap on a template's button: only then does a text
- * the template already summed up (row.teaser) follow.
+ * the template already summed up (row.teaser) follow. `contextId` is the
+ * message the tap answered: its text goes out first (else the newest summed-up
+ * one). A text that waited longer than STALE_MS with no date of its own is
+ * dropped, and at most FLUSH_MAX go out per message, so the webhook keeps
+ * inside its time and the person is not flooded; the rest wait for the next.
  */
-async function onInbound(db, phone, via, { now = Date.now(), api = wa, log = console.log, release = false } = {}) {
+async function onInbound(db, phone, via, { now = Date.now(), api = wa, log = console.log, release = false, contextId = null } = {}) {
   const p = digits(phone);
   await (await contactRef(db, p)).set({ lastInbound: now }, { merge: true });
   const snap = await db.collection('wa_outbox').where('to', '==', p).where('state', '==', 'queued').get();
   const all = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(a.queuedAt) - ms(b.queuedAt));
-  const rows = [];
+  const expire = (r, reason) => db.collection('wa_outbox').doc(r.id).set({ state: 'expired', expiredAt: now, ...(reason ? { reason } : {}) }, { merge: true });
+  let rows = [];
+  let stale = 0;
   for (const r of all) {
-    if (Number(r.expiresAt) > 0 && now > Number(r.expiresAt)) {
-      await db.collection('wa_outbox').doc(r.id).set({ state: 'expired', expiredAt: now }, { merge: true });
+    if (Number(r.expiresAt) > 0) {
+      if (now > Number(r.expiresAt)) { await expire(r); continue; }
+    } else if (now - ms(r.queuedAt) > STALE_MS) {
+      await expire(r, 'stale');
+      stale++;
       continue;
     }
     if (!r.teaser) { rows.push(r); continue; }
-    if (now - ms(r.teasedAt || r.queuedAt) > TEASER_TTL_MS) {
-      await db.collection('wa_outbox').doc(r.id).set({ state: 'expired', expiredAt: now }, { merge: true });
-      continue;
-    }
+    if (now - ms(r.teasedAt || r.queuedAt) > TEASER_TTL_MS) { await expire(r); continue; }
     if (release) rows.push(r);
   }
+  if (stale) log(`[wa-outbox] ${stale} old queued message(s) dropped for …${p.slice(-4)}`);
+  if (release) {
+    const teased = rows.filter((r) => r.teaser);
+    const tapped = teased.filter((r) => contextId && r.teaserId === contextId);
+    const first = tapped.length ? tapped : teased.slice(-1);
+    rows = [...first, ...rows.filter((r) => !first.includes(r))];
+  }
   let flushed = 0;
-  for (const r of rows) {
+  for (const r of rows.slice(0, FLUSH_MAX)) {
     try {
       const ids = await sendOut(api, p, r.body, cleanButtons(r.buttons), via || r.via);
       await db.collection('wa_outbox').doc(r.id).set({ state: 'sent', sentAt: now, flushedAt: now, messageIds: ids.filter(Boolean), window: 'open' }, { merge: true });
@@ -485,4 +500,4 @@ async function onInbound(db, phone, via, { now = Date.now(), api = wa, log = con
   return { pending: rows.length, flushed };
 }
 
-module.exports = { deliver, onStatuses, onInbound, windowState, templateFor, templateChain, nextTemplate, digestOf, briefOf, parseUpdate, boardable, boardPicture, isWindowError, reengage, PENDING_BUTTON, FALLBACK_TEMPLATE, WINDOW_MS, SAFE_MS, TEASER_TTL_MS, RE_ENGAGE_GAP_MS, _internal: { errorCode } };
+module.exports = { deliver, onStatuses, onInbound, windowState, templateFor, templateChain, nextTemplate, digestOf, briefOf, parseUpdate, boardable, boardPicture, isWindowError, reengage, PENDING_BUTTON, FALLBACK_TEMPLATE, WINDOW_MS, SAFE_MS, TEASER_TTL_MS, RE_ENGAGE_GAP_MS, STALE_MS, FLUSH_MAX, _internal: { errorCode } };

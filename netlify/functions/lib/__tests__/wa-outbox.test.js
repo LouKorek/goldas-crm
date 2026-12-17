@@ -300,6 +300,53 @@ test('an unrelated message does not bring back a briefing the template already s
   assert.equal(db.data.wa_outbox.old.state, 'expired', 'yesterday\'s never comes back');
 });
 
+test('Yuval\'s tap: the requirement he tapped on goes out first; texts that waited for weeks are dropped; at most five go out at once', async () => {
+  const now = Date.now();
+  const rows = {
+    tapped: { to: '972500000003', body: 'דרישה חדשה במערכת', state: 'queued', queuedAt: now - 60000, teaser: 'golda_digest', teasedAt: now - 60000, teaserId: 'wamid.req' },
+    other: { to: '972500000003', body: 'עדכון אחר', state: 'queued', queuedAt: now - 2 * H, teaser: 'golda_digest', teasedAt: now - 2 * H, teaserId: 'wamid.other' },
+    dated: { to: '972500000003', body: 'תזכורת עם תאריך', state: 'queued', queuedAt: now - 60 * H, expiresAt: now + H },
+  };
+  for (let d = 1; d <= 50; d++) rows[`october${d}`] = { to: '972500000003', body: `בוקר טוב ${d}`, state: 'queued', queuedAt: now - (55 - d) * 24 * H };
+  for (let k = 1; k <= 6; k++) rows[`fresh${k}`] = { to: '972500000003', body: `טרי ${k}`, state: 'queued', queuedAt: now - (10 - k) * H };
+  const db = fakeDb({ wa_outbox: rows });
+  const api = fakeApi();
+  const r = await outbox.onInbound(db, '972500000003', 'p1', { now, api, release: true, contextId: 'wamid.req', ...quiet });
+  assert.equal(r.flushed, outbox.FLUSH_MAX);
+  assert.equal(r.pending, 9, 'the tapped one, the other summed-up one, the dated one and six fresh');
+  assert.equal(api.calls[0].body, 'דרישה חדשה במערכת', 'what he tapped on comes first');
+  assert.ok(!api.calls.some((c) => /בוקר טוב/.test(c.body)), 'nothing from weeks ago');
+  assert.equal(db.data.wa_outbox.october1.state, 'expired');
+  assert.equal(db.data.wa_outbox.october1.reason, 'stale');
+  assert.equal(db.data.wa_outbox.dated.state, 'sent', 'a text with its own date keeps it');
+  const left = Object.values(db.data.wa_outbox).filter((x) => x.state === 'queued').length;
+  assert.equal(left, 4, 'the rest wait for the next message');
+  const r2 = await outbox.onInbound(db, '972500000003', 'p1', { now: now + 60000, api, release: true, ...quiet });
+  assert.equal(r2.flushed, 4);
+});
+
+test('a tap without a matching template id releases the newest summed-up text first', async () => {
+  const now = Date.now();
+  const db = fakeDb({ wa_outbox: {
+    older: { to: '972500000003', body: 'ישן', state: 'queued', queuedAt: now - 3 * H, teaser: 'golda_digest', teasedAt: now - 3 * H },
+    newer: { to: '972500000003', body: 'חדש', state: 'queued', queuedAt: now - H, teaser: 'golda_digest', teasedAt: now - H },
+  } });
+  const api = fakeApi();
+  await outbox.onInbound(db, '972500000003', 'p1', { now, api, release: true, contextId: 'wamid.unknown', ...quiet });
+  assert.deepEqual(api.calls.map((c) => c.body), ['חדש', 'ישן']);
+});
+
+test('the template that carried a queued text is remembered by its message id, so its button finds it', async () => {
+  const now = Date.now();
+  const db = fakeDb({ app_meta: { whatsapp: approved('golda_digest') }, wa_contacts: { '972500000003': { lastInbound: now - 30 * H } } });
+  const api = fakeApi();
+  const r = await outbox.deliver(db, { to: '972500000003', body: 'דרישה חדשה במערכת', via: 'p1' }, { now, api, ...quiet });
+  assert.equal(r.state, 'queued');
+  const row = db.data.wa_outbox[r.id];
+  assert.equal(row.teaserId, r.reengage.id);
+  assert.ok(row.teaserId);
+});
+
 // Lou's two real messages of 02/12 (the 07:36 briefing and the 08:31 games
 // question), names changed: the layout and the mix of Hebrew and English are his.
 const LOU_MORNING = [
