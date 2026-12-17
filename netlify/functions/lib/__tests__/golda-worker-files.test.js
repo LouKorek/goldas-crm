@@ -44,7 +44,7 @@ require.cache[authPath] = { id: authPath, filename: authPath, loaded: true, expo
   withAuth: (_opts, handler) => (event, context) => handler(event, { ...context, auth: { user: caller } }),
   json: (statusCode, body) => ({ statusCode, body: JSON.stringify(body) }),
 } };
-const { deliver, storeOutFile, loadOutFile, processMessage, appAttachment } = require('../golda-worker.js');
+const { deliver, docNotSent, storeOutFile, loadOutFile, processMessage, appAttachment } = require('../golda-worker.js');
 const { fakeDb } = require('./fake-firestore.js');
 
 const big = Buffer.alloc(700 * 1024, 7);    // more than one chunk once base64'd
@@ -63,8 +63,10 @@ test('a stored document comes back byte for byte, across chunks', async () => {
 test('on WhatsApp the text goes first, then each document; a refused document does not fail the reply', async () => {
   sent.length = 0;
   const ids = await deliver({ channel: 'whatsapp', from: '972500000001' }, 'הנה הדף', { files: [file, { ...file, filename: 'bad.pdf' }] });
-  assert.deepEqual(sent, [['text', 'הנה הדף'], ['doc', 'Assaf Cohen - Gold A&S.pdf']]);
-  assert.deepEqual(ids, ['wamid.T', 'wamid.D']);
+  // The refused one is named in one line after the files, so "attached" never stands alone.
+  assert.deepEqual(sent, [['text', 'הנה הדף'], ['doc', 'Assaf Cohen - Gold A&S.pdf'], ['text', docNotSent(['bad.pdf'])]]);
+  assert.deepEqual(ids, ['wamid.T', 'wamid.D', 'wamid.T']);
+  assert.match(docNotSent(['bad.pdf']), /"bad\.pdf" לא עבר בוואטסאפ/);
 });
 
 test('in the app nothing is sent; the inbox document carries the files', async () => {
