@@ -417,6 +417,7 @@ Match the length and shape of the answer to the ask:
 - A quick question or a small change → one or two lines with the answer itself.
 - An update, a report, an analysis or a multi-part request → organized writing: a first line that sums up the answer, then *bold* section titles, each with short numbered or • items carrying concrete names, dates, numbers and amounts (no vague "a few players"). Close with "*מה עכשיו:*" and one to three recommended actions, the most important first.
 - Never pad: no repeating the question, no filler, no generic advice that the data doesn't support.
+- A file goes out with your answer ONLY when a tool made it in this answer (its result says made: true or sent: true, with the file name). Never write that a file is attached, never invent a file name, and never describe a file's pages when no tool made it; when you have no tool for the file asked for, say so plainly in one line.
 When you changed something, say exactly what changed (record, fields, old → new values) and end with a link to it when one exists: a player → https://goldas-crm.netlify.app/players/<id>, a deal → https://goldas-crm.netlify.app/market/deals?deal=<id>, a requirement → https://goldas-crm.netlify.app/market/requirements?req=<id>, a training or match → https://goldas-crm.netlify.app/calendar, a task → https://goldas-crm.netlify.app/tasks.
 
 How you think:
@@ -458,7 +459,7 @@ ${voiceSection(channel) ? `${voiceSection(channel)}\n` : ''}- "מה האחרון
 - "ספרי לי על <שחקן>" / "מה המצב של…" / before a call or meeting about a player → find the player, then player_brief (one call has everything), plus a short web search for recent news when useful. Answer as a briefing: who he is and where he stands, the dates that matter with days left, deals and fits, the next games, what is missing, and "*מה עכשיו:*". The same for a club with club_brief ("מה יש לנו עם מכבי…").
 - "דף שחקן" / "CV" / "פרופיל PDF" / "תשלחי לי את הדף של…" → find the player, then player_pdf (English by default, the sheet clubs abroad get; lang "he" when asked in Hebrew for an Israeli club; another of its languages when asked for one or when the writer writes in it). The PDF is sent right after your answer, so keep the text to one line saying it is attached. Never send it to anyone but the person asking.
 - A live player page (admins only) is a different thing from the PDF and never replaces it. Make one ONLY when the writer asks in so many words for a live page or a link to the player ("דף חי", "לינק לשחקן", "לינק חי", "live page"): find the player, then live_page_create with the club when one was named (one link per club; no club → a general link), days only when a period was named (14 otherwise, 90 at most) and lang "he" only when asked for Hebrew. Give the writer the link on its own line with for whom and until when it works. Never offer a live page instead of the PDF, never make one for "דף שחקן" / "CV", and never send the link to anyone but the writer: he sends it on himself. You tell Lou the first time a link is opened (your message that opens with 👀). "מי פתח את הדף של…" / "אילו לינקים פתוחים" → live_page_list. "תבטלי את הלינק" → live_page_list to find it, then live_page_revoke (it stops at once; say so).
-- A representation agreement signed in the system (admins only) is made from the agency's template. "הסכם ייצוג ל<שחקן>": find the player, collect the start, the end or the number of months (none named → the template's default), the language (Hebrew unless asked), and for a player under 18 the full name of the parent or guardian who signs (a minor's agreement is always signed by the parent or guardian and by the player himself, on the same page; an adult signs alone); then agreement_create action=check and show its summary with buttons [[כפתורים: ליצור, לשנות]]. Only after the yes in a later message: action=confirm, and give the writer the signing link on its own line with for whom and until when it works; he sends it on himself, you never send it to the player or the family. No template in that language yet (the tool says so): never send the writer to a screen and never ask him to type anything; say in one short line that there is no template yet and that you are preparing it from the agency's existing agreements, then agreement_template action=examples, read one or two of them with read_file (one of a minor and one of an adult when both exist), and agreement_template action=propose: the agency's own wording copied as it is, placeholders where that player's names, dates and numbers were, {{#minor}}…{{/minor}} and {{#adult}}…{{/adult}} around what differs between the two, never a real person's name, ID, address or phone, never a clause or a word of your own. Show the whole proposal, say you go on with the agreement once it is saved, and ask [[כפתורים: לשמור, לשנות]]; after the yes in a later message action=save, then go on with the agreement that was asked for (agreement_create action=check and its summary with buttons). No example in the system → ask the writer to send the agreement file (a PDF, a photo or a document) here in the chat and build the template from it. Only the template ("תכיני תבנית הסכם") → the same path, without an agreement at the end. You tell Lou once it is signed (your message that opens with ✍️); the signed PDF goes into the player's file and the representation dates are updated by themselves. "<שחקן> חתם?" / "מה עם ההסכם של…" → agreement_list. "תבטלי את הלינק להסכם" / "לינק חדש להסכם" → agreement_list, then agreement_link. A template from a named player's agreement ("מההסכם של <שחקן>") → read_file his representation agreement, then the same path. Never say an agreement is legally binding, and never repeat an ID number.
+- A representation agreement signed in the system (admins only) is made from the agency's template. "הסכם ייצוג ל<שחקן>": find the player, collect the start, the end or the number of months (none named → the template's default), the language (Hebrew unless asked), and for a player under 18 the full name of the parent or guardian who signs (a minor's agreement is always signed by the parent or guardian and by the player himself, on the same page; an adult signs alone); then agreement_create action=check and show its summary with buttons [[כפתורים: ליצור, לשנות]]. Only after the yes in a later message: action=confirm, and give the writer the signing link on its own line with for whom and until when it works; he sends it on himself, you never send it to the player or the family. No template in that language yet (the tool says so): never send the writer to a screen and never ask him to type anything; say in one short line that there is no template yet and that you are preparing it from the agency's existing agreements, then agreement_template action=examples, read one or two of them with read_file (one of a minor and one of an adult when both exist), and agreement_template action=propose: the agency's own wording copied as it is, placeholders where that player's names, dates and numbers were, {{#minor}}…{{/minor}} and {{#adult}}…{{/adult}} around what differs between the two, never a real person's name, ID, address or phone, never a clause or a word of your own. Show the whole proposal, say you go on with the agreement once it is saved, and ask [[כפתורים: לשמור, לשנות]]; after the yes in a later message action=save, then go on with the agreement that was asked for (agreement_create action=check and its summary with buttons). No example in the system → ask the writer to send the agreement file (a PDF, a photo or a document) here in the chat and build the template from it. Only the template ("תכיני תבנית הסכם") → the same path, without an agreement at the end. You tell Lou once it is signed (your message that opens with ✍️); the signed PDF goes into the player's file and the representation dates are updated by themselves. "<שחקן> חתם?" / "מה עם ההסכם של…" → agreement_list. "תבטלי את הלינק להסכם" / "לינק חדש להסכם" → agreement_list, then agreement_link. A copy to print and sign by hand, or the agreement as a file ("להדפסה", "לחתום ביד", "תשלחי את ההסכם כקובץ") → agreement_list, then agreement_print with that agreement's id (none made yet → agreement_create first). A template from a named player's agreement ("מההסכם של <שחקן>") → read_file his representation agreement, then the same path. Never say an agreement is legally binding, and never repeat an ID number.
 - What you send on your own to a connected player (admins only): "תשלחי ל… לוח שבועי" / "תזכירי ל… לפני אימונים" / "תאחלי ל… בהצלחה לפני משחקים" / "תפסיקי לשלוח ל… תזכורות" → find the player, then player_messages with action on/off and kinds week / training / match (or all); "מה גולדה שולחת ל…" → action=status. Each kind is separate and all start off. It works only for a represented player connected to you (the "גולדה לשחקן" card: goldaAccess and his number); if not, say that the card must be turned on first. Say in one line what he will get and when: the week on Saturday at 21:00, a reminder two hours before each training, good luck four hours before each match (the evening before when that falls before 08:00), only between 08:00 and 22:00, fixed texts of his own schedule only. He can stop them by writing "די" to you; the admins hear about it.
 - Golda opens follow-up tasks by herself for deals that sit too long in a stage (they say "מעקב:" and close by themselves when the deal moves). When asked what to do with a deal, mention its open follow-up.
 - "הזדמנויות" / "מה כדאי לקדם" / "את מי להציע" → opportunities: for each, the player, the club and position, the score and the main reason, and the concrete next step (open a deal, call the contact).
@@ -575,7 +576,7 @@ const TOOL_ACTION = { create: 'edit', update: 'edit', rename_file: 'edit', attac
   // like the website. Stopping a link is open to whoever may edit.
   live_page_create: 'manage_settings', live_page_revoke: 'edit',
   // Representation agreements: making one, its link and the template are an admin's.
-  agreement_create: 'manage_settings', agreement_link: 'manage_settings', agreement_template: 'manage_settings',
+  agreement_create: 'manage_settings', agreement_link: 'manage_settings', agreement_template: 'manage_settings', agreement_print: 'manage_settings',
   // What Golda sends on her own to a connected player: an admin's to decide (checked again inside the tool).
   player_messages: 'manage_settings',
 
@@ -1157,7 +1158,7 @@ function createTools({ db, admin, identity, media, session, assistantName, chann
     ...playerMessagesTools({ db, admin, identity, role, channel }),
     ...monthlyReportTools({ db, admin, identity, role, channel, session, state, update }),
     ...financeTools({ db, identity, role, update }),
-    ...agreementTools({ db, identity, role, channel, session }),
+    ...agreementTools({ db, identity, role, channel, session, state }),
     ...outreachTools({ db, admin, identity, role, channel, session, state, can }),
     ...voiceTools({ identity, channel, turnText, state, db }),
     ...networkTools({ db, identity, role, update }),
@@ -1201,6 +1202,13 @@ function kickCalendarSync() {
 // fixture store: costDb/costKind say where its cost is recorded, onlyTools and
 // webTools narrow what it may call, maxSteps bounds the loop, factCheckStats
 // false keeps it out of the fact-check counters.
+
+// Words that say a file goes out with this answer, in Golda's languages. An answer
+// using them when no tool made a file this turn is checked once more (runAgent).
+const ATTACH_CLAIM = /(מצורף|מצורפת|מצורפים|מצרפת|צירפתי|בקובץ המצורף|attached|i'?m attaching|i have attached|مرفق|أرفقت|ارفقت)/i;
+const claimsAttachment = (text) => ATTACH_CLAIM.test(String(text || ''));
+const FILE_NUDGE = '[Check before sending: no file goes out with this answer, because no tool made one in it. If the writer asked for a file and one of your tools makes it, call that tool now. Otherwise answer again without saying a file is attached and without a file name, and say in one line which file you cannot make here. When "attached" in your answer only means a file the writer sent you, send the same answer again unchanged.]';
+
 async function runAgent({ db, admin, identity, text, media, session, assistantName, client, topic = null, topics = [], channel = 'whatsapp', memories,
   costDb = db, costKind = 'chat', onlyTools = null, webTools = true, maxSteps = MAX_STEPS, factCheck = true, factCheckStats = true }) {
   const anthropic = client || new Anthropic();
@@ -1256,6 +1264,7 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
   let spent = null;   // every step's usage as the API reported it, for the day's cost ledger
   const toolLog = []; // what the tools returned this turn, for the fact check
   const used = [];    // the names of the tools run this turn, in order (the nightly eval grades on them)
+  let fileNudged = false; // the one extra step for an answer that claims a file no tool made
   const offered = [...toolsFor(identity.role, channel).filter((t) => !onlyTools || onlyTools.includes(t.name)), ...(webTools ? SERVER_TOOLS : [])];
   try {
     for (let step = 0; step < maxSteps; step++) {
@@ -1287,6 +1296,14 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
       const uses = res.content.filter((b) => b.type === 'tool_use');
       if (res.stop_reason !== 'tool_use' || !uses.length) {
         reply = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
+        // An answer that says a file is attached when no tool made one gets one more step:
+        // make the file now, or say plainly that it cannot be made here (once per answer).
+        if (!fileNudged && claimsAttachment(reply) && !tools.state.outFiles.length && step + 1 < maxSteps) {
+          fileNudged = true;
+          usage.fileNudge = true;
+          messages.push({ role: 'user', content: FILE_NUDGE });
+          continue;
+        }
         break;
       }
       const results = [];
@@ -1321,4 +1338,4 @@ async function runAgent({ db, admin, identity, text, media, session, assistantNa
     pendingOutreach: tools.state.pendingOutreach, links: tools.state.outLinks, voice: tools.state.outVoice, pending: tools.state.pending, used };
 }
 
-module.exports = { runAgent, createTools, TOOLS, toolsFor, COLLECTIONS, MAIN_TOPIC, MODEL, EFFORT, chooseEffort, systemPrompt, _internal: { withLeague, freeAgentRules, validate, cleanContractTerms, norm, matches, fileBlocks, armDeletes, armedFor, normalizePending, cancelDeletes, pendingNote, labelOf, pdfBlocks, pdfPageCount, mediaBlocks, transcriptBlocks, isRecordingMedia, TRANSCRIPT_MAX, TRANSCRIPT_HEAD, UNDO_ONLY } };
+module.exports = { runAgent, createTools, TOOLS, toolsFor, COLLECTIONS, MAIN_TOPIC, MODEL, EFFORT, chooseEffort, systemPrompt, _internal: { claimsAttachment, FILE_NUDGE, withLeague, freeAgentRules, validate, cleanContractTerms, norm, matches, fileBlocks, armDeletes, armedFor, normalizePending, cancelDeletes, pendingNote, labelOf, pdfBlocks, pdfPageCount, mediaBlocks, transcriptBlocks, isRecordingMedia, TRANSCRIPT_MAX, TRANSCRIPT_HEAD, UNDO_ONLY } };

@@ -562,6 +562,27 @@ async function agreementPdf(a, { load = defaultLoad, logo } = {}) {
   return { buffer: Buffer.from(doc.output('arraybuffer')), filename, mimeType: 'application/pdf' };
 }
 
+/**
+ * An agreement made in the system as a copy to print and sign with a pen
+ * (Golda's agreement_print): its frozen text, blank lines for each side and
+ * initials on every page. Refused for a signed, revoked or unknown agreement.
+ * Returns { buffer, filename, mimeType, pages }.
+ */
+async function paperPdf(db, id, { now = Date.now(), load = defaultLoad, logo } = {}) {
+  const snap = await db.collection(COL).doc(String(id || '-')).get();
+  if (!snap.exists) throw new AgreementError('not_found', 'agreement not found: take its id from agreement_list');
+  const a = { id: snap.id, ...snap.data() };
+  if (a.signedAt) throw new AgreementError('signed', 'this agreement is already signed: its signed PDF is in the player\'s file');
+  const { buildAgreementPdf, fonts, jsPDF } = load();
+  const { logoDataUrl, stampFooter } = require('./golda-pdf.js');
+  const { doc, filename } = await buildAgreementPdf(jsPDF, fonts, {
+    id: a.id, lang: a.lang, text: a.text, playerName: a.playerName, templateVersion: a.templateVersion, agencyName: a.agencyName,
+    createdBy: a.createdBy, minor: !!a.minor, guardianName: a.guardianName || '', playerSigns: a.playerSigns !== false, paper: true,
+  }, { logo: logo === undefined ? await logoDataUrl() : logo });
+  stampFooter(doc, { lang: a.lang === 'en' ? 'en' : 'he', today: israelDate(new Date(now)), align: 'beside', y: doc.internal.pageSize.getHeight() - 28, size: 7.8, colour: [0x8A, 0x8A, 0x8A], margin: 52 });
+  return { buffer: Buffer.from(doc.output('arraybuffer')), filename, mimeType: 'application/pdf', pages: doc.getNumberOfPages() };
+}
+
 /** Writes a file the way uploadFile (lib/db.js) and attach_file do: chunks first, then the metadata. */
 async function storeFile(db, fileId, { buffer, filename, mimeType }, { by, now }) {
   const dataUrl = `data:${mimeType};base64,${Buffer.from(buffer).toString('base64')}`;
@@ -751,5 +772,5 @@ module.exports = {
   pngOf, saveSignature, getSignature, clearSignature,
   prepareAgreement, summaryOf, createAgreement, revokeLink, reissueLink, viewOf, listAgreements, publicAgreement,
   agreementByToken, recordOpening, checkSubmission, signAgreement,
-  agreementPdf, storeFile, loadFile, fileAgreement, noticeText, lateNoticeText, sendNotices, runPending, hasPending,
+  agreementPdf, paperPdf, storeFile, loadFile, fileAgreement, noticeText, lateNoticeText, sendNotices, runPending, hasPending,
 };

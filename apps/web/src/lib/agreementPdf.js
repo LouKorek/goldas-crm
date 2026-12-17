@@ -8,6 +8,11 @@
 // the signature is taken, and stored in the player's file. The text it prints
 // is the frozen text of the agreement, word for word: nothing is filled in or
 // changed here, so what was hashed is what is printed.
+//
+// With a.paper the same agreement comes out as a copy to print and sign with a
+// pen (Golda's agreement_print, lib/golda-agreement.js): blank lines for each
+// side's name, ID, signature, date and place, a place for initials on every
+// page, and no signing record.
 
 import { agreementBlocks } from '@goldas/domain';
 import { BRAND, useFonts } from './playerCv';
@@ -26,6 +31,9 @@ const LABELS = {
     hashNote: 'טביעת האצבע (SHA-256) מחושבת על נוסח ההסכם בדיוק כפי שהוצג לחותם בעמוד החתימה, והוא הנוסח המודפס בראש המסמך הזה.',
     page: (n, of) => `עמוד ${n} מתוך ${of}`,
     footer: 'gold-as.com  ·  לו קורק  ·  סוכן מורשה FIFA',
+    signature: 'חתימה', date: 'תאריך', place: 'מקום', initials: 'ראשי תיבות',
+    paper: 'עותק להדפסה ולחתימה ביד. יש להדפיס שני עותקים, ושני הצדדים חותמים על שניהם.',
+    paperName: 'לחתימה',
   },
   en: {
     agency: 'Gold A&S  ·  Football Agency', title: 'Representation agreement', signatures: 'Signatures', record: 'Signing record',
@@ -37,6 +45,9 @@ const LABELS = {
     hashNote: 'The fingerprint (SHA-256) is of the agreement text exactly as it was shown to the signer on the signing page, which is the text printed at the top of this document.',
     page: (n, of) => `Page ${n} of ${of}`,
     footer: 'gold-as.com  ·  Lou Korek  ·  FIFA Licensed Agent',
+    signature: 'Signature', date: 'Date', place: 'Place', initials: 'Initials',
+    paper: 'A paper copy to print and sign by hand. Print two copies; both sides sign both.',
+    paperName: 'for signing',
   },
 };
 
@@ -53,10 +64,10 @@ export function israelTime(ms) {
 }
 
 /** The file name: the agreement, the player, the day it was signed. */
-export function agreementFilename(playerName, signedAt, lang = 'he') {
+export function agreementFilename(playerName, signedAt, lang = 'he', { paper = false } = {}) {
   const who = String(playerName || 'player').replace(/[\\/:*?"<>|]/g, '').trim() || 'player';
   const day = israelTime(signedAt || Date.now()).slice(0, 10).split('/').join('-');
-  return `${lang === 'en' ? 'Representation agreement' : 'הסכם ייצוג'} - ${who} - ${day}.pdf`;
+  return `${lang === 'en' ? 'Representation agreement' : 'הסכם ייצוג'} - ${who}${paper ? ` - ${LABELS[lang === 'en' ? 'en' : 'he'].paperName}` : ''} - ${day}.pdf`;
 }
 
 /**
@@ -79,7 +90,7 @@ export async function buildAgreementPdf(jsPDF, fonts, a, { logo = null } = {}) {
   const H = doc.internal.pageSize.getHeight();
   const M = 52;
   const CW = W - M * 2;
-  const BOTTOM = H - 66;
+  const BOTTOM = a.paper ? H - 80 : H - 66;   // a paper copy keeps room for the initials line
   const X = (x) => (rtl ? W - x : x);
   const ALIGN = rtl ? 'right' : 'left';
   const write = (text, x, y, opts = {}) => doc.text(text, X(x), y, { align: ALIGN, ...opts });
@@ -180,6 +191,32 @@ export async function buildAgreementPdf(jsPDF, fonts, a, { logo = null } = {}) {
     else paragraph(b.text);
   }
 
+  // ── A paper copy: blank lines to sign by hand, no signing record ─
+  // (the agreement made in the system, not signed yet, printed to be signed with a pen).
+  if (a.paper) {
+    const blank = '______________________';
+    const box = (who, name) => {
+      room(160);
+      doc.setFont(FAM, 'bold'); doc.setFontSize(10); doc.setTextColor(...INK);
+      write(who, M, y); y += 16;
+      if (name) row(L.name, safe(name));
+      // Room to write by hand: each blank line stands a little apart.
+      const line = (k) => { y += 8; row(k, blank); };
+      if (who !== L.agencySide) line(L.id);
+      line(L.signature);
+      line(L.date);
+      line(L.place);
+      y += 12;
+    };
+    heading(L.signatures, { size: 11, before: 22, rule: true });
+    paragraph(L.paper, { size: 8.6, colour: MUTED, after: 12 });
+    box(L.agencySide, `${safe(a.agencyName || 'Gold A&S')}${a.createdBy?.name ? `  ·  ${safe(a.createdBy.name)}` : ''}`);
+    if (a.minor) box(L.guardian, a.guardianName);
+    if (a.playerSigns !== false) box(L.player, a.playerName);
+    room(40);
+    row(L.agreementId, String(a.id || ''), { mono: true });
+    row(L.version, String(a.templateVersion || ''));
+  } else {
   // ── Signatures ─────────────────────────────────────────────────
   heading(L.signatures, { size: 11, before: 22, rule: true });
   const sig = a.agencySignature;
@@ -215,6 +252,7 @@ export async function buildAgreementPdf(jsPDF, fonts, a, { logo = null } = {}) {
   row(L.created, [a.createdAt ? israelTime(a.createdAt) : '', a.createdBy?.name ? safe(a.createdBy.name) : ''].filter(Boolean).join('  ·  '));
   y += 4;
   paragraph(L.hashNote, { size: 8.6, colour: MUTED, after: 0 });
+  }
 
   // ── Footer on every page ───────────────────────────────────────
   const pages = doc.getNumberOfPages();
@@ -228,7 +266,9 @@ export async function buildAgreementPdf(jsPDF, fonts, a, { logo = null } = {}) {
     doc.setTextColor(...MUTED);
     write(L.footer, M, H - 28);
     doc.text(L.page(i, pages), X(W - M), H - 28, { align: rtl ? 'left' : 'right' });
+    // On paper every page carries a place for both sides' initials.
+    if (a.paper) write(`${L.initials}: ____________   ____________`, M, H - 52);
   }
 
-  return { doc, filename: agreementFilename(a.playerName, a.signedAt, lang) };
+  return { doc, filename: agreementFilename(a.playerName, a.paper ? Date.now() : a.signedAt, lang, { paper: !!a.paper }) };
 }

@@ -531,13 +531,72 @@ test('the signed PDF is a real PDF, in Hebrew and in English, with its number an
   }
 });
 
+test('a paper copy to sign by hand: the same text, blank lines for each side, initials and the number on every page; it goes out with her answer', { timeout: 60000 }, async () => {
+  const root = path.resolve(__dirname, '../../../..');
+  const esbuild = require('esbuild');
+  const out = esbuild.buildSync({
+    stdin: { contents: "module.exports = { m: require('./apps/web/src/lib/agreementPdf.js'), fonts: require('./apps/web/src/lib/pdfFonts.js'), jspdf: require('jspdf') };", resolveDir: root, loader: 'js' },
+    bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'error', nodePaths: [path.join(root, 'node_modules')],
+  });
+  const m = { exports: {} };
+  new Function('module', 'exports', 'require', out.outputFiles[0].text)(m, m.exports, require); // eslint-disable-line no-new-func
+  const seen = [];
+  const Recording = function Recording(...args) {
+    const doc = new m.exports.jspdf.jsPDF(...args);
+    const text = doc.text.bind(doc);
+    doc.text = (t, ...rest) => { seen.push([doc.getCurrentPageInfo().pageNumber, [].concat(t).join('\n')]); return text(t, ...rest); };
+    return doc;
+  };
+  const load = () => ({ buildAgreementPdf: m.exports.m.buildAgreementPdf, fonts: m.exports.fonts, jsPDF: Recording });
+  const db = await withTemplates(seed());
+  for (const [playerId, lang, extra] of [['p1', 'he', {}], ['p2', 'en', { guardianName: 'Rina Cohen' }]]) {
+    const made = await ag.createAgreement(db, { playerId, lang, start: '2026-12-01', by, now: NOW, ...extra });
+    const a = db.read('agreements', made.id);
+    const state = { outFiles: [] };
+    const owner = agreementTools({ db, identity: OWNER, role: 'admin', session: { turn: 3 }, state, now: () => NOW,
+      paperPdf: (d, id, o) => ag.paperPdf(d, id, { ...o, load, logo: null }) });
+    const r = await owner.agreement_print({ agreementId: made.id });
+    assert.equal(r.made, true, lang);
+    assert.equal(state.outFiles.length, 1);
+    const file = state.outFiles[0];
+    assert.equal(r.filename, file.filename);
+    assert.match(file.filename, lang === 'he' ? /^הסכם ייצוג - .+ - לחתימה - \d\d-\d\d-\d{4}\.pdf$/ : /^Representation agreement - Yoav Cohen - for signing - \d\d-\d\d-\d{4}\.pdf$/);
+    assert.equal(file.buffer.subarray(0, 5).toString(), '%PDF-');
+    assert.ok(r.pages >= 1);
+    const back = (t) => (lang === 'he' ? [...t].reverse().join('').replace(/\d+/g, (d) => [...d].reverse().join('')) : t);
+    const all = seen.map(([, t]) => back(t));
+    // Every page: its number and a place for initials.
+    for (const p of new Set(seen.map(([q]) => q))) {
+      const onPage = seen.filter(([q]) => q === p).map(([, t]) => back(t));
+      assert.ok(onPage.some((t) => (lang === 'he' ? /^עמוד \d+ מתוך \d+$/ : /^Page \d+ of \d+$/).test(t)), `${lang} page ${p}: the number`);
+      assert.ok(onPage.some((t) => t.includes(lang === 'he' ? 'ראשי תיבות' : 'Initials')), `${lang} page ${p}: initials`);
+    }
+    // Blank lines to sign, for the parent too on a minor's; no signing record of a signature that never happened.
+    assert.ok(all.filter((t) => t === (lang === 'he' ? 'חתימה' : 'Signature')).length >= (a.minor ? 3 : 2), lang);
+    if (a.minor) assert.ok(all.includes('Parent or guardian') && all.includes('Rina Cohen'));
+    assert.ok(!all.some((t) => t.includes('SHA-256')), lang);
+    seen.length = 0;
+    // The text printed is the agreement's own, untouched.
+    assert.equal(db.read('agreements', made.id).text, a.text);
+    if (process.env.AGREEMENT_PDF_OUT) require('fs').writeFileSync(path.join(process.env.AGREEMENT_PDF_OUT, `agreement-paper-${lang}.pdf`), file.buffer);
+  }
+  // A manager may not; an unknown id is refused in words; with no room for a file she says so.
+  const db2 = await withTemplates(seed());
+  const made = await ag.createAgreement(db2, { playerId: 'p1', lang: 'he', start: '2026-12-01', by, now: NOW });
+  await assert.rejects(agreementTools({ db: db2, identity: MANAGER, role: 'manager', session: { turn: 1 }, state: { outFiles: [] }, now: () => NOW }).agreement_print({ agreementId: made.id }), /only an admin/);
+  const nope = await agreementTools({ db: db2, identity: OWNER, role: 'admin', session: { turn: 1 }, state: { outFiles: [] }, now: () => NOW }).agreement_print({ agreementId: 'nope' });
+  assert.equal(nope.made, false); assert.match(nope.reason, /not found/);
+  const noRoom = await agreementTools({ db: db2, identity: OWNER, role: 'admin', session: { turn: 1 }, now: () => NOW }).agreement_print({ agreementId: made.id });
+  assert.equal(noRoom.made, false);
+});
+
 test("Golda: who may do what, and the yes must come in a later message", async () => {
   const db = await withTemplates(seed());
   const owner = (turn) => agreementTools({ db, identity: OWNER, role: 'admin', session: { turn }, now: () => NOW });
   const manager = agreementTools({ db, identity: MANAGER, role: 'manager', session: { turn: 1 }, now: () => NOW });
   // The model only gets the tools its role may use.
   const names = (role) => toolsFor(role).map((t) => t.name).filter((n) => n.startsWith('agreement_'));
-  assert.deepEqual(names('admin').sort(), ['agreement_create', 'agreement_link', 'agreement_list', 'agreement_template']);
+  assert.deepEqual(names('admin').sort(), ['agreement_create', 'agreement_link', 'agreement_list', 'agreement_print', 'agreement_template']);
   assert.deepEqual(names('manager'), ['agreement_list']);
   assert.deepEqual(names('viewer'), ['agreement_list']);
   await assert.rejects(manager.agreement_create({ action: 'check', playerId: 'p1', start: '2026-12-01' }), /only an admin/);

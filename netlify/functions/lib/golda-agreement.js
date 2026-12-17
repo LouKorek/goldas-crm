@@ -6,6 +6,9 @@
 //                       message, makes it and returns the signing link
 //   agreement_list      a player's agreements and where each one stands
 //   agreement_link      stop an unsigned agreement's link, or issue a new one
+//   agreement_print     the same agreement as a PDF to print and sign with a
+//                       pen (blank lines for each side, initials on every
+//                       page); it goes out with her answer (state.outFiles)
 //   agreement_template  show a language's template, list the agency's own
 //                       signed agreements to build one from, propose a new
 //                       text, and save it only after the writer's yes in a
@@ -40,6 +43,10 @@ const AGREEMENT_TOOL_DEFS = [
       action: { type: 'string', enum: ['revoke', 'reissue'] }, agreementId: { type: 'string' },
       days: { type: 'integer', description: 'reissue: 1 to 30 days; leave out for 14' },
     }, required: ['action', 'agreementId'], additionalProperties: false } },
+  { name: 'agreement_print', description: "A representation agreement made in the system and not signed yet, as a PDF to print and sign by hand with a pen: the same text word for word, blank lines for each side's name, ID, signature, date and place, and a place for initials on every page. The PDF goes out right after your answer. agreementId comes from agreement_list (make the agreement first with agreement_create when there is none). Use for \"תכיני לי להדפסה\", \"אני רוצה לחתום ביד\", \"תשלחי לי את ההסכם כקובץ\". Admin only.",
+    input_schema: { type: 'object', properties: {
+      agreementId: { type: 'string', description: 'The agreement, from agreement_list' },
+    }, required: ['agreementId'] } },
   { name: 'agreement_template', description: `The agency's representation agreement template, one per language. action=show returns the current text, its version and settings, and the placeholder list. action=examples lists the agency's own signed agreements already in the players' files (reprFiles): the player, whether he is under 18 today and when the file was uploaded, the file's name and date, newest first; read one with read_file (field reprFiles, name as listed). action=propose keeps a new text as a proposal (nothing changes yet). Build it only from the agency's own agreement: read one or two examples (one of a minor and one of an adult when both exist) or the file the writer sent, copy the agency's wording as it is (never invent, add or reword a clause), and put placeholders where that one player's names, dates and numbers were: ${AGREEMENT_PLACEHOLDERS.map((p) => `{{${p.key}}}`).join(' ')}; {{#minor}}…{{/minor}} around text only for a player under 18 (the parent's part), {{#adult}}…{{/adult}} around text only for an adult; '# ' starts a heading, a blank line a new paragraph. Never leave a real person's name, ID number, address or phone in a template. Show the writer the whole proposal and ask. action=save, ONLY after the writer's yes in a LATER message, saves it as the new version (earlier versions stay, signed agreements keep their own text). Admin only.`,
     input_schema: { type: 'object', properties: {
       action: { type: 'string', enum: ['show', 'examples', 'propose', 'save'] },
@@ -59,7 +66,7 @@ const STATE_HE = {
   signed_filing: 'נחתם, ה-PDF בדרך לתיק', filing_failed: 'נחתם, שמירת ה-PDF נכשלה ואני מנסה שוב', signed: 'נחתם ונשמר בתיק',
 };
 
-function agreementTools({ db, identity = {}, role, channel = 'whatsapp', session = {}, now = () => Date.now() }) {
+function agreementTools({ db, identity = {}, role, channel = 'whatsapp', session = {}, state = null, now = () => Date.now(), paperPdf = agreements.paperPdf }) {
   const turn = Number(session?.turn) || 0;
   const me = String(identity.email || '').toLowerCase();
   const sender = identity.name || '';
@@ -140,6 +147,17 @@ function agreementTools({ db, identity = {}, role, channel = 'whatsapp', session
         }
       } catch (e) { return answer(e); }
       throw new Error('action is revoke or reissue');
+    },
+
+    agreement_print: async ({ agreementId } = {}) => {
+      adminOnly('print a representation agreement');
+      if (!state || !Array.isArray(state.outFiles)) return { made: false, reason: 'a file cannot be attached here: say so, and that the signing link works as before' };
+      if (state.outFiles.length >= 3) throw new Error('at most three documents per answer');
+      let file;
+      try { file = await paperPdf(db, agreementId, { now: now() }); } catch (e) { return { made: false, ...answer(e) }; }
+      state.outFiles.push({ buffer: file.buffer, filename: file.filename, mimeType: file.mimeType });
+      return { made: true, filename: file.filename, pages: file.pages,
+        note: 'The PDF goes out right after your text answer: say it is attached, with its file name exactly as given here and its page count. Print two copies; both sides sign both. The signing link keeps working; whichever is signed first, tell the writer to send you the signed scan so it goes into the player\'s file.' };
     },
 
     agreement_template: async ({ action, lang, text, defaultMonths, maxMonths, agencyName } = {}) => {

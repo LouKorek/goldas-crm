@@ -110,6 +110,12 @@ async function identityFor(db, msg) {
   return resolveSender(db, msg.from);
 }
 
+/** The one line sent when WhatsApp refused a document Golda made: asking again makes it again. */
+function docNotSent(names) {
+  const list = names.filter(Boolean).join(', ');
+  return `⚠️ הקובץ ${list ? `"${list}" ` : ''}לא עבר בוואטסאפ. אפשר לבקש ממני שוב ואכין אותו מחדש.`;
+}
+
 /** One "open in WhatsApp" button (lib/golda-outreach.js); a refused button goes as the plain link. */
 async function sendLink(msg, l) {
   try { return await wa.sendCtaUrl(msg.from, l, msg.phoneId); } catch (e) {
@@ -163,9 +169,15 @@ async function deliver(msg, reply, { buttons = [], list = null, files = [], link
   else ids.push(...await wa.sendText(msg.from, text, msg.phoneId));
   // Documents go right after the text. The text is what counts: a document
   // WhatsApp refuses is logged, and the text is not sent a second time for it.
+  // When one is refused, the writer is told in one line, so a text that says
+  // "attached" is never left standing with nothing under it.
+  const missed = [];
   for (const f of docs) {
     try { ids = [...(ids || []), ...(await wa.sendDocument(msg.from, f, msg.phoneId))]; }
-    catch (e) { console.error('[golda] document delivery failed:', f.filename, e.message); }
+    catch (e) { console.error('[golda] document delivery failed:', f.filename, e.message); missed.push(f.filename); }
+  }
+  if (missed.length) {
+    try { ids.push(...await wa.sendText(msg.from, docNotSent(missed), msg.phoneId)); } catch (e) { console.error('[golda] missed-document notice failed:', e.message); }
   }
   return ids;
 }
@@ -498,4 +510,4 @@ function pickRetries(rows, now = Date.now(), { maxAttempts = 3, staleMs = LOCK_M
   });
 }
 
-module.exports = { processMessage, pendingWrite, deliver, storeOutFile, loadOutFile, appAttachment, loadAppMedia, APP_FILE_TYPES, APP_FILE_MAX, pickRetries, topicCommand, findTopic, nextUsage, threadKey, parseButtons, isMenuCommand, inboundText, MENU_ROWS, ASSISTANT_NAME, DAILY_LIMIT };
+module.exports = { processMessage, pendingWrite, deliver, docNotSent, storeOutFile, loadOutFile, appAttachment, loadAppMedia, APP_FILE_TYPES, APP_FILE_MAX, pickRetries, topicCommand, findTopic, nextUsage, threadKey, parseButtons, isMenuCommand, inboundText, MENU_ROWS, ASSISTANT_NAME, DAILY_LIMIT };
