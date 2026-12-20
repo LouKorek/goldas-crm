@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { tmSpendCap, daysUntil } = require('../tm-budget.js');
+const { tmSpendCap, daysUntil, creditGate } = require('../tm-budget.js');
 
 test('spreads what is left evenly over the days to the reset', () => {
   // 980 usable over 24 days → 40 a day
@@ -25,4 +25,17 @@ test('unknown numbers stay cautious', () => {
   assert.strictEqual(tmSpendCap({ remaining: null, today: '2026-11-06' }), 30);
   assert.strictEqual(tmSpendCap({ remaining: 620, today: '2026-11-06' }), 20);
   assert.strictEqual(daysUntil('2026-11-30', '2026-11-30'), 1);
+});
+
+test('the gate never lets a run spend past its cap', () => {
+  const g = creditGate(2);
+  assert.strictEqual(g.take(), true);
+  assert.strictEqual(g.take(), true);
+  assert.strictEqual(g.exhausted, true);
+  assert.strictEqual(g.take(), false);
+  assert.strictEqual(g.spent, 2);
+  const none = creditGate(0);
+  assert.strictEqual(none.exhausted, true);
+  assert.strictEqual(none.take(), false);
+  assert.strictEqual(none.spent, 0);
 });

@@ -29,7 +29,7 @@ const cheerio    = require('cheerio');
 const nodemailer = require('nodemailer');
 const { matchName, buildQueries } = require('./data/jewish-names.js');
 const { scraperAccount } = require('./lib/scraper-account.js');
-const { tmSpendCap } = require('./lib/tm-budget.js');
+const { tmSpendCap, creditGate } = require('./lib/tm-budget.js');
 
 const TM_BASE        = 'https://www.transfermarkt.com';
 const ISRAEL_LAND_ID = 74;
@@ -49,6 +49,9 @@ const DEFAULTS = {
 // number of ScraperAPI credits actually consumed.
 let REQUEST_COUNT = 0;
 let DIRECT_COUNT  = 0;
+// The run's credit ceiling (lib/tm-budget.js creditGate), set at the start of
+// every run. Free direct requests never ask it; paid ones always do.
+let GATE = creditGate(0);
 // Once Transfermarkt starts refusing us outright, every later direct attempt
 // will fail too — so after a few refusals we stop wasting round trips and go
 // straight to the proxy for the rest of the run.
@@ -80,6 +83,7 @@ async function fetchHtml(targetUrl) {
   }
 
   if (!apiKey) throw new Error(`fetch ${targetUrl} → blocked and no proxy key`);
+  if (!GATE.take()) throw new Error(`fetch ${targetUrl} → blocked and today's ScraperAPI credits are spent`);
   REQUEST_COUNT++;
   const res = await fetch(
     `https://api.scraperapi.com/?${new URLSearchParams({ api_key: apiKey, url: targetUrl }).toString()}`,
@@ -384,6 +388,23 @@ async function run() {
   const timeUp = () => Date.now() - t0 > RUN_BUDGET_MS || budgetUp();
   log.push(`Budget: ${remaining == null ? 'unknown' : remaining} credits left (reset ${acct.nextReset || '?'}), ${spentBefore} spent today, up to ${spendCap} this run`);
 
+  // A warm container keeps module state between runs: start every run's
+  // counters and its credit ceiling from zero.
+  REQUEST_COUNT = 0; DIRECT_COUNT = 0; DIRECT_FAILURES = 0;
+  GATE = creditGate(spendCap);
+
+  // Nothing to spend (the month's credits are gone, or today's share is):
+  // say so plainly and stop, instead of a run that looks fine and finds
+  // nothing. The screen already shows the account and its reset date.
+  if (spendCap === 0) {
+    const why = `Skipped: no ScraperAPI credits to spend today (${remaining == null ? '?' : remaining} left, reset ${acct.nextReset || '?'})`;
+    await metaRef.set({
+      running: false, lastRunAt: admin.firestore.Timestamp.now(), lastRunNew: 0, lastRunRequests: 0, lastRunDirect: 0,
+      lastRunLog: [...log, why].join(' | '), skippedForCredits: true, ...creditFields(),
+    }, { merge: true });
+    return { statusCode: 200, body: why };
+  }
+
   try {
     const chainDepth = meta.chainDepth || 0;
 
@@ -627,7 +648,7 @@ async function run() {
       historyRemaining,
       lastRunAt: now, lastRunLog: log.slice(0, 40).join(' | '),
       ...creditFields(),
-      lastRunRequests: REQUEST_COUNT, lastRunDirect: DIRECT_COUNT, lastRunNew: newOnes.length,
+      lastRunRequests: REQUEST_COUNT, lastRunDirect: DIRECT_COUNT, lastRunNew: newOnes.length, skippedForCredits: false,
       lastRunSeconds: Math.round((Date.now() - t0) / 1000),
       totalTracked: existingIds.size + newOnes.filter(p => !p.upgraded).length,
     }, { merge: true });
