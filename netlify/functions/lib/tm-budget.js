@@ -31,4 +31,18 @@ function tmSpendCap({ remaining, spentToday = 0, nextReset, today, reserve = 20,
   return Math.max(0, Math.min(perRunMax, usable, perDay - spentToday));
 }
 
-module.exports = { tmSpendCap, daysUntil };
+// A hard ceiling on proxy credits for one run. The loops in the watch only
+// look at the budget between items, so a host country's pages or a batch of
+// profiles could run past the day's share; over a month that overshoot
+// emptied the account ten days early (1,022/1,000 on 20 Dec 2026). Every paid
+// request now asks the gate first, and is refused once the run's cap is spent.
+function creditGate(cap) {
+  let spent = 0;
+  return {
+    take() { if (spent >= cap) return false; spent++; return true; },
+    get spent() { return spent; },
+    get exhausted() { return spent >= cap; },
+  };
+}
+
+module.exports = { tmSpendCap, daysUntil, creditGate };
